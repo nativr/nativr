@@ -1,0 +1,1056 @@
+{
+  "schemaVersion": 1,
+  "targetRVersion": "4.6.1",
+  "compatibilityProfile": "r-4.6.1",
+  "platformProfile": "browser-admissible",
+  "nativrVersion": "0.1.1",
+  "protocolVersion": 1,
+  "semanticProfileVersion": "0.526.0",
+  "capabilityManifestHash": "0278369c0940a0316413e3f8e18f8a66c2707ebc2b933048d0c6ded5b1057a6c",
+  "evidence": {
+    "checkedInConformanceCases": 2237,
+    "liveREligibleCases": 2149,
+    "packageLoaderCases": 18,
+    "recursiveOracleV2Cases": 881,
+    "recursiveBehaviorallyProvenBindings": 179,
+    "recursiveBindingEvidence": [
+      { "binding": "base::.subset", "cases": ["default-boundary-internal-extraction"] },
+      { "binding": "base::.subset2", "cases": ["default-boundary-internal-extraction"] },
+      { "binding": "base::{", "cases": ["first-class-loop-blocks"] },
+      {
+        "binding": "base::$<-",
+        "cases": [
+          "dollar-replacement-attributes",
+          "dollar-replacement-coercion",
+          "dollar-replacement-continuation",
+          "dollar-replacement-dispatch",
+          "dollar-replacement-evaluation",
+          "dollar-replacement-missing",
+          "dollar-replacement-shared-reference-graph",
+          "dollar-replacement-storage"
+        ]
+      },
+      { "binding": "base::addNA", "cases": ["addNA-ordered-reconstruction-and-unchanged-values"] },
+      { "binding": "base::alist", "cases": ["dollar-replacement-missing"] },
+      {
+        "binding": "base::all.equal",
+        "cases": [
+          "all-equal-numeric-callback-and-error-attributes",
+          "all-equal-numeric-scaling-and-count-equal",
+          "owned-signature-metadata-defaults"
+        ]
+      },
+      {
+        "binding": "base::args",
+        "cases": [
+          "evaluation-call-frame-callable-identity",
+          "owned-reflection-public-signatures",
+          "owned-signature-metadata-defaults"
+        ]
+      },
+      {
+        "binding": "base::as.call",
+        "cases": [
+          "call-head-constant-storage",
+          "embedded-attributed-call-values",
+          "embedded-call-reference-identity",
+          "function-source-cell-construction-graph",
+          "language-owned-conversion-evaluation-graph",
+          "language-owned-copy-reference-graph",
+          "logical-mode-call",
+          "quoted-dots-construction-and-laziness-graph"
+        ]
+      },
+      {
+        "binding": "base::as.character",
+        "cases": ["factor-na-label-coercion-grouping-and-matching"]
+      },
+      {
+        "binding": "base::as.expression",
+        "cases": [
+          "expression-owned-conversion-unlist-reference-graph",
+          "quoted-dots-expression-projection-graph"
+        ]
+      },
+      { "binding": "base::as.factor", "cases": ["factor-coercion-nondispatch-and-signatures"] },
+      {
+        "binding": "base::as.function",
+        "cases": ["logical-mode-function", "logical-mode-function-errors"]
+      },
+      {
+        "binding": "base::as.function.default",
+        "cases": ["logical-mode-function", "logical-mode-function-errors"]
+      },
+      { "binding": "base::as.integer", "cases": ["simplification-lengths-and-integer-coercion"] },
+      {
+        "binding": "base::as.list",
+        "cases": [
+          "apply-class-conversion-and-extraction",
+          "expression-owned-conversion-unlist-reference-graph",
+          "expression-owned-selector-replacement-graph",
+          "function-language-owned-cells-graph",
+          "function-source-cell-construction-graph",
+          "language-owned-conversion-evaluation-graph",
+          "language-owned-subset-replacement-graph",
+          "quoted-dots-call-projection-graph",
+          "quoted-dots-expression-projection-graph"
+        ]
+      },
+      { "binding": "base::as.list.Date", "cases": ["time-class-list-conversion"] },
+      { "binding": "base::as.list.difftime", "cases": ["time-class-list-conversion"] },
+      { "binding": "base::as.list.factor", "cases": ["factor-list-conversion-and-dispatch"] },
+      { "binding": "base::as.list.POSIXct", "cases": ["time-class-list-conversion"] },
+      {
+        "binding": "base::as.logical",
+        "cases": [
+          "logical-mode-logical",
+          "logical-mode-logical-dispatch",
+          "logical-mode-logical-forcing"
+        ]
+      },
+      { "binding": "base::as.name", "cases": ["logical-mode-symbol"] },
+      { "binding": "base::as.ordered", "cases": ["factor-coercion-nondispatch-and-signatures"] },
+      {
+        "binding": "base::as.POSIXct",
+        "cases": [
+          "posixlt-generic-lazy-owned-dispatch",
+          "posixlt-generic-numeric-origin-values",
+          "posixlt-review-generic-preservation",
+          "s3-as-posixct-implicit-class-chains"
+        ]
+      },
+      {
+        "binding": "base::as.POSIXct.default",
+        "cases": [
+          "posixlt-default-null-values",
+          "posixlt-review-default-character-values",
+          "posixlt-review-default-posixct-preservation"
+        ]
+      },
+      {
+        "binding": "base::as.POSIXct.numeric",
+        "cases": [
+          "posixlt-direct-conversion-forcing",
+          "posixlt-direct-numeric-origin-values",
+          "posixlt-numeric-retained-reference-graph",
+          "posixlt-review-numeric-origin-values"
+        ]
+      },
+      {
+        "binding": "base::as.POSIXct.POSIXlt",
+        "cases": [
+          "posixlt-conversion-component-warnings",
+          "posixlt-direct-conversion-forcing",
+          "posixlt-review-coercion-and-zone-labels",
+          "posixlt-review-stage-warning-values",
+          "posixlt-review-wide-fraction-values",
+          "posixlt-utc-accepted-range-values",
+          "posixlt-utc-epoch-normalization",
+          "posixlt-utc-recycling-and-metadata"
+        ]
+      },
+      { "binding": "base::as.single", "cases": ["logical-mode-single"] },
+      { "binding": "base::as.single.default", "cases": ["logical-mode-single"] },
+      { "binding": "base::as.symbol", "cases": ["logical-mode-symbol"] },
+      {
+        "binding": "base::attr",
+        "cases": [
+          "data-frame-row-label-integer-attribute-graph",
+          "function-source-cell-reference-graph",
+          "partial-attribute-lookup-and-time-forcing"
+        ]
+      },
+      {
+        "binding": "base::attr<-",
+        "cases": [
+          "expression-owned-metadata-reference-graph",
+          "language-owned-copy-reference-graph"
+        ]
+      },
+      {
+        "binding": "base::attributes",
+        "cases": ["function-language-owned-metadata-reference-graph"]
+      },
+      {
+        "binding": "base::body",
+        "cases": [
+          "function-language-owned-metadata-reference-graph",
+          "function-language-owned-reconstruction-replacement-graph",
+          "owned-reflection-body-values",
+          "owned-reflection-getter-conditions",
+          "owned-reflection-named-lookup"
+        ]
+      },
+      { "binding": "base::break", "cases": ["first-class-loop-transfer"] },
+      {
+        "binding": "base::c",
+        "cases": ["combine-first-argument-s3-dispatch", "combine-next-method-primitive-fallback"]
+      },
+      {
+        "binding": "base::call",
+        "cases": [
+          "embedded-attributed-call-values",
+          "embedded-call-reference-identity",
+          "language-owned-conversion-evaluation-graph"
+        ]
+      },
+      { "binding": "base::cat", "cases": ["cat-numeric-stream-file-and-visibility"] },
+      { "binding": "base::computeRestarts", "cases": ["calling-handlers-and-restarts"] },
+      {
+        "binding": "base::conditionCall",
+        "cases": [
+          "argument-matching-recursive-calls-and-diagnostics",
+          "attributed-replacement-condition",
+          "condition-accessor-values-methods-and-visibility",
+          "error-origin-and-choice-call-syntax",
+          "partial-argument-warning-conditions-and-diagnostic-order"
+        ]
+      },
+      {
+        "binding": "base::conditionMessage",
+        "cases": ["condition-accessor-values-methods-and-visibility"]
+      },
+      { "binding": "base::data.frame", "cases": ["recursive-data-frame-object"] },
+      {
+        "binding": "base::deparse",
+        "cases": [
+          "attributed-replacement-condition",
+          "closure-rendering-preserves-recursive-language",
+          "embedded-attributed-call-values",
+          "embedded-closure-attribute-rendering",
+          "embedded-function-value-rendering",
+          "owned-display-frame-attributed-constants",
+          "owned-display-frame-closure-attributes",
+          "owned-display-frame-syntax-boundary"
+        ]
+      },
+      { "binding": "base::detach", "cases": ["detach-invalid-name"] },
+      {
+        "binding": "base::do.call",
+        "cases": [
+          "apply-class-conversion-and-extraction",
+          "apply-single-conversion-and-name-length",
+          "do-call-controls-and-forcing",
+          "do-call-language-arguments",
+          "embedded-exit-callback"
+        ]
+      },
+      {
+        "binding": "base::eval",
+        "cases": [
+          "evaluation-call-frame-depths",
+          "evaluation-call-frame-fresh-environment-parents",
+          "evaluation-call-frame-missing-expressions",
+          "evaluation-control-return-boundaries",
+          "evaluation-origin-environments",
+          "expression-evaluation-visibility-and-na-graph",
+          "expression-missing-marker-diagnostics-graph",
+          "expression-missing-marker-effects-cleanup-graph",
+          "expression-owned-construction-evaluation-graph",
+          "function-source-cell-laziness-graph",
+          "function-source-cell-reference-graph",
+          "function-source-cell-replacement-deletion-graph",
+          "language-owned-conversion-evaluation-graph",
+          "language-owned-nested-evaluation-identity-graph",
+          "quoted-dots-construction-and-laziness-graph"
+        ]
+      },
+      { "binding": "base::eval.parent", "cases": ["evaluation-call-frame-local-chain"] },
+      {
+        "binding": "base::evalq",
+        "cases": [
+          "evaluation-call-frame-depths",
+          "evaluation-call-frame-fresh-environment-parents",
+          "evaluation-call-frame-missing-expressions",
+          "evaluation-call-frame-numeric-selection",
+          "evaluation-call-frame-private-enclosures",
+          "evaluation-control-exit-errors-and-results",
+          "evaluation-control-forwarded-returns",
+          "evaluation-control-loop-environments",
+          "evaluation-control-return-boundaries",
+          "evaluation-origin-environments",
+          "evaluation-origin-identity-and-visibility",
+          "evaluation-origin-restoration-and-defaults",
+          "first-class-control-return-scopes"
+        ]
+      },
+      {
+        "binding": "base::expression",
+        "cases": ["expression-owned-construction-evaluation-graph"]
+      },
+      {
+        "binding": "base::factor",
+        "cases": ["factor-na-construction-labels-and-code-masks", "recursive-data-frame-object"]
+      },
+      {
+        "binding": "base::for",
+        "cases": [
+          "first-class-loop-constructed",
+          "first-class-loop-for",
+          "first-class-loop-for-bindings",
+          "first-class-loop-for-values"
+        ]
+      },
+      { "binding": "base::force", "cases": ["evaluation-control-forwarded-loops"] },
+      {
+        "binding": "base::formals",
+        "cases": [
+          "function-language-owned-reconstruction-replacement-graph",
+          "owned-reflection-constructed-defaults",
+          "owned-reflection-getter-conditions",
+          "owned-reflection-named-lookup",
+          "owned-reflection-public-signatures",
+          "owned-signature-metadata-defaults"
+        ]
+      },
+      {
+        "binding": "base::format",
+        "cases": [
+          "generic-default-promises-format-controls",
+          "numeric-format-options-and-array-attributes"
+        ]
+      },
+      {
+        "binding": "base::format.default",
+        "cases": ["default-boundary-zero-formatting", "generic-default-promises-format-controls"]
+      },
+      {
+        "binding": "base::formatC",
+        "cases": [
+          "formatc-attributes",
+          "formatc-characters-and-coercion",
+          "formatc-decimal-mark",
+          "formatc-forcing-and-laziness",
+          "formatc-reference-identity",
+          "formatc-rounding-and-precision",
+          "formatc-values-and-formats",
+          "formatc-visibility-and-dispatch",
+          "formatc-width-and-flags"
+        ]
+      },
+      { "binding": "base::getHook", "cases": ["hook-list-registration-and-clearing"] },
+      {
+        "binding": "base::getOption",
+        "cases": ["partial-argument-warning-handler-controls-and-muffling"]
+      },
+      {
+        "binding": "base::getSrcLines",
+        "cases": [
+          "source-accessor-line-alias-graph",
+          "source-accessor-line-attributes-graph",
+          "source-accessor-line-range-graph"
+        ]
+      },
+      {
+        "binding": "base::identical",
+        "cases": [
+          "closure-source-attribute-equality-adjunct-graph",
+          "function-language-owned-plain-shape-graph",
+          "function-source-cell-equality-graph",
+          "language-owned-nested-evaluation-identity-graph",
+          "quoted-dots-expression-projection-graph"
+        ]
+      },
+      {
+        "binding": "base::if",
+        "cases": [
+          "first-class-control-condition-coercion",
+          "first-class-control-if-selection",
+          "first-class-control-mapping-ellipsis"
+        ]
+      },
+      { "binding": "base::invisible", "cases": ["recursive-stdout-and-invisible-result"] },
+      { "binding": "base::invokeRestart", "cases": ["calling-handlers-and-restarts"] },
+      {
+        "binding": "base::is.finite",
+        "cases": [
+          "numeric-predicates-attributes",
+          "numeric-predicates-complex",
+          "numeric-predicates-dispatch",
+          "numeric-predicates-dispatched-reference-graph",
+          "numeric-predicates-review-dispatch",
+          "numeric-predicates-values"
+        ]
+      },
+      {
+        "binding": "base::is.finite.POSIXlt",
+        "cases": [
+          "posixlt-finite-method-values",
+          "posixlt-predicate-global-conversion-dispatch",
+          "posixlt-predicate-returned-reference-graph"
+        ]
+      },
+      {
+        "binding": "base::is.infinite",
+        "cases": [
+          "numeric-predicates-attributes",
+          "numeric-predicates-complex",
+          "numeric-predicates-dispatch",
+          "numeric-predicates-dispatched-reference-graph",
+          "numeric-predicates-review-dispatch",
+          "numeric-predicates-values"
+        ]
+      },
+      {
+        "binding": "base::is.infinite.POSIXlt",
+        "cases": [
+          "posixlt-infinite-method-values",
+          "posixlt-predicate-global-conversion-dispatch",
+          "posixlt-predicate-returned-reference-graph"
+        ]
+      },
+      {
+        "binding": "base::is.nan",
+        "cases": [
+          "numeric-predicates-attributes",
+          "numeric-predicates-complex",
+          "numeric-predicates-dispatch",
+          "numeric-predicates-dispatched-reference-graph",
+          "numeric-predicates-nan-independent",
+          "numeric-predicates-review-dispatch",
+          "numeric-predicates-values"
+        ]
+      },
+      {
+        "binding": "base::is.nan.POSIXlt",
+        "cases": [
+          "posixlt-nan-method-values",
+          "posixlt-predicate-global-conversion-dispatch",
+          "posixlt-predicate-returned-reference-graph"
+        ]
+      },
+      {
+        "binding": "base::is.numeric.Date",
+        "cases": ["numeric-predicate-dispatch-and-time-methods"]
+      },
+      {
+        "binding": "base::is.numeric.difftime",
+        "cases": ["numeric-predicate-dispatch-and-time-methods"]
+      },
+      {
+        "binding": "base::is.numeric.POSIXt",
+        "cases": ["numeric-predicate-dispatch-and-time-methods"]
+      },
+      {
+        "binding": "base::is.ordered",
+        "cases": ["addNA-ordered-reconstruction-and-unchanged-values"]
+      },
+      {
+        "binding": "base::lapply",
+        "cases": [
+          "apply-class-conversion-and-extraction",
+          "apply-lazy-dots-control-order-and-names",
+          "apply-single-conversion-and-name-length",
+          "first-class-control-mapping-ellipsis",
+          "first-class-control-special-ellipsis-policies"
+        ]
+      },
+      {
+        "binding": "base::length",
+        "cases": [
+          "function-language-owned-cells-graph",
+          "length-class-and-default-dispatch",
+          "replication-posixlt-length"
+        ]
+      },
+      { "binding": "base::lengths", "cases": ["simplification-lengths-and-integer-coercion"] },
+      { "binding": "base::list", "cases": ["recursive-scalar-token-boundaries"] },
+      {
+        "binding": "base::local",
+        "cases": [
+          "closure-formals-body-and-environment",
+          "evaluation-call-frame-fresh-environment-parents",
+          "evaluation-call-frame-local-chain",
+          "evaluation-control-return-boundaries",
+          "evaluation-origin-environments",
+          "recursive-stdout-and-invisible-result"
+        ]
+      },
+      { "binding": "base::make.unique", "cases": ["make-unique-reserved-suffix-graph"] },
+      {
+        "binding": "base::makeActiveBinding",
+        "cases": [
+          "active-binding-is-not-forced-by-observer",
+          "first-class-control-active-and-default-bindings"
+        ]
+      },
+      { "binding": "base::Map", "cases": ["mapply-values-forcing-and-methods"] },
+      { "binding": "base::mapply", "cases": ["mapply-values-forcing-and-methods"] },
+      { "binding": "base::match", "cases": ["factor-na-label-coercion-grouping-and-matching"] },
+      {
+        "binding": "base::match.arg",
+        "cases": [
+          "error-origin-and-choice-default-forcing",
+          "error-origin-and-choice-selection-values"
+        ]
+      },
+      {
+        "binding": "base::match.call",
+        "cases": [
+          "argument-matching-recursive-calls-and-diagnostics",
+          "matched-call-language-and-unexpanded-dots",
+          "owned-reflection-repeated-formals",
+          "partial-argument-warning-builtins-and-match-call",
+          "replacement-rhs-source-and-stored-call-values",
+          "s3-replacement-rhs-source-and-stored-call-values"
+        ]
+      },
+      { "binding": "base::match.fun", "cases": ["apply-function-rejection-and-warning-calls"] },
+      { "binding": "base::matrix", "cases": ["recursive-nested-attributes"] },
+      { "binding": "base::mean.Date", "cases": ["numeric-time-mean-methods"] },
+      { "binding": "base::mean.default", "cases": ["mean-default-dispatch-and-trim"] },
+      { "binding": "base::mean.difftime", "cases": ["numeric-time-mean-methods"] },
+      { "binding": "base::mean.POSIXct", "cases": ["numeric-time-mean-methods"] },
+      {
+        "binding": "base::message",
+        "cases": ["exiting-condition-handlers-and-unwind", "message-stream-and-invisible-result"]
+      },
+      {
+        "binding": "base::missing",
+        "cases": ["argument-default-promises-and-forwarded-missingness"]
+      },
+      { "binding": "base::mode", "cases": ["logical-mode-mode-read"] },
+      {
+        "binding": "base::mode<-",
+        "cases": [
+          "logical-mode-function-mode",
+          "logical-mode-mode-input",
+          "logical-mode-mode-write",
+          "logical-mode-single-mode",
+          "logical-mode-symbol-mode"
+        ]
+      },
+      {
+        "binding": "base::names",
+        "cases": [
+          "language-owned-metadata-tags-graph",
+          "names-dispatch-getter",
+          "names-dispatch-next-method",
+          "replication-posixlt-names"
+        ]
+      },
+      { "binding": "base::names.POSIXlt", "cases": ["names-dispatch-posixlt"] },
+      {
+        "binding": "base::names<-",
+        "cases": [
+          "expression-owned-metadata-reference-graph",
+          "language-owned-metadata-tags-graph",
+          "names-dispatch-next-method",
+          "names-dispatch-setter",
+          "replication-posixlt-names"
+        ]
+      },
+      { "binding": "base::names<-.POSIXlt", "cases": ["names-dispatch-posixlt"] },
+      { "binding": "base::new.env", "cases": ["shared-environment-identity"] },
+      { "binding": "base::next", "cases": ["first-class-loop-transfer"] },
+      {
+        "binding": "base::NextMethod",
+        "cases": [
+          "combine-next-method-primitive-fallback",
+          "dollar-replacement-continuation",
+          "names-dispatch-member",
+          "names-dispatch-next-method",
+          "next-method-default-reentry",
+          "replication-family-next-method",
+          "replication-family-shared-s3",
+          "s3-as-posixct-implicit-class-chains",
+          "s3-units-implicit-class-chains",
+          "s3-units-replacement-chain-reference-graph",
+          "s3-usemethod-explicit-class-precedence",
+          "s3-usemethod-nextmethod-class-history",
+          "s3-usemethod-public-labels-and-forcing",
+          "usemethod-selector-nextmethod-forwarding",
+          "usemethod-selector-original-reference-graph"
+        ]
+      },
+      {
+        "binding": "base::on.exit",
+        "cases": [
+          "evaluation-control-exit-errors-and-results",
+          "evaluation-control-exit-order",
+          "evaluation-control-exit-registry"
+        ]
+      },
+      {
+        "binding": "base::options",
+        "cases": ["partial-argument-warning-handler-controls-and-muffling"]
+      },
+      {
+        "binding": "base::packageStartupMessage",
+        "cases": ["condition-muffling-frames-and-startup-messages"]
+      },
+      { "binding": "base::pairlist", "cases": ["pairlist-tags-language-and-missingness"] },
+      {
+        "binding": "base::parent.frame",
+        "cases": ["evaluation-call-frame-environments-and-parents"]
+      },
+      {
+        "binding": "base::parse",
+        "cases": [
+          "parse-expression-limits-atomic-and-prefix-graph",
+          "parse-expression-limits-first-cell-and-boundaries-graph",
+          "parse-expression-limits-nonatomic-unlimited-graph",
+          "parse-expression-limits-warning-and-error-order-graph",
+          "parse-text-controls-default-missingness-graph",
+          "parse-text-controls-empty-default-encoding-adjunct-graph",
+          "parse-text-controls-error-order-graph",
+          "parse-text-controls-path-forcing-graph",
+          "parse-text-controls-source-selection-graph",
+          "retained-incomplete-quote-partial-state-graph",
+          "retained-parse-alias-graph",
+          "retained-parse-finite-data-graph",
+          "retained-parse-function-block-graph",
+          "retained-parse-partial-error-data-graph",
+          "retained-parse-preserved-error-data-graph",
+          "retained-parse-root-data-graph",
+          "retained-parse-unicode-references-graph"
+        ]
+      },
+      {
+        "binding": "base::print",
+        "cases": [
+          "closure-print-environment-attributes-and-visibility",
+          "closure-rendering-preserves-recursive-language",
+          "factor-printing-missing-level-and-nested-values",
+          "owned-display-frame-closure-attributes",
+          "table-default-axis-names-print-and-visibility",
+          "table-zero-extent-dimnames-print-and-visibility"
+        ]
+      },
+      {
+        "binding": "base::print.factor",
+        "cases": ["factor-method-printing-retains-values-and-attributes"]
+      },
+      { "binding": "base::print.proc_time", "cases": ["process-time-method-graphs"] },
+      {
+        "binding": "base::quote",
+        "cases": ["pairlist-tags-language-and-missingness", "quote-missing-adjunct-graph"]
+      },
+      {
+        "binding": "base::rep",
+        "cases": [
+          "partial-argument-warning-builtins-and-match-call",
+          "replication-attributes",
+          "replication-dispatch",
+          "replication-empty",
+          "replication-matching",
+          "replication-ordering",
+          "replication-scalar",
+          "replication-times",
+          "replication-values"
+        ]
+      },
+      {
+        "binding": "base::rep_len",
+        "cases": [
+          "replication-family-attributes",
+          "replication-family-classes",
+          "replication-family-dispatch",
+          "replication-family-empty",
+          "replication-family-length-controls",
+          "replication-family-next-method",
+          "replication-family-ordering",
+          "replication-family-reflection",
+          "replication-family-values"
+        ]
+      },
+      { "binding": "base::rep.Date", "cases": ["replication-classes"] },
+      { "binding": "base::rep.difftime", "cases": ["replication-classes"] },
+      { "binding": "base::rep.factor", "cases": ["replication-factor"] },
+      {
+        "binding": "base::rep.int",
+        "cases": [
+          "replication-family-attributes",
+          "replication-family-classes",
+          "replication-family-dispatch",
+          "replication-family-empty",
+          "replication-family-int-controls",
+          "replication-family-next-method",
+          "replication-family-ordering",
+          "replication-family-reflection",
+          "replication-family-values",
+          "replication-family-warnings"
+        ]
+      },
+      { "binding": "base::rep.numeric_version", "cases": ["replication-classes"] },
+      { "binding": "base::rep.POSIXct", "cases": ["replication-classes"] },
+      { "binding": "base::rep.POSIXlt", "cases": ["replication-posixlt"] },
+      {
+        "binding": "base::repeat",
+        "cases": ["first-class-loop-constructed", "first-class-loop-repeat"]
+      },
+      { "binding": "base::replicate", "cases": ["replicate-counts-frames-and-simplification"] },
+      {
+        "binding": "base::return",
+        "cases": [
+          "first-class-control-return-arguments",
+          "first-class-control-return-scopes",
+          "first-class-control-return-values"
+        ]
+      },
+      {
+        "binding": "base::sapply",
+        "cases": [
+          "apply-class-conversion-and-extraction",
+          "apply-lazy-dots-control-order-and-names",
+          "apply-simplification-shapes",
+          "apply-single-conversion-and-name-length"
+        ]
+      },
+      { "binding": "base::setHook", "cases": ["hook-list-registration-and-clearing"] },
+      {
+        "binding": "base::simpleError",
+        "cases": [
+          "returned-error-condition-is-a-value",
+          "signalled-simple-error-preserves-explicit-call"
+        ]
+      },
+      {
+        "binding": "base::simpleWarning",
+        "cases": ["signalled-simple-warning-preserves-explicit-call"]
+      },
+      { "binding": "base::simplify2array", "cases": ["apply-simplification-shapes"] },
+      {
+        "binding": "base::sort",
+        "cases": ["generic-default-promises-sort-values-and-diagnostics"]
+      },
+      {
+        "binding": "base::sort.default",
+        "cases": ["generic-default-promises-sort-values-and-diagnostics"]
+      },
+      {
+        "binding": "base::sort.int",
+        "cases": [
+          "default-boundary-partial-forcing-and-errors",
+          "default-boundary-partial-selection",
+          "generic-default-promises-sort-values-and-diagnostics"
+        ]
+      },
+      {
+        "binding": "base::source",
+        "cases": [
+          "evaluation-adapter-loop-environments",
+          "evaluation-adapter-source-cleanup",
+          "evaluation-adapter-source-identity",
+          "evaluation-adapter-source-returns"
+        ]
+      },
+      { "binding": "base::split", "cases": ["factor-na-label-coercion-grouping-and-matching"] },
+      {
+        "binding": "base::sprintf",
+        "cases": [
+          "sprintf-resource-parity-boundaries",
+          "sprintf-resource-parity-dyadic-precision",
+          "sprintf-resource-parity-forcing",
+          "sprintf-resource-parity-nonfinite",
+          "sprintf-resource-parity-recycling",
+          "sprintf-resource-parity-scanner"
+        ]
+      },
+      {
+        "binding": "base::srcfilecopy",
+        "cases": [
+          "srcfilecopy-custom-return-adjunct-graph",
+          "srcfilecopy-line-attributes-reference-graph",
+          "srcfilecopy-line-coercion-graph",
+          "srcfilecopy-line-diagnostics-graph",
+          "srcfilecopy-line-encoding-graph",
+          "srcfilecopy-line-normalization-graph"
+        ]
+      },
+      {
+        "binding": "base::stop",
+        "cases": [
+          "nested-caller-calls-suppressed-explicitly",
+          "nested-caller-error-call",
+          "signalled-custom-error-preserves-condition-and-call",
+          "signalled-error-after-stdout",
+          "signalled-simple-error-preserves-explicit-call",
+          "warning-precedes-signalled-error"
+        ]
+      },
+      { "binding": "base::storage.mode", "cases": ["logical-mode-mode-read"] },
+      {
+        "binding": "base::storage.mode<-",
+        "cases": [
+          "logical-mode-storage-forcing",
+          "logical-mode-storage-input",
+          "logical-mode-storage-write",
+          "logical-mode-symbol-mode"
+        ]
+      },
+      {
+        "binding": "base::structure",
+        "cases": [
+          "recursive-nested-attributes",
+          "recursive-scalar-token-boundaries",
+          "signalled-custom-error-preserves-condition-and-call"
+        ]
+      },
+      {
+        "binding": "base::subset",
+        "cases": [
+          "evaluation-adapter-loop-environments",
+          "evaluation-adapter-subset-cleanup",
+          "evaluation-adapter-subset-return-contexts"
+        ]
+      },
+      {
+        "binding": "base::substitute",
+        "cases": [
+          "embedded-attributed-call-values",
+          "escaped-replacement-frame-source-and-value",
+          "nested-replacement-original-and-reconstructed-rhs",
+          "quoted-dots-substitution-and-symbol-distinctions-graph",
+          "replacement-rhs-source-and-stored-call-values",
+          "s3-replacement-rhs-source-and-stored-call-values"
+        ]
+      },
+      { "binding": "base::Summary.data.frame", "cases": ["data-frame-summary-recursive-values"] },
+      { "binding": "base::Summary.ordered", "cases": ["ordered-summary-recursive-values"] },
+      { "binding": "base::summary.proc_time", "cases": ["process-time-method-graphs"] },
+      {
+        "binding": "base::suppressMessages",
+        "cases": ["condition-muffling-frames-and-startup-messages"]
+      },
+      {
+        "binding": "base::suppressPackageStartupMessages",
+        "cases": ["condition-muffling-frames-and-startup-messages"]
+      },
+      {
+        "binding": "base::suppressWarnings",
+        "cases": ["condition-muffling-frames-and-startup-messages"]
+      },
+      {
+        "binding": "base::sys.call",
+        "cases": [
+          "evaluation-call-frame-call-identity",
+          "evaluation-origin-call-and-function",
+          "evaluation-origin-escaped-promises",
+          "owned-display-frame-call-and-function",
+          "replacement-rhs-source-and-stored-call-values",
+          "s3-replacement-rhs-source-and-stored-call-values"
+        ]
+      },
+      { "binding": "base::sys.calls", "cases": ["evaluation-call-frame-lists"] },
+      { "binding": "base::sys.frame", "cases": ["evaluation-call-frame-environments-and-parents"] },
+      { "binding": "base::sys.frames", "cases": ["evaluation-call-frame-lists"] },
+      {
+        "binding": "base::sys.function",
+        "cases": [
+          "evaluation-call-frame-callable-identity",
+          "evaluation-origin-call-and-function",
+          "evaluation-origin-escaped-promises",
+          "owned-display-frame-call-and-function"
+        ]
+      },
+      {
+        "binding": "base::sys.nframe",
+        "cases": [
+          "evaluation-call-frame-depths",
+          "evaluation-origin-escaped-promises",
+          "evaluation-origin-laziness-and-once",
+          "owned-display-frame-boundaries-and-restoration",
+          "owned-display-frame-counts"
+        ]
+      },
+      {
+        "binding": "base::sys.parent",
+        "cases": ["evaluation-call-frame-environments-and-parents"]
+      },
+      {
+        "binding": "base::sys.parents",
+        "cases": [
+          "evaluation-call-frame-environments-and-parents",
+          "evaluation-call-frame-fresh-environment-parents"
+        ]
+      },
+      {
+        "binding": "base::table",
+        "cases": [
+          "factor-na-label-coercion-grouping-and-matching",
+          "table-default-axis-names-print-and-visibility",
+          "table-zero-extent-dimnames-print-and-visibility"
+        ]
+      },
+      { "binding": "base::transform", "cases": ["evaluation-control-transform-scope"] },
+      { "binding": "base::tryCatch", "cases": ["exiting-condition-handlers-and-unwind"] },
+      {
+        "binding": "base::units",
+        "cases": [
+          "difftime-units-dispatch",
+          "difftime-units-getter",
+          "difftime-units-missing-arguments",
+          "s3-units-implicit-class-chains"
+        ]
+      },
+      { "binding": "base::units.difftime", "cases": ["difftime-units-getter"] },
+      {
+        "binding": "base::units<-",
+        "cases": [
+          "difftime-units-conversion",
+          "difftime-units-dispatch",
+          "difftime-units-missing-arguments",
+          "difftime-units-numerics",
+          "difftime-units-retained-reference-graph",
+          "difftime-units-same-unit",
+          "difftime-units-visibility",
+          "s3-units-replacement-chain-reference-graph"
+        ]
+      },
+      {
+        "binding": "base::units<-.difftime",
+        "cases": ["difftime-units-conversion", "difftime-units-scope"]
+      },
+      {
+        "binding": "base::unlist",
+        "cases": [
+          "expression-owned-conversion-unlist-reference-graph",
+          "unlist-recursive-control-observations",
+          "unlist-recursive-expression-boundaries",
+          "unlist-recursive-hierarchical-names",
+          "unlist-recursive-reference-graph",
+          "unlist-shallow-values-types-and-names"
+        ]
+      },
+      { "binding": "base::unloadNamespace", "cases": ["unload-absent-namespace"] },
+      {
+        "binding": "base::UseMethod",
+        "cases": [
+          "replication-family-shared-s3",
+          "s3-usemethod-explicit-class-precedence",
+          "s3-usemethod-implicit-dispatch-classes",
+          "s3-usemethod-nextmethod-class-history",
+          "s3-usemethod-public-labels-and-forcing",
+          "s3-usemethod-returned-reference-graph",
+          "usemethod-context-active-loop-values",
+          "usemethod-context-forcing-and-cleanup-values",
+          "usemethod-context-inner-generic-and-loop-boundaries",
+          "usemethod-control-cleanup-values",
+          "usemethod-control-completion-values",
+          "usemethod-control-nested-nextmethod-values",
+          "usemethod-control-original-reference-graph",
+          "usemethod-control-visibility-values",
+          "usemethod-generic-before-context-values",
+          "usemethod-generic-missing-and-name-routing-values",
+          "usemethod-generic-storage-and-shape-values",
+          "usemethod-omitted-literal-missing-values",
+          "usemethod-omitted-original-actuals-and-forcing",
+          "usemethod-omitted-original-reference-graph",
+          "usemethod-omitted-zero-actual-values",
+          "usemethod-promise-origin-defaults-and-generics-values",
+          "usemethod-promise-origin-forcing-cleanup-values",
+          "usemethod-promise-origin-rejection-values",
+          "usemethod-selector-class-forcing-values",
+          "usemethod-selector-missing-default-values",
+          "usemethod-selector-nextmethod-forwarding",
+          "usemethod-selector-original-call-metadata",
+          "usemethod-selector-original-reference-graph"
+        ]
+      },
+      {
+        "binding": "base::vapply",
+        "cases": [
+          "apply-class-conversion-and-extraction",
+          "apply-lazy-dots-control-order-and-names",
+          "apply-single-conversion-and-name-length",
+          "vapply-template-shape-and-types"
+        ]
+      },
+      {
+        "binding": "base::warning",
+        "cases": [
+          "exiting-condition-handlers-and-unwind",
+          "nested-caller-calls-suppressed-explicitly",
+          "nested-caller-warning-call",
+          "ordered-warnings-with-separate-streams",
+          "signalled-custom-warning-preserves-condition-and-call",
+          "signalled-simple-warning-preserves-explicit-call",
+          "warning-precedes-signalled-error"
+        ]
+      },
+      {
+        "binding": "base::warningCondition",
+        "cases": [
+          "returned-custom-warning-condition-with-language-call",
+          "signalled-custom-warning-preserves-condition-and-call"
+        ]
+      },
+      {
+        "binding": "base::while",
+        "cases": ["first-class-loop-constructed", "first-class-loop-while"]
+      },
+      {
+        "binding": "base::with",
+        "cases": ["evaluation-call-frame-with-method-chain", "evaluation-control-return-boundaries"]
+      },
+      { "binding": "base::with.default", "cases": ["evaluation-call-frame-with-method-chain"] },
+      { "binding": "base::withCallingHandlers", "cases": ["calling-handlers-and-restarts"] },
+      { "binding": "base::within", "cases": ["evaluation-control-return-boundaries"] },
+      { "binding": "base::withRestarts", "cases": ["calling-handlers-and-restarts"] },
+      {
+        "binding": "base::withVisible",
+        "cases": ["evaluation-control-visibility", "expression-evaluation-visibility-and-na-graph"]
+      },
+      { "binding": "stats::setNames", "cases": ["names-replacement-coercion-and-metadata"] },
+      {
+        "binding": "utils::getParseData",
+        "cases": [
+          "source-accessor-alias-table-graph",
+          "source-accessor-default-table-graph",
+          "source-accessor-empty-table-graph",
+          "source-accessor-full-table-graph",
+          "source-accessor-none-table-graph"
+        ]
+      },
+      {
+        "binding": "utils::person",
+        "cases": [
+          "partial-argument-warning-builtins-and-match-call",
+          "person-explicit-missing-defaults-and-metadata",
+          "person-recursive-records"
+        ]
+      }
+    ],
+    "recursiveEvidencedBindings": 695,
+    "note": "Recursive binding counts include only explicit oracle-v2 associations to behavioral or numeric registry entries; name overlap remains inventory only."
+  },
+  "nameInventory": {
+    "referenceVersion": "R version 4.6.1 (2026-06-24 ucrt)",
+    "registeredBindings": 1373,
+    "gnuRNameOverlaps": 1239,
+    "referenceCoreCallableNames": 2522
+  },
+  "callableInventory": {
+    "report": "compatibility/callable-domain-inventory.json",
+    "sha256": "bb99fd1aab62f5f1e0c5b32980eb20fd80a0a067099e718bb9a8475e71228410",
+    "callableBindings": 2661,
+    "referenceCallableBindings": 2525,
+    "referenceCallableNames": 2522,
+    "registeredBindings": 1373,
+    "qualifiedOverlaps": 1237,
+    "registeredOutsideExportSnapshot": 136,
+    "classifiedBindings": 1355,
+    "classificationPendingBindings": 1306,
+    "recursiveLinkedBindings": 179,
+    "bindingsWithDeclaredMatrixEvidence": 38,
+    "incompleteBindings": 2661,
+    "incompleteDomains": 13,
+    "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. All thirteen domain matrices remain incomplete."
+  },
+  "packageCorpus": {
+    "total": 25,
+    "partitions": { "development": 2, "regression": 22, "holdout": 1 },
+    "statuses": { "passing": 1, "blocked": 23, "unevaluated": 1 },
+    "completedAtLeast": {
+      "P0": 25,
+      "P1": 24,
+      "P2": 24,
+      "P3": 24,
+      "P4": 23,
+      "P5": 12,
+      "P6": 2,
+      "P7": 1
+    }
+  }
+}

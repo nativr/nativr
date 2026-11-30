@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "normative": {
+    "id": "r-4.6.1",
+    "implementation": "GNU R",
+    "version": "4.6.1",
+    "releaseDate": "2026-06-24",
+    "releaseGating": true,
+    "oraclePlatform": {
+      "id": "x86_64-linux-gnu",
+      "os": "Linux",
+      "architecture": "x86_64",
+      "libm": "glibc",
+      "referenceHost": "GitHub Actions ubuntu-24.04 with r-lib/actions/setup-r r-version 4.6.1",
+      "decision": "docs/rfcs/0007-correctly-rounded-elementary-functions.md",
+      "note": "Elementary-function last-place results are platform-dependent. Evidence must record the glibc version; evidence produced on another platform is advisory until rerun here."
+    }
+  },
+  "advisory": [
+    {
+      "id": "r-4.6.1-patched",
+      "purpose": "Warn about regressions fixed on the release branch without redefining the normative target.",
+      "releaseGating": false
+    },
+    {
+      "id": "r-devel",
+      "purpose": "Canary for future language and API changes.",
+      "releaseGating": false
+    },
+    {
+      "id": "r-4.6.1-windows-ucrt",
+      "purpose": "GNU R 4.6.1 for Windows x86_64 (UCRT) as a second oracle platform. It exposes platform-dependent libm and text-transport behavior without redefining the normative target.",
+      "releaseGating": false
+    }
+  ],
+  "platformProfile": {
+    "id": "browser-admissible",
+    "definition": "Behavioral compatibility is required wherever GNU R behavior is meaningful inside a capability-safe browser runtime. Browser-inapplicable behavior must use an explicit adaptation or fail closed.",
+    "adaptations": [
+      {
+        "surface": "system, system2, pipe",
+        "behavior": "Require an explicit host command adapter; otherwise fail closed."
+      },
+      {
+        "surface": "file and connections",
+        "behavior": "Operate on evaluator-owned virtual storage unless an explicit byte transport is supplied."
+      },
+      {
+        "surface": "Sys.getpid",
+        "behavior": "Return a stable NativR session identifier, never a host operating-system process identifier."
+      },
+      {
+        "surface": "Sys.info",
+        "behavior": "Report the documented browser runtime identity fields; host operating-system identity is outside the browser session."
+      },
+      {
+        "surface": "closure and environment display identity",
+        "behavior": "Use real named-environment labels and session-owned nativr identifiers for anonymous environments. The AST interpreter emits no GNU bytecode or host-memory addresses. Function syntax, retained-source behavior, attributes, and reference identity remain behavioral contracts."
+      },
+      {
+        "surface": "capabilities",
+        "behavior": "Report the facilities actually available to the NativR session."
+      },
+      {
+        "surface": "native routines and external pointers",
+        "behavior": "Use registered capability-safe handles and audited Wasm adapters; never expose host pointers or ambient dynamic loading."
+      },
+      {
+        "surface": "graphics devices",
+        "behavior": "Compare semantic graphics operations and documented output profiles without claiming platform-device pixel identity."
+      },
+      {
+        "surface": "elementary transcendental functions",
+        "status": "adopted; normative Linux deviation validation pending (RFC-0007)",
+        "behavior": "Sessions use NativR-owned correctly rounded binary64 Wasm implementations, including complex functions, so every browser computes identical results. A last-place difference from the normative oracle is accepted only when an independent high-precision reference shows the NativR result is correctly rounded and the oracle's is not; it is recorded as oracle-libm-deviation and never normalized away."
+      },
+      {
+        "surface": "startup with default packages disabled",
+        "behavior": "Core namespaces are resident in every NativR session. Package checks that GNU R runs with R_DEFAULT_PACKAGES=NULL detach the default packages from the search path instead (RFC-0008); symbol visibility matches, but the core namespaces stay listed by loadedNamespaces()."
+      },
+      {
+        "surface": "package manual (R CMD check PDF version of manual)",
+        "behavior": "PDF typesetting needs a host LaTeX toolchain. The package-check manual stage renders every Rd file to text using only documented or package-defined Rd macros (RFC-0008) and does not claim PDF equivalence."
+      },
+      {
+        "surface": "package vignettes and installed documentation (R CMD check vignette items)",
+        "behavior": "Re-building vignette outputs needs host Sweave/LaTeX or Pandoc, and PDF compression analysis needs host qpdf. The package-check vignettes stage runs the R code of each vignette on both runtimes, and the installed-documentation stage checks installed outputs, tangled code, source copies and PDF sizes (RFC-0008). Neither claims rebuilt-output equivalence."
+      }
+    ]
+  },
+  "upgradePolicy": "Changing the normative GNU R version requires an explicit compatibility-profile change, regenerated evidence, and release-gating review. A moving release alias must not redefine behavior."
+}
