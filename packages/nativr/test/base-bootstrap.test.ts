@@ -26,7 +26,7 @@ const assets = {
 let parser: NativRParser;
 beforeAll(async () => {
   expect(createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex")).toBe(
-    "a5c0f3ce8b47fa4afb7aa8a73f77dc553c188c809b9db3d1b8098e544c6eaf78",
+    "4f0d8914080e3a0546abf8cba95e9afaa6bba250871111b7980963fb241a3809",
   );
   parser = await createParser(assets);
 });
@@ -209,7 +209,9 @@ it.each(["interrupt", "limit"])("discards staged closures on %s", async (mode) =
       code: mode === "interrupt" ? "NRL4005" : "NRL4001",
     });
     for (const name of BASE_CLOSURE_NAMES) {
-      await expect(evaluator.evaluate(parse(name))).rejects.toMatchObject({ code: "NRE2001" });
+      await expect(evaluator.evaluate(parse(`\`${name}\``))).rejects.toMatchObject({
+        code: "NRE2001",
+      });
     }
     if (mode === "interrupt") {
       await evaluator.initialize();
@@ -339,7 +341,7 @@ it("publishes each closure exactly once to namespace and capability consumers", 
       expect(await runtime.eval(`sum(getNamespaceExports("base") == "${name}")`)).toBe(1);
       expect(
         await runtime.eval(
-          `identical(${name}, base::${name}) && identical(environment(${name}), .BaseNamespaceEnv)`,
+          `identical(\`${name}\`, base::\`${name}\`) && identical(environment(\`${name}\`), .BaseNamespaceEnv)`,
         ),
       ).toBe(true);
     }

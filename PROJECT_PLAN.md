@@ -1,6 +1,6 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.534.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.535.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
@@ -207,7 +207,7 @@ The source scan found 398 explicit unsupported-feature sites. Review each group 
 
 ## Semantic coverage
 
-1303 unclassified bindings, 1285 reference bindings without exact registrations, 136 additional
+1303 unclassified bindings, 1260 reference bindings without exact registrations, 136 additional
 registrations. Review [binding declarations](compatibility/callable-domain-inventory.json) alongside
 run evidence. Assigned domains overlap.
 

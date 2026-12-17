@@ -229,7 +229,9 @@ function deparseWithFollowing(
     case "NullLiteral":
       return "NULL";
     case "MissingLiteral":
-      return node.declaredType === "logical" ? "NA" : `NA_${node.declaredType}_`;
+      return node.declaredType === "logical"
+        ? "NA"
+        : `NA_${node.declaredType === "double" ? "real" : node.declaredType}_`;
     case "UnaryExpression":
       return `${node.operator}(${render(node.operand)})`;
     case "BinaryExpression":
@@ -763,7 +765,9 @@ function deparseSourceNode(
     case "NullLiteral":
       return "NULL";
     case "MissingLiteral":
-      return node.declaredType === "logical" ? "NA" : `NA_${node.declaredType}_`;
+      return node.declaredType === "logical"
+        ? "NA"
+        : `NA_${node.declaredType === "double" ? "real" : node.declaredType}_`;
     case "UnaryExpression": {
       const precedence = 85;
       const rendered = `${node.operator}${deparseSourceNode(node.operand, precedence, "right", node.operator)}`;
@@ -1560,5 +1564,24 @@ function formatNumber(value: number): string {
   if (value === Number.POSITIVE_INFINITY) return "Inf";
   if (value === Number.NEGATIVE_INFINITY) return "-Inf";
   if (Object.is(value, -0)) return "0";
-  return String(value);
+  return deparseDouble(value);
+}
+
+/**
+ * Deparse shows at most 15 significant digits: the fewest that keep the 15-digit value, in fixed
+ * notation unless scientific notation is shorter.
+ */
+function deparseDouble(value: number): string {
+  const sign = value < 0 ? "-" : "";
+  const [mantissa = "0", power = "0"] = Math.abs(value).toExponential(14).split("e");
+  const digits = mantissa.replace(".", "").replace(/0+$/, "") || "0";
+  const exponent = Number(power);
+  const scientific = `${digits[0]}${digits.length > 1 ? `.${digits.slice(1)}` : ""}e${exponent < 0 ? "-" : "+"}${String(Math.abs(exponent)).padStart(2, "0")}`;
+  const fixed =
+    exponent < 0
+      ? `0.${"0".repeat(-exponent - 1)}${digits}`
+      : digits.length <= exponent + 1
+        ? `${digits}${"0".repeat(exponent + 1 - digits.length)}`
+        : `${digits.slice(0, exponent + 1)}.${digits.slice(exponent + 1)}`;
+  return sign + (fixed.length <= scientific.length ? fixed : scientific);
 }

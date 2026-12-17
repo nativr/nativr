@@ -35,4 +35,251 @@ loadNamespace <- function(package, lib.loc=NULL, keep.source=FALSE,
   }
   getNamespace(key)
 }
+\`+.Date\` <- function(e1, e2) {
+  if (nargs() == 1L) return(e1)
+  if (inherits(e1, "Date") && inherits(e2, "Date"))
+    stop("binary + is not defined for \\"Date\\" objects")
+  day_value <- function(v) {
+    if (inherits(v, "difftime")) {
+      units(v) <- "days"
+      v <- round(v)
+    }
+    v <- unclass(v)
+    attr(v, "units") <- NULL
+    v
+  }
+  total <- day_value(e1) + day_value(e2)
+  class(total) <- "Date"
+  total
+}
+\`-.Date\` <- function(e1, e2) {
+  if (nargs() == 1L) stop("unary - is not defined for \\"Date\\" objects")
+  if (inherits(e2, "Date")) return(difftime(e1, e2, units = "days"))
+  if (inherits(e2, "difftime")) {
+    units(e2) <- "days"
+    e2 <- unclass(round(e2))
+    attr(e2, "units") <- NULL
+  } else if (!is.null(attr(e2, "class"))) {
+    stop("can only subtract from \\"Date\\" objects")
+  }
+  total <- unclass(as.Date(e1)) - e2
+  class(total) <- "Date"
+  total
+}
+Ops.Date <- function(e1, e2) {
+  if (nargs() == 1L) stop(sprintf("unary %s not defined for \\"Date\\" objects", .Generic))
+  if (!(.Generic %in% c("==", "!=", "<", ">", "<=", ">=")))
+    stop(sprintf("%s not defined for \\"Date\\" objects", .Generic))
+  if (is.character(e1)) e1 <- as.Date(e1)
+  if (is.character(e2)) e2 <- as.Date(e2)
+  get(.Generic, envir = baseenv())(unclass(e1), unclass(e2))
+}
+Math.Date <- function(x, ...) stop(sprintf("%s not defined for \\"Date\\" objects", .Generic))
+Summary.Date <- function(..., na.rm) {
+  if (!(.Generic %in% c("max", "min", "range")))
+    stop(sprintf("%s not defined for \\"Date\\" objects", .Generic))
+  days <- lapply(list(...), function(v) unclass(as.Date(v)))
+  total <- do.call(.Generic, c(days, na.rm = na.rm))
+  class(total) <- "Date"
+  total
+}
+c.Date <- function(..., recursive = FALSE) {
+  days <- unlist(lapply(list(...), function(v) unclass(as.Date(v))))
+  class(days) <- "Date"
+  days
+}
+format.Date <- function(x, ...) {
+  shown <- format(as.POSIXlt(x), ...)
+  names(shown) <- names(x)
+  shown
+}
+print.Date <- function(x, max = NULL, ...) {
+  if (length(x) == 0L) cat("Date of length 0\\n")
+  else print(format(x), max = max, ...)
+  invisible(x)
+}
+\`-.POSIXt\` <- function(e1, e2) {
+  if (nargs() == 1L) stop("unary '-' is not defined for \\"POSIXt\\" objects")
+  if (inherits(e2, "POSIXt")) return(difftime(e1, e2))
+  if (inherits(e2, "difftime")) {
+    units(e2) <- "secs"
+    e2 <- unclass(e2)
+    attr(e2, "units") <- NULL
+  } else if (!is.null(attr(e2, "class"))) {
+    stop("can only subtract from \\"POSIXt\\" objects")
+  }
+  total <- unclass(as.POSIXct(e1)) - e2
+  class(total) <- c("POSIXct", "POSIXt")
+  total
+}
+Ops.POSIXt <- function(e1, e2) {
+  if (nargs() == 1L) stop(sprintf("unary '%s' not defined for \\"POSIXt\\" objects", .Generic))
+  if (!(.Generic %in% c("==", "!=", "<", ">", "<=", ">=")))
+    stop(sprintf("'%s' not defined for \\"POSIXt\\" objects", .Generic))
+  as_seconds <- function(v) {
+    if (is.character(v) || inherits(v, "POSIXlt")) v <- as.POSIXct(v)
+    unclass(v)
+  }
+  get(.Generic, envir = baseenv())(as_seconds(e1), as_seconds(e2))
+}
+Summary.POSIXct <- function(..., na.rm) {
+  if (!(.Generic %in% c("max", "min", "range")))
+    stop(sprintf("'%s' not defined for \\"POSIXt\\" objects", .Generic))
+  values <- list(...)
+  zone <- attr(values[[1L]], "tzone")
+  total <- do.call(.Generic, c(lapply(values, function(v) unclass(as.POSIXct(v))), na.rm = na.rm))
+  attributes(total) <- NULL
+  class(total) <- c("POSIXct", "POSIXt")
+  attr(total, "tzone") <- zone
+  total
+}
+print.POSIXct <- function(x, tz = "", usetz = TRUE, max = NULL, ...) {
+  if (length(x) == 0L) cat(class(x)[1L], " of length 0\\n", sep = "")
+  else print(format(x, tz = tz, usetz = usetz), max = max, ...)
+  invisible(x)
+}
+print.POSIXlt <- function(x, tz = "", usetz = TRUE, max = NULL, ...) {
+  if (length(x) == 0L) cat(class(x)[1L], " of length 0\\n", sep = "")
+  else print(format(x, tz = tz, usetz = usetz), max = max, ...)
+  invisible(x)
+}
+format.difftime <- function(x, ...) {
+  shown <- paste(format(unclass(x), ...), units(x))
+  names(shown) <- names(x)
+  shown
+}
+print.difftime <- function(x, digits = getOption("digits"), ...) {
+  unit <- units(x)
+  plain <- unclass(x)
+  attr(plain, "units") <- NULL
+  if (length(x) == 0L) cat("difftime of length 0\\n")
+  else if (is.array(x) || length(x) > 1L) {
+    cat("Time differences in ", unit, "\\n", sep = "")
+    print(plain, digits = digits, ...)
+  } else {
+    cat("Time difference of ", format(plain, digits = digits), " ", unit, "\\n", sep = "")
+  }
+  invisible(x)
+}
+as.double.difftime <- function(x, units = "auto", ...) {
+  if (units != "auto") units(x) <- units
+  plain <- unclass(x)
+  attr(plain, "units") <- NULL
+  as.vector(plain, "double")
+}
+Ops.difftime <- function(e1, e2) {
+  seconds <- function(v) {
+    if (inherits(v, "difftime")) units(v) <- "secs"
+    v <- unclass(v)
+    attr(v, "units") <- NULL
+    v
+  }
+  if (nargs() == 1L) {
+    if (!(.Generic %in% c("+", "-")))
+      stop(sprintf("unary '%s' not defined for \\"difftime\\" objects", .Generic))
+    if (.Generic == "-") {
+      unit <- units(e1)
+      e1 <- -unclass(e1)
+      attr(e1, "units") <- unit
+      class(e1) <- "difftime"
+    }
+    return(e1)
+  }
+  if (.Generic %in% c("==", "!=", "<", ">", "<=", ">="))
+    return(get(.Generic, envir = baseenv())(seconds(e1), seconds(e2)))
+  if (!(.Generic %in% c("+", "-")))
+    stop(sprintf("'%s' not defined for \\"difftime\\" objects", .Generic))
+  both <- inherits(e1, "difftime") && inherits(e2, "difftime")
+  unit <- if (both && units(e1) != units(e2)) "secs"
+    else if (inherits(e1, "difftime")) units(e1) else units(e2)
+  as_unit <- function(v) {
+    if (inherits(v, "difftime")) units(v) <- unit
+    v <- unclass(v)
+    attr(v, "units") <- NULL
+    v
+  }
+  total <- get(.Generic, envir = baseenv())(as_unit(e1), as_unit(e2))
+  attr(total, "units") <- unit
+  class(total) <- "difftime"
+  total
+}
+\`*.difftime\` <- function(e1, e2) {
+  if (inherits(e1, "difftime") && inherits(e2, "difftime"))
+    stop("both arguments of * cannot be \\"difftime\\" objects")
+  if (inherits(e2, "difftime")) {
+    swap <- e1
+    e1 <- e2
+    e2 <- swap
+  }
+  unit <- units(e1)
+  total <- unclass(e1) * e2
+  attr(total, "units") <- unit
+  class(total) <- "difftime"
+  total
+}
+\`/.difftime\` <- function(e1, e2) {
+  if (inherits(e2, "difftime")) stop("second argument of / cannot be a \\"difftime\\" object")
+  unit <- units(e1)
+  total <- unclass(e1) / e2
+  attr(total, "units") <- unit
+  class(total) <- "difftime"
+  total
+}
+Math.difftime <- function(x, ...) {
+  if (!(.Generic %in% c("abs", "sign", "floor", "ceiling", "trunc", "round", "signif")))
+    stop(sprintf("'%s' not defined for \\"difftime\\" objects", .Generic))
+  unit <- units(x)
+  plain <- unclass(x)
+  attr(plain, "units") <- NULL
+  total <- get(.Generic, envir = baseenv())(plain, ...)
+  attr(total, "units") <- unit
+  class(total) <- "difftime"
+  total
+}
+Summary.difftime <- function(..., na.rm) {
+  if (!(.Generic %in% c("max", "min", "range", "sum")))
+    stop(sprintf("'%s' not defined for \\"difftime\\" objects", .Generic))
+  values <- list(...)
+  given <- unique(vapply(values, function(v) if (inherits(v, "difftime")) units(v) else "", ""))
+  given <- given[nzchar(given)]
+  unit <- if (length(given) == 1L) given else "secs"
+  plain <- lapply(values, function(v) {
+    if (inherits(v, "difftime")) units(v) <- unit
+    v <- unclass(v)
+    attr(v, "units") <- NULL
+    v
+  })
+  total <- do.call(.Generic, c(plain, na.rm = na.rm))
+  attr(total, "units") <- unit
+  class(total) <- "difftime"
+  total
+}
+c.difftime <- function(..., recursive = FALSE) {
+  values <- list(...)
+  given <- unique(vapply(values, function(v) if (inherits(v, "difftime")) units(v) else "", ""))
+  given <- given[nzchar(given)]
+  unit <- if (length(given) == 1L) given else "secs"
+  total <- unlist(lapply(values, function(v) {
+    if (inherits(v, "difftime")) units(v) <- unit
+    v <- unclass(v)
+    attr(v, "units") <- NULL
+    v
+  }))
+  attr(total, "units") <- unit
+  class(total) <- "difftime"
+  total
+}
+format.factor <- function(x, ...) {
+  labels <- levels(x)[x]
+  kept <- attributes(x)[intersect(names(attributes(x)), c("names", "dim", "dimnames"))]
+  attributes(labels) <- if (length(kept)) kept
+  format(labels, ...)
+}
+print.noquote <- function(x, quote = FALSE, right = FALSE, ...) {
+  shown <- x
+  kept <- setdiff(oldClass(shown), "noquote")
+  class(shown) <- if (length(kept)) kept
+  print(shown, quote = quote, right = right, ...)
+  invisible(x)
+}
 `;

@@ -59,6 +59,8 @@ class SyntaxRenderer {
   #line = "";
   #complete = false;
   #omitValueAttributes = false;
+  /** Inside an embedded value: GNU R breaks vector and list arguments without indenting. */
+  #inValue = false;
 
   public constructor(options: DeparseLinesOptions) {
     this.#width = options.widthCutoff ?? 60;
@@ -165,14 +167,17 @@ class SyntaxRenderer {
     indent: number,
     inBlock: boolean,
     leadingComma = false,
+    breaks: "after-comma" | "before-each" | "first-only" = "after-comma",
   ): void {
-    const continuation = indent + 4;
+    const continuation = this.#inValue ? indent : indent + 4;
     let argumentIndent = indent;
     for (let index = 0; index < arguments_.length && !this.#complete; index += 1) {
       const argument = arguments_[index];
       if (argument === undefined) continue;
-      if (index > 0 || leadingComma) {
-        this.#write(", ");
+      if (index > 0 || leadingComma) this.#write(", ");
+      // GNU R checks the width after each separator; expression() elements also before the first,
+      // and structure() never breaks between its attributes.
+      if ((breaks === "after-comma" && (index > 0 || leadingComma)) || breaks === "before-each") {
         if (this.#softBreak(continuation)) argumentIndent = continuation;
       }
       if (argument.name !== undefined) {
@@ -215,12 +220,24 @@ class SyntaxRenderer {
       const display = this.#omitValueAttributes
         ? displayValueWithoutAttributes(value, this.#checkWork)
         : node.display;
+      // Element constants only: a whole raw value keeps its as.raw() display call.
+      const scalar = display.kind === "CallExpression" ? undefined : scalarConstantSource(value);
+      if (scalar !== undefined) {
+        this.#write(scalar);
+        return;
+      }
       // An embedded closure value deparses like deparse(f): "function (x) ", a line break, the body.
       if (value.type === "closure" && display.kind === "FunctionExpression") {
         this.#functionSyntax(value.parameters, value.body, true, indent, inBlock, true);
         return;
       }
-      this.render(display, indent, inBlock, followingPrecedence);
+      const outer = this.#inValue;
+      this.#inValue = value.type !== "language";
+      try {
+        this.render(display, indent, inBlock, followingPrecedence);
+      } finally {
+        this.#inValue = outer;
+      }
       return;
     }
     const operation = deparseOperation(node);
@@ -315,11 +332,26 @@ class SyntaxRenderer {
         } else {
           this.#target(node.callee, indent, inBlock);
           this.#write("(");
-          this.#arguments(
-            node.arguments,
-            indent,
-            inBlock && !(node.callee.kind === "Identifier" && this.#isPrimitive(node.callee.name)),
-          );
+          const valueHead =
+            this.#inValue && node.callee.kind === "Identifier" ? node.callee.name : undefined;
+          if (valueHead === "structure") {
+            this.#arguments(node.arguments, indent, inBlock, false, "first-only");
+          } else if (valueHead === "expression") {
+            // Expression vector elements are language: they break with the call indentation.
+            this.#inValue = false;
+            try {
+              this.#arguments(node.arguments, indent, inBlock, false, "before-each");
+            } finally {
+              this.#inValue = true;
+            }
+          } else {
+            this.#arguments(
+              node.arguments,
+              indent,
+              inBlock &&
+                !(node.callee.kind === "Identifier" && this.#isPrimitive(node.callee.name)),
+            );
+          }
           this.#write(")");
         }
         return;
@@ -343,4 +375,25 @@ class SyntaxRenderer {
         this.#write(deparseAst(node));
     }
   }
+}
+
+const NUMBER_SPAN = Object.freeze({
+  start: { offset: 0, line: 1, column: 1 },
+  end: { offset: 0, line: 1, column: 1 },
+});
+
+/** Scalar complex and raw constants use GNU R's compact element syntax. */
+function scalarConstantSource(value: RValue): string | undefined {
+  if (value.type !== "complex" && value.type !== "raw") return undefined;
+  if (value.length !== 1 || value.attributes.size > 0 || value.missing?.[0] === 1) return undefined;
+  if (value.type === "raw") return `0x${(value.values[0] ?? 0).toString(16).padStart(2, "0")}`;
+  const real = value.real[0] ?? 0;
+  const imaginary = value.imaginary[0] ?? 0;
+  const number = (entry: number) =>
+    deparseAst({ kind: "DoubleLiteral", value: entry, span: NUMBER_SPAN });
+  // An infinite real part still fits the compact form; NaN or a non-finite imaginary part does not.
+  if (!Number.isNaN(real) && Number.isFinite(imaginary)) {
+    return `${number(real)}${imaginary < 0 ? "-" : "+"}${number(Math.abs(imaginary))}i`;
+  }
+  return `complex(real=${number(real)}, imaginary=${number(imaginary)})`;
 }

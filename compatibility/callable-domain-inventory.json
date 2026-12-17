@@ -3,16 +3,16 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.534.0",
+  "semanticProfileVersion": "0.535.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24 ucrt)",
     "platform": "x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "74ca9100bd29f92adf70ddc02868923225d238f5f99dc3cd63682680d6536a4e",
+    "capabilities": "997667cc1e51ff67ceffff8c804e3ccdf9164a2cbf45c2f9de35ec1b50fb88d4",
     "surface": "3a2af094ee0274c49ca7bb2c90ce12a2e179ea986b01ee9c69b2c60e89ef7c8e",
-    "foundation": "03035e488eab0814d4cd7a866573c295bda2b24b34100e984f54f37fe15937a8",
+    "foundation": "2eebbd0844771d5522cc4cbe310602ed21f4e4e9f3bca309bcfeaee96176e407",
     "oracleV2": "f671d738ab52d9e8db409df9e77194cf3f13621e9e27776acc58ef32cd1ec2ac",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
@@ -47,8 +47,8 @@
     "callableBindings": 2661,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
-    "registeredBindings": 1376,
-    "qualifiedOverlaps": 1240,
+    "registeredBindings": 1401,
+    "qualifiedOverlaps": 1265,
     "registeredOutsideExportSnapshot": 136,
     "classifiedBindings": 1358,
     "classificationPendingBindings": 1303,
@@ -1079,7 +1079,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -1116,7 +1118,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "numeric-runtime", "object-systems"]
@@ -1172,7 +1176,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "numeric-runtime", "object-systems"]
@@ -1189,7 +1195,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -2361,7 +2369,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -2884,7 +2894,9 @@
         "type": "closure",
         "formals": ["x", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -2932,7 +2944,9 @@
         "type": "closure",
         "formals": ["x", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -3207,7 +3221,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "numeric-runtime", "object-systems"]
@@ -3224,7 +3240,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -3255,7 +3273,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -3484,7 +3504,9 @@
         "type": "closure",
         "formals": ["...", "na.rm"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -3501,7 +3523,9 @@
         "type": "closure",
         "formals": ["...", "na.rm", "finite"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -3554,7 +3578,9 @@
         "type": "closure",
         "formals": ["...", "na.rm"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -7231,7 +7257,9 @@
         "type": "closure",
         "formals": ["x", "units", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -9127,7 +9155,9 @@
         "type": "closure",
         "formals": ["...", "recursive"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -9180,7 +9210,9 @@
         "type": "closure",
         "formals": ["...", "recursive"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -11271,7 +11303,9 @@
         "type": "closure",
         "formals": ["x", "width", "quote", "na.encode", "justify"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -12406,7 +12440,9 @@
         "type": "closure",
         "formals": ["x", "format", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems", "vector-semantics"]
@@ -12514,7 +12550,9 @@
         "type": "closure",
         "formals": ["x", "...", "with.units"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -12531,7 +12569,9 @@
         "type": "closure",
         "formals": ["x", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -19320,7 +19360,9 @@
         "type": "closure",
         "formals": ["x", "max", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -19361,7 +19403,9 @@
         "type": "closure",
         "formals": ["x", "tz", "usetz", "max", "digits", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -19378,7 +19422,9 @@
         "type": "closure",
         "formals": ["x", "tz", "usetz", "max", "digits", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -19468,7 +19514,9 @@
         "type": "closure",
         "formals": ["x", "digits", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -19571,7 +19619,9 @@
         "type": "closure",
         "formals": ["x", "quote", "right", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },

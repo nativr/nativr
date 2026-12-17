@@ -9,6 +9,50 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Callbacks, deparse, printing and date-time arithmetic in profile 0.535.0
+
+Every rule below was checked against GNU R 4.6.1 through the named foundation cases.
+
+- `lapply()`, `sapply()`, `vapply()`, `apply()`, `outer()`, `Reduce()` and `mapply()` call their
+  function from a frame whose call is GNU R's own, for example `FUN(X[[i]], ...)`, `f(init, x[[i]])`
+  or `FUN(X, Y, ...)`. `sys.call()`, `match.call()`, `substitute()`, `parent.frame()` and condition
+  calls therefore match R in callbacks. Locals of that frame other than the arguments are not
+  claimed (`apply-family-callback-call-and-substitute`, `apply-family-callback-parent-frame`,
+  `apply-outer-reduce-mapply-callback-calls`). `Reduce()` gains `simplify` and orders an accumulated
+  right fold as R does (`reduce-accumulate-simplify`). This replaces the 0.534.0 caveat about
+  callbacks seeing the function value.
+- `deparse()`, `dput()` and `print()` of values share one renderer. It writes integer runs as `m:n`,
+  puts names inside `c()`, wraps at the width cutoff, writes automatic data frame row names as
+  `c(NA, -n)` and `NA` without a type suffix once another element fixes the type
+  (`deparse-dput-values-runs-names-attributes-wrapping`, `dput-language-values-follow-deparse`).
+  Doubles use at most 15 significant digits, in fixed notation unless scientific notation is shorter
+  (`deparse-doubles-fifteen-significant-digits`). Complex elements are written as `1+2i` or
+  `complex(real=NaN, imaginary=3)`, and raw vectors as `as.raw(c(0x00, 0xff))`
+  (`deparse-complex-and-raw-vectors`). Calls and expressions print as their deparsed lines
+  (`print-language-multiline-deparse`). A complex element with a missing part is still written as
+  `NA_complex_`.
+- `encodeString()` escapes, quotes, pads and justifies strings, with `NA` handling as in R
+  (`encode-string-escapes-quotes-na-and-justify`). Printed strings use the same escapes, and columns
+  are aligned by display width (`print-character-escapes-and-display-width`).
+- `print.default` lists attributes other than names, dimensions, dimnames and comments after the
+  values, prefixing attributes of attributes with their parent label
+  (`print-default-lists-atomic-attributes`). `print.noquote` is defined (`print-noquote-method`).
+- Data frames print left-aligned row names, `<NA>` for missing strings and factor levels, whole
+  numeric columns formatted together, classed columns through `format()`, and R's messages for zero
+  rows or columns (`print-data-frame-columns-row-names-and-empty`).
+- `Date`, `POSIXct` and `difftime` gain R's arithmetic, comparison, `Math`, `Summary`, `c()`,
+  `format()` and `print()` methods. Subtracting dates or times gives a `difftime` with automatic
+  units, a `difftime` added to a date is converted to days, differing difftime units are combined in
+  seconds, and unsupported operations signal R's messages
+  (`date-arithmetic-printing-and-group-methods`, `posixct-arithmetic-printing-and-summary`,
+  `difftime-ops-math-summary-format-and-print`). `as.Date()` of numbers defaults to the 1970-01-01
+  origin and accepts all-missing logical input. `cumsum()`, `cumprod()`, `cummax()` and `cummin()`
+  dispatch S3 and `Math` group methods. `format.factor` formats the labels and keeps names
+  (`format-factor-method-keeps-names-and-pads`).
+
+Still open in this domain: `summary()` of dates, `str()` of dates and other objects, and factor
+justification inside `format.data.frame()`.
+
 ## Shared coercion, condition and dispatch corrections in profile 0.534.0
 
 The external GNU R 4.6.1 comparison of profile 0.533.0 failed 17 recursive cases. This profile fixes

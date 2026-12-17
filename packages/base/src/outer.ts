@@ -4,7 +4,6 @@ import {
   R_NULL,
   characterVector,
   complexVector,
-  createForcedPromise,
   doubleVector,
   integerVector,
   isFactor,
@@ -28,6 +27,7 @@ import type {
 } from "@nativr/runtime";
 
 import { matchBuiltinArguments } from "./arguments.js";
+import { OUTER_CALL, callbackFrame, framedArgument, symbolNode } from "./callback-frames.js";
 
 export interface OuterBuiltinSpec {
   readonly name: "outer" | "%o%";
@@ -103,12 +103,26 @@ async function builtinOuter(
   const selectedY = subsetVector(y, integerVector(yIndices), invocation.context);
   const xValues = multiplication ? outerNumericValues(selectedX) : selectedX;
   const yValues = multiplication ? outerNumericValues(selectedY) : selectedY;
-  const environment = invocation.currentEnvironment();
-  const result = await invocation.invokeLazy(callable, [
-    { promise: createForcedPromise(xValues, environment) },
-    { promise: createForcedPromise(yValues, environment) },
-    ...dots,
-  ]);
+  // GNU R's outer() calls FUN(X, Y, ...) after expanding X and Y in its own frame.
+  const frame = callbackFrame(
+    invocation,
+    [
+      ["X", xValues],
+      ["Y", yValues],
+      ["FUN", callable],
+    ],
+    dots,
+  );
+  const result = await invocation.invokeLazy(
+    callable,
+    [
+      framedArgument(frame, xValues, symbolNode("X")),
+      framedArgument(frame, yValues, symbolNode("Y")),
+      ...dots,
+    ],
+    OUTER_CALL,
+    frame,
+  );
   if (!isVector(result) || result.length !== product) {
     throw new RTypeMismatchError(
       "NRT3270",

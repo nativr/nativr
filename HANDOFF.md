@@ -4,10 +4,68 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 17 December 2026. The source reports semantic profile **0.534.0** and targets
+Linux snapshot of 17 December 2026. The source reports semantic profile **0.535.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.535.0 on 17 December 2026
+
+Profile 0.534.0 was merged to GitHub `main` as `8a473b3` (pull request #1). GitHub Actions is
+disabled on the repository, so no CI ran there. Profile 0.535.0 is proposed as a second branch and
+pull request.
+
+This profile closes next steps 2 and 3 of profile 0.534.0 and the date-time printing domain. See the
+[contract section](docs/compatibility-contract.md#callbacks-deparse-printing-and-date-time-arithmetic-in-profile-05350)
+for the semantics and the 19 new foundation cases. In summary:
+
+- `packages/base/src/callback-frames.ts` builds the callback frame and GNU R call (for example
+  `FUN(X[[i]], ...)`) that `lapply`, `sapply`, `vapply`, `apply`, `outer`, `Reduce` and `mapply`
+  pass to `invokeLazy`. The parallel `mclapply` path keeps the 0.534.0 `do.call`-style call.
+- `deparse()`, `dput()` and `print()` of values go through `deparseAstLines` and the
+  `embeddedValueAst` display. `formatNumber` in `packages/runtime/src/language.ts` writes 15
+  significant digits, and scalar complex and raw constants have compact forms in
+  `language-deparse.ts`.
+- `encodeString()` and the escapes for printed strings share `packages/base/src/r-string-escape.ts`.
+  Printing pads by display width and lists ordinary attributes (`withPrintedAttributes`).
+- The `Date`, `POSIXct` and `difftime` S3 methods, `format.factor` and `print.noquote` are 24
+  independently authored R closures in `packages/base/src/base-closures.ts`. Session startup charges
+  one evaluation step per closure.
+- Several tests had pinned behavior that GNU R does not have, such as `deparse(1:2)` as `c(1L, 2L)`,
+  `NA_double_`, `dput()` of functions failing, and `c()` on a difftime keeping character arguments.
+  They now assert R's output.
+
+### Verification of profile 0.535.0
+
+- `node scripts/run-conformance.mjs`: 2,301 of 2,301 checked-in cases passed. Foundation has 2,278
+  entries, 19 of them new.
+- `node scripts/run-r-conformance-v2.mjs` with the 4.6.1 oracle passed 887 of 891. The four failures
+  are the same oracle-installation cases listed under profile 0.534.0.
+- `pnpm check` passed every stage:
+  - Vitest: 4,310 passed and 98 skipped across 197 files.
+  - The build, then 26 bootstrap cases and four bundled diagnostics in each mode.
+  - The manifest, status and name-coverage checks, and the audit of 46 browser files.
+  - All four size limits. The Worker is at **733.8 KiB of 734.0 KiB**, so new code must go into a
+    preloaded chunk, as factor analysis did in 0.534.0.
+- `NATIVR_E2E_SKIP_BUILD=1 pnpm test:e2e --workers=1` passed the 10 Chromium and Firefox tests.
+  WebKit still cannot start on this host.
+- The ledgers were regenerated after a fresh build. `capabilities:render` reads the built bundle, so
+  build before rendering or the profile version stays stale.
+
+### Next steps
+
+1. Decide on the bitmap device signatures. Then run the four host-specific cases on the reference
+   host.
+2. Bring `str()` output to GNU R's form. It differs for most objects, including dates.
+3. Add `summary.Date`, `utils::methods()` and `.row_names_info`. Fix factor justification in
+   `format.data.frame()`, `data.frame(row.names = <integer>)` storing character row names, and
+   `merge()` attribute order.
+4. A complex element with only one missing part deparses as `NA_complex_`, because the value keeps
+   one missing flag per element.
+5. Continue the earlier package backlog. Start with the repeatable numDeriv `tests/hessian01.R`
+   output.
+6. The published npm package and `examples/browser-repl.html` are still 0.1.1 from July 2026. A
+   release needs an explicit request and a human-authored version commit merged by pull request.
 
 ## Profile 0.534.0 on 17 December 2026
 
