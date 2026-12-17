@@ -70,6 +70,52 @@ preflight does not verify source-archive SHA-256, inspect NAMESPACE or source co
 artifacts, or establish a P0 corpus tier. Corpus admission still requires separately pinned and
 verified source-archive and artifact digests.
 
+## Local projects
+
+```sh
+nativr-package project ./analysis --entry main.R \
+  --file R/helpers.R --file data/observations.csv \
+  --package ./packages/myhelpers --output analysis.nativr.json
+```
+
+`packProject(directory, { entry, files, packages, install })` returns the same self-contained
+`nativr-project` v1 object. The CLI writes compact JSON to a new file and refuses to overwrite an
+existing one. The entry defaults to `main.R`. Repeat `--file` for every additional input. Only the
+entry and selected files are included. Use forward slashes relative to the project root. Absolute
+paths, empty components, dot segments, symlinks within the project and duplicate names are rejected.
+R files must be valid UTF-8 without NUL bytes.
+
+Repeat `--package` for each local pure-R package and its required dependencies. The paths are
+relative to the caller's working directory and may refer to source directories, source archives or
+single verified package artifacts. The packer resolves versions, includes a dependency lock and
+embeds the artifacts. Local builds never fetch missing packages. Review the licenses of any packages
+and data before sharing a project.
+
+Use `--install NAME` to request a package by name at build time. The existing repository installer
+resolves its required dependencies and checks the source archives. A verified local package can
+satisfy a dependency. Conflicting roots, incompatible versions and blocked installation surfaces
+stop the build. Name optional packages explicitly if the script needs them. The browser makes no
+repository requests and runs no installation scripts.
+
+```sh
+nativr-package project ./analysis --file R/helpers.R --file data/observations.csv \
+  --install abind --install numDeriv --output analysis.nativr.json
+```
+
+The default repository is `https://cran.r-project.org/`. Select a trusted source mirror with
+`--repository URL`. The CLI prints the index digest and records it as `indexIntegrity` in the
+project. Supply a trusted digest with `--expected-index-integrity sha256-HEX` to reject changes
+before fetching archives. For the Node API use
+`install: { names: ["abind", "numDeriv"], repository, expectedIndexIntegrity }`. The optional
+`install.fetch` adapter is used only by the packer. Keep the finished bundle for exact replay. An
+index pin alone does not authenticate archive contents.
+
+Projects allow 256 files including the entry, 16 path components, 255 characters per path, 1,000,000
+combined file bytes, 128 packages and 16 MiB of JSON. The `integrity` field is `sha256-` followed by
+the lowercase hex digest of the compact JSON without that field, preserving property order. Supply
+this value independently as `expectedIntegrity` to `openProject` in `@nativr/nativr` to pin a
+trusted build. A digest stored in the file alone cannot authenticate it.
+
 ## Source-package examples
 
 `runPackageExamples()` verifies a source archive digest and package identity, inventories every

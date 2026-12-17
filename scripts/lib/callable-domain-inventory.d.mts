@@ -30,7 +30,7 @@ export type CallableInventoryRow = {
   reference: null | { type: string; formals: string[] | null; signature?: "args" | "unknown" };
   runtime: null | { compatibility: string };
   classification: { status: "pending" } | { status: "assigned"; domains: DomainId[] };
-  completion: "incomplete";
+  completion: "incomplete" | "complete";
   recursiveCaseIds?: string[];
   matrix?: MatrixDeclaration[];
   remainingGaps?: string[];
@@ -71,7 +71,7 @@ export type CallableDomainInventory = {
     id: DomainId;
     label: string;
     requirement: string;
-    completion: "incomplete";
+    completion: "incomplete" | "complete";
     assignedBindings: number;
     recursiveLinkedBindings: number;
     matrix: {

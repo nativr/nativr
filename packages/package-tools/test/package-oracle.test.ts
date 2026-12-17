@@ -12,7 +12,7 @@ describe("optional GNU R package oracle process boundary", () => {
   it("captures native streams separately without shell interpretation", async () => {
     const result = await runPackageOracleProcess(process.execPath, [
       "-e",
-      'process.stdout.write("out\\r\\n"); process.stderr.write("err\\n");',
+      'const { writeSync } = require("node:fs"); writeSync(1, "out\\r\\n"); writeSync(2, "err\\n");',
     ]);
     expect(result).toEqual({
       stdout: "out\r\n",
@@ -36,7 +36,7 @@ describe("optional GNU R package oracle process boundary", () => {
   it("bounds combined stream bytes and terminates excessive output", async () => {
     const result = await runPackageOracleProcess(
       process.execPath,
-      ["-e", 'process.stdout.write("x".repeat(8192)); setInterval(() => {}, 1000)'],
+      ["-e", 'require("node:fs").writeSync(1, "x".repeat(8192)); setInterval(() => {}, 1000)'],
       { maxOutputBytes: 100, timeoutMs: 5000 },
     );
     expect(result.reason).toBe("output-limit");

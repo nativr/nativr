@@ -57,6 +57,7 @@ export {
 } from "./errors.js";
 export type { NativRErrorOptions } from "./errors.js";
 export { coreBuiltinPackageName, Evaluator } from "./evaluator.js";
+export { runtimePackageDependencySatisfied } from "./package-version.js";
 export type {
   DetailedEvaluationResult,
   EvaluationOptions,
@@ -76,6 +77,7 @@ export {
   deparseAst,
   deparseDiagnosticAst,
   deparseLanguageMarker,
+  deparseSymbolName,
   languageAstEntries,
   languageValueEntries,
   languageValueLength,

@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
-import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { findRscript, parseRscriptArguments } from "./lib/rscript-discovery.mjs";
+import {
+  findRscript,
+  parseRscriptArguments,
+  probeRscriptVersion,
+} from "./lib/rscript-discovery.mjs";
 
 const rscript = await findRscript(parseRscriptArguments(process.argv.slice(2)));
 if (rscript === undefined) {
@@ -13,7 +16,7 @@ if (rscript === undefined) {
   );
   process.exit(0);
 }
-assertNormativeR(rscript);
+await assertNormativeR(rscript);
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const cases = JSON.parse(
@@ -261,12 +264,8 @@ function parseCanonicalNumber(value) {
   return Number(value);
 }
 
-function assertNormativeR(rscript) {
-  const result = spawnSync(rscript, ["--vanilla", "-e", "cat(as.character(getRversion()))"], {
-    encoding: "utf8",
-    windowsHide: true,
-  });
-  const detected = result.status === 0 ? result.stdout.trim() : "unknown";
+async function assertNormativeR(rscript) {
+  const detected = await probeRscriptVersion(rscript);
   if (detected === "4.6.1" || process.env.NATIVR_ALLOW_NON_NORMATIVE_R === "1") return;
   throw new Error(
     `The release-gating oracle requires GNU R 4.6.1; found ${detected}. Set NATIVR_ALLOW_NON_NORMATIVE_R=1 only for advisory local investigation.`,

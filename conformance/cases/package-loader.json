@@ -1,5 +1,73 @@
 [
   {
+    "id": "namespace-load-once",
+    "packages": [
+      {
+        "description": "Package: fixture\nVersion: 1.0\n",
+        "namespace": "export(value)",
+        "rSources": [
+          {
+            "path": "R/value.R",
+            "source": "value <- 42L; .onLoad <- function(libname,pkgname) options(ns.calls=getOption(\"ns.calls\",0L)+1L)"
+          }
+        ]
+      }
+    ],
+    "code": "first <- loadNamespace(\"fixture\"); second <- loadNamespace(\"fixture\",lib.loc=stop(\"forced\")); identical(first,second) && identical(first,asNamespace(\"fixture\")) && identical(getOption(\"ns.calls\"),1L) && !(\"package:fixture\" %in% search()) && identical(fixture::value,42L)",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "rOracle": false
+  },
+  {
+    "id": "namespace-load-location",
+    "packages": [
+      {
+        "description": "Package: fixture\nVersion: 1.0\n",
+        "namespace": "export(value)",
+        "rSources": [
+          {
+            "path": "R/value.R",
+            "source": "value <- 42L; .onLoad <- function(libname,pkgname) options(ns.calls=getOption(\"ns.calls\",0L)+1L)"
+          }
+        ]
+      }
+    ],
+    "code": "failed <- tryCatch({loadNamespace(\"fixture\",lib.loc=\"nativr://session-temp\");FALSE},error=function(e) TRUE); failed && !isNamespaceLoaded(\"fixture\") && is.environment(loadNamespace(\"fixture\",lib.loc=.libPaths()))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "rOracle": false
+  },
+  {
+    "id": "namespace-load-unsupported",
+    "packages": [
+      {
+        "description": "Package: fixture\nVersion: 1.0\n",
+        "namespace": "export(value)",
+        "rSources": [
+          {
+            "path": "R/value.R",
+            "source": "value <- 42L; .onLoad <- function(libname,pkgname) options(ns.calls=getOption(\"ns.calls\",0L)+1L)"
+          }
+        ]
+      }
+    ],
+    "code": "all(c(inherits(try(loadNamespace(\"fixture\", partial=TRUE),silent=TRUE),\"try-error\"),inherits(try(loadNamespace(\"fixture\", versionCheck=list()),silent=TRUE),\"try-error\"),!isNamespaceLoaded(\"fixture\")))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "rOracle": false
+  },
+  {
+    "id": "package-resource-limit-rejects-fractional-bytes",
+    "packages": [],
+    "limits": { "maxPackageResourceBytes": 1.5 },
+    "code": "stop('session initialization should fail before evaluation')",
+    "expectedError": {
+      "code": "NRS5015",
+      "messageIncludes": "limits.maxPackageResourceBytes must be a positive safe integer"
+    },
+    "rOracle": false
+  },
+  {
     "id": "namespace-export-pattern-posix-classes",
     "packages": [
       {
@@ -258,6 +326,27 @@
     ],
     "code": "library(fixture); saved <- asNamespace(\"fixture\"); f <- value; result <- withVisible(unloadNamespace(\"fixture\")); c(is.null(result$value),result$visible,\"fixture\" %in% loadedNamespaces(),\"package:fixture\" %in% search(),f(),length(structure(1:2,class=\"fixture\")),environmentName(saved)==\"fixture\",!identical(saved,asNamespace(\"fixture\")))",
     "expected": [1, 0, 0, 0, 42, 91, 1, 1],
+    "expectedCompatibility": "behavioral",
+    "rOracle": false
+  },
+  {
+    "id": "package-unload-imported-namespace-detaches-but-remains-loaded",
+    "packages": [
+      {
+        "description": "Package: nrdep\nVersion: 1.0.0",
+        "namespace": "export(probe_value)",
+        "rSources": [{ "path": "R/value.R", "source": "probe_value <- function() 42L" }]
+      },
+      {
+        "description": "Package: nrimport\nVersion: 1.0.0\nImports: nrdep",
+        "namespace": "importFrom(nrdep, probe_value)\nexport(imported_value)",
+        "rSources": [
+          { "path": "R/value.R", "source": "imported_value <- function() probe_value()" }
+        ]
+      }
+    ],
+    "code": "library(nrdep); nrimport::imported_value(); before <- 'package:nrdep' %in% search(); rejected <- tryCatch({unloadNamespace('nrdep'); FALSE}, error = function(e) grepl('cannot be unloaded', conditionMessage(e), fixed = TRUE)); c(before, rejected, 'package:nrdep' %in% search(), 'nrdep' %in% loadedNamespaces(), nrimport::imported_value())",
+    "expected": [1, 1, 0, 1, 42],
     "expectedCompatibility": "behavioral",
     "rOracle": false
   },

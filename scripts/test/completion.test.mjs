@@ -1,0 +1,147 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { loadCompletion } from "../lib/completion-inputs.mjs";
+import { evaluate, projectInventory, hash } from "../lib/completion.mjs";
+import { STAGES } from "../lib/package-evidence.mjs";
+import { BEHAVIORAL_DIMENSIONS } from "../lib/callable-domain-inventory.mjs";
+
+const context = {
+  candidate: hash("candidate"),
+  recursive: new Set(["case"]),
+  associations: new Map(),
+  foundation: new Set(["boundary"]),
+  adaptations: new Set(["file"]),
+};
+const task = { id: "M4/test", needs: [], acceptance: "Run a fixture" };
+const run = {
+  id: task.id,
+  result: "passed",
+  candidate: context.candidate,
+  report: hash("report"),
+  logHash: hash("log"),
+  command: "fixture",
+  reviewer: "fixture",
+  failed: 0,
+  skipped: 0,
+  cases: ["case"],
+  oracle: "4.6.1",
+  platform: "x86_64-linux-gnu",
+  glibc: "2.39",
+  controls: "passed",
+  remainingGaps: [],
+};
+
+test("coverage of the actual frozen scope", async () => {
+  const { tasks, inventory } = await loadCompletion(
+    fileURLToPath(new URL("../../", import.meta.url)),
+  );
+  assert.equal(tasks.filter((t) => t.dimension).length, inventory.callables.length * 7);
+  assert.equal(tasks.filter((t) => t.domain).length, 13);
+  assert.equal(tasks.filter((t) => t.package).length, 25);
+  assert.equal(tasks.filter((t) => /^M7\/[^/]+\//.test(t.id)).length, 9);
+  assert.equal(tasks.filter((t) => t.id.startsWith("M5/export/")).length, 210);
+  assert.equal(tasks.filter((t) => t.group).length, 10);
+});
+test("dependencies, cycles, duplicates and unrecognized claims", () => {
+  const dependent = { ...task, id: "M4/second", needs: [task.id] };
+  assert.equal(evaluate([dependent, task], context)[0].state, "Pending");
+  assert.equal(evaluate([dependent, task], context, [run])[0].state, "Ready");
+  assert.throws(() => evaluate([task, task], context), /Duplicate/);
+  assert.throws(() => evaluate([dependent], context), /Unknown/);
+  assert.throws(() => evaluate([{ ...task, needs: [dependent.id] }, dependent], context), /cycle/);
+  assert.throws(() => evaluate([{ ...task, automatic: false }], context, [run]), /automatic/);
+  assert.throws(() => evaluate([task], context, [run, run]), /duplicate/);
+});
+test("manual completion, stale inputs, failures, skips and mismatched browser reports cannot pass", () => {
+  assert.equal(evaluate([{ ...task, state: "Complete" }], context)[0].state, "Ready");
+  for (const patch of [
+    { candidate: hash("old") },
+    { result: "failed" },
+    { failed: 1 },
+    { skipped: 1 },
+    { cases: [] },
+    { reviewer: "" },
+    { logHash: null },
+  ])
+    assert.throws(() => evaluate([task], context, [{ ...run, ...patch }]));
+  const browser = { ...task, id: "M7/Linux/WebKit" };
+  assert.throws(
+    () =>
+      evaluate([browser], context, [{ ...run, id: browser.id, os: "Linux", engine: "Chromium" }]),
+    /browser/,
+  );
+});
+test("seven reviewed dimensions and separate domain evidence close a binding and domain", () => {
+  const row = { binding: "base::foo", classification: { status: "assigned", domains: ["values"] } };
+  const inventory = { callables: [row], domains: [{ id: "values" }] };
+  const tasks = BEHAVIORAL_DIMENSIONS.map((d) => ({
+    ...task,
+    id: "M5/base::foo/" + d,
+    binding: row.binding,
+    registered: true,
+    links: ["case"],
+  }));
+  tasks.push({ ...task, id: "M4/values", domain: "values" });
+  const records = tasks.map((t) => ({ ...run, id: t.id }));
+  const totals = (rows) => projectInventory(inventory, evaluate(tasks, context, rows)).totals;
+  assert.deepEqual(totals(records), { incompleteDomains: 0, incompleteBindings: 0 });
+  assert.deepEqual(totals(records.slice(1)), { incompleteDomains: 1, incompleteBindings: 1 });
+  for (const patch of [
+    { controls: "failed" },
+    { oracle: "4.5.3" },
+    { cases: ["unknown"] },
+    { remainingGaps: ["aliasing"] },
+  ])
+    assert.throws(() => totals([{ ...records[0], ...patch }]));
+});
+test("exceptions require named adaptations and executable task-specific probes", () => {
+  const missing = { ...task, binding: "base::fixture", registered: false };
+  const exception = {
+    ...run,
+    exception: "file",
+    justification: "virtual file access",
+    cases: ["boundary"],
+    probes: { boundary: task.id },
+  };
+  assert.equal(evaluate([missing], context, [exception])[0].state, "Complete");
+  for (const patch of [
+    { exception: "unknown" },
+    { cases: ["unobserved"] },
+    { probes: {} },
+    { justification: "" },
+  ])
+    assert.throws(() => evaluate([missing], context, [{ ...exception, ...patch }]));
+});
+test("package pass requires all original stages and exact pins", () => {
+  const p = {
+    ...task,
+    package: {
+      status: "passing",
+      tier: "P7",
+      firstBlocker: null,
+      sourceSha256: hash("source"),
+      artifactSha256: hash("artifact"),
+    },
+  };
+  const record = {
+    ...run,
+    originalRunner: true,
+    source: p.package.sourceSha256,
+    artifact: p.package.artifactSha256,
+    dependencyClosure: hash("deps"),
+    repeatable: true,
+    completeInventory: true,
+    stages: STAGES.map((id) => ({ id, status: "passed" })),
+  };
+  assert.equal(evaluate([p], context, [record])[0].state, "Complete");
+  for (const patch of [
+    { originalRunner: false },
+    { artifact: hash("other") },
+    { completeInventory: false },
+    { stages: record.stages.slice(1) },
+    { stages: record.stages.map((s) => ({ ...s, status: "unexecuted" })) },
+  ])
+    assert.throws(() => evaluate([p], context, [{ ...record, ...patch }]), /P7/);
+  assert.throws(() => evaluate([{ ...p, hold: true }], context, [record]), /sealed/);
+});

@@ -4,9 +4,8 @@ import { fileURLToPath } from "node:url";
 import { format } from "prettier";
 
 import prettierOptions from "../prettier.config.mjs";
-import { readCallableDomainSources } from "./lib/callable-domain-inputs.mjs";
+import { loadCompletion } from "./lib/completion-inputs.mjs";
 import {
-  buildCallableDomainInventory,
   checkCallableDomainInventory,
   serializeCallableDomainInventory,
 } from "./lib/callable-domain-inventory.mjs";
@@ -16,7 +15,7 @@ const args = process.argv.slice(2);
 if (args.some((argument) => argument !== "--check"))
   throw new Error("Only --check is supported by the callable inventory command.");
 const check = args.includes("--check");
-const report = buildCallableDomainInventory(await readCallableDomainSources(root));
+const report = (await loadCompletion(root)).inventory;
 const output = path.join(root, "compatibility/callable-domain-inventory.json");
 const expected = await format(serializeCallableDomainInventory(report), {
   ...prettierOptions,

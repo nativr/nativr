@@ -1,5 +1,6 @@
-import { createR, isComplex, isNA, isRaw } from "@nativr/nativr";
+import { MAX_PROJECT_BYTES, openProject, createR, isComplex, isNA, isRaw } from "@nativr/nativr";
 import type {
+  NativRProject,
   NativRSession,
   PublicBrowseEvent,
   PublicDataViewEvent,
@@ -16,6 +17,7 @@ import type {
 } from "@nativr/nativr";
 
 import { playgroundPackage } from "./package-example.js";
+import { setupOffline } from "./offline.js";
 import "./styles.css";
 
 interface Example {
@@ -248,6 +250,16 @@ const dataViewCount = element<HTMLElement>("data-view-count");
 const browseRequests = element<HTMLElement>("browse-requests");
 const browseCount = element<HTMLElement>("browse-count");
 
+const projectFile = element<HTMLInputElement>("project-file");
+const openButton = element<HTMLButtonElement>("open-project");
+const closeButton = element<HTMLButtonElement>("close-project");
+const projectTitle = element<HTMLElement>("project-title");
+const projectInfo = element<HTMLElement>("project-info");
+const inputHeading = element<HTMLElement>("editor-title");
+const defaultInfo = projectInfo.textContent;
+let project: NativRProject | undefined;
+let draft = "";
+let interrupting = false;
 let runtime: NativRSession | undefined;
 let selected = examples[1] ?? examples[0];
 let browseObjectUrls: string[] = [];
@@ -290,12 +302,20 @@ function graphicsPixelY(value: number): number {
 renderExamples();
 selectExample(selected);
 void initialize();
+setupOffline(element<HTMLButtonElement>("save-offline"), element<HTMLElement>("offline-status"));
+openButton.addEventListener("click", () => projectFile.click());
+projectFile.addEventListener("change", () => {
+  const file = projectFile.files?.[0];
+  projectFile.value = "";
+  if (file) void replaceProject(file);
+});
+closeButton.addEventListener("click", () => void replaceProject());
 
 runButton.addEventListener("click", () => void run());
 resetButton.addEventListener("click", () => void reset());
 interruptButton.addEventListener("click", () => void interrupt());
 source.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+  if (!runButton.disabled && (event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
     void run();
   }
@@ -423,8 +443,43 @@ function playgroundNativeCall(request: PublicNativeCallRequest): PublicNativeCal
   };
 }
 
+async function replaceProject(file?: File): Promise<void> {
+  if (openButton.disabled) return;
+  enableControls(false);
+  setStatus("loading", file ? "Verifying project…" : "Closing project…");
+  try {
+    if (file && file.size > MAX_PROJECT_BYTES) throw new Error("Project exceeds 16 MiB.");
+    // Prepare the entire replacement before releasing the last usable project.
+    const next = file ? await openProject(new Uint8Array(await file.arrayBuffer())) : undefined;
+    const previous = project;
+    if (!previous) draft = source.value;
+    project = next;
+    source.readOnly = !!next;
+    source.value = next?.source ?? draft;
+    closeButton.hidden = !next;
+    inputHeading.textContent = next ? "Entry script · read only" : "R input";
+    projectTitle.textContent = next?.entry ?? "Local R projects";
+    projectInfo.textContent = next
+      ? [next.files.length + " files", ...next.packages].join(" · ")
+      : defaultInfo;
+    clearMessages();
+    resetGraphics();
+    resetDataViews();
+    resetBrowseRequests();
+    elapsed.textContent = "—";
+    result.textContent = next ? "Ready. Run starts a clean project session." : "Project closed.";
+    setStatus("ready", next ? "Project ready" : "Runtime ready");
+    await previous?.dispose();
+  } catch (error) {
+    setStatus("error", "Project import failed");
+    renderError(error);
+  } finally {
+    enableControls(true);
+  }
+}
+
 async function run(): Promise<void> {
-  if (runtime === undefined) return;
+  if (runtime === undefined || runButton.disabled) return;
   clearMessages();
   resetDataViews();
   resetBrowseRequests();
@@ -432,9 +487,9 @@ async function run(): Promise<void> {
   result.textContent = "Evaluating…";
   elapsed.textContent = "—";
   try {
-    if (selected?.setup !== undefined) await selected.setup(runtime);
-    const evaluation = await runtime.evalDetailed(source.value);
-    result.textContent = formatValue(evaluation.value);
+    if (!project && selected?.setup !== undefined) await selected.setup(runtime);
+    const evaluation = project ? await project.run() : await runtime.evalDetailed(source.value);
+    result.textContent = project ? "Project complete." : formatValue(evaluation.value);
     renderOutput(evaluation.output);
     renderGraphics(evaluation.graphics);
     renderDataViews(evaluation.dataViews);
@@ -443,19 +498,23 @@ async function run(): Promise<void> {
     renderWarnings(evaluation.warnings);
     setStatus("ready", "Evaluation complete");
   } catch (error) {
+    if (interrupting) return;
     result.textContent = "Evaluation failed.";
     renderError(error);
     setStatus("error", "Evaluation failed");
   } finally {
-    setBusy(false);
+    if (!interrupting) setBusy(false);
   }
 }
 
 async function reset(): Promise<void> {
   if (runtime === undefined) return;
   try {
-    await runtime.reset();
-    result.textContent = "Session reset. User bindings were cleared.";
+    enableControls(false);
+    await (project ?? runtime).reset();
+    result.textContent = project
+      ? "Project reset. Original files restored."
+      : "Session reset. User bindings were cleared.";
     consoleOutput.textContent = "No textual output.";
     elapsed.textContent = "—";
     clearMessages();
@@ -465,13 +524,17 @@ async function reset(): Promise<void> {
     setStatus("ready", "Session reset");
   } catch (error) {
     renderError(error);
+  } finally {
+    enableControls(true);
   }
 }
 
 async function interrupt(): Promise<void> {
   if (runtime === undefined) return;
   try {
-    await runtime.interrupt();
+    interrupting = true;
+    interruptButton.disabled = true;
+    await (project ?? runtime).interrupt();
     result.textContent = "Evaluation interrupted. Worker state was reset.";
     resetGraphics();
     resetDataViews();
@@ -479,6 +542,9 @@ async function interrupt(): Promise<void> {
     setStatus("ready", "Worker restarted");
   } catch (error) {
     renderError(error);
+  } finally {
+    interrupting = false;
+    setBusy(false);
   }
 }
 
@@ -1418,13 +1484,16 @@ function formatValue(value: unknown): string {
 }
 
 function setBusy(busy: boolean): void {
-  runButton.disabled = busy;
+  enableControls(!busy);
   interruptButton.disabled = !busy;
-  resetButton.disabled = busy;
   if (busy) setStatus("running", "Evaluating in Worker…");
 }
 
 function enableControls(enabled: boolean): void {
+  openButton.disabled = !enabled;
+  closeButton.disabled = !enabled;
+  for (const button of exampleList.querySelectorAll("button"))
+    button.disabled = !enabled || !!project;
   runButton.disabled = !enabled;
   resetButton.disabled = !enabled;
   interruptButton.disabled = true;

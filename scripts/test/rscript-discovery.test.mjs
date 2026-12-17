@@ -19,10 +19,12 @@ function fake({ platform = "linux", env = {}, processes = {}, directories = {} }
     dependencies: {
       platform,
       env,
-      spawnSync(executable, arguments_, options) {
+      async execFile(executable, arguments_, options) {
         calls.push({ executable, arguments_, options });
         const response = processes[executable] ?? missing;
         if (response instanceof Error) throw response;
+        if (response.error !== undefined) throw response.error;
+        if (response.status !== 0 || response.signal != null) throw new Error("Failed process");
         return response;
       },
       async readdir(directory, options) {
@@ -121,7 +123,6 @@ test("availability probe preserves a spaced executable as one shell-free argumen
         shell: false,
         timeout: 5_000,
         maxBuffer: 65_536,
-        stdio: ["ignore", "pipe", "pipe"],
       },
     },
   ]);

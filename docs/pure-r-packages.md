@@ -523,19 +523,32 @@ first-difference location. Combined inputs are capped at 64 MiB and each text at
 inference is ambiguous when program output exactly matches the next echoed source line, so this
 diagnostic alone does not prove byte-level `R CMD check` fidelity.
 
+After a build, run `pnpm --silent corpus:tests DIR` or `pnpm --silent corpus:examples DIR` on the
+directory of pinned archives. Each command snapshots and verifies only the development and
+regression inputs, checks the generated artifact digests, and prints one JSON record per package.
+The test runner restores the working directory and fixtures and sets the RNG seed for each direct
+script. The scripts control which packages to attach. Nested R files are inventoried without
+assuming they ran. Reports separate top-level completion, recovered error codes, warning counts and
+saved-output comparisons. The latter use policy 1 with inferred source echo, showing both exact text
+and display whitespace. An execution failure, missing entrypoint for nested files or exact mismatch
+gives a nonzero exit. Missing saved output and empty inventories stay explicit. These local checks
+provide no new P5 or P6 comparison evidence by themselves.
+
 `pnpm package:check --package NAME --output REPORT.json --rscript PATH` provides a stricter
 build-time comparison for pinned, previously evaluated corpus archives. It executes unchanged script
 bodies with explicit package setup for examples and a final `invisible(NULL)` harness expression on
 both runtimes; the latter prevents an unsupported final closure from crossing the JavaScript result
 boundary while preserving each script expression's auto-printing. Tests receive fresh working
-directories and byte-verified UTF-8 fixtures. Reports preserve raw streams, source and artifact
-digests, runtime limits, capability/profile identity, native transport probes, and
-discovered/executed stage inventories. Non-UTF-8 fixtures, condition classes/calls/order, and GNU
-cross-stream order remain explicit capture gaps. Only the proven Windows text transport transform
-may be inverted; numerical differences, whitespace, and platform/bytecode labels remain visible. The
-command exits nonzero until all applicable P7 stages are evidenced. Compact, source-free diagnostic
-summaries live under `compatibility/package-check-evidence/`; they do not promote corpus tiers. Full
-GNU `R CMD check` execution is not implemented by this harness.
+directories and byte-verified raw fixtures. The checker preserves ZIP files, embedded NULs, byte
+order marks, line endings and empty files. Script and saved-output decoding still use the package
+text rules. Reports preserve raw streams, source and artifact digests, runtime limits,
+capability/profile identity, native transport probes, and discovered/executed stage inventories.
+Condition classes/calls/order and GNU cross-stream order remain explicit capture gaps. Only the
+proven Windows text transport transform may be inverted; numerical differences, whitespace, and
+platform/bytecode labels remain visible. The command exits nonzero until all applicable P7 stages
+are evidenced. Compact, source-free diagnostic summaries live under
+`compatibility/package-check-evidence/`; they do not promote corpus tiers. Full GNU `R CMD check`
+execution is not implemented by this harness.
 
 The report's `sourceDependencyAssessment` inventories normalized package R sources, direct test R
 files and extracted Rd example blocks under `literal-source-references-v1`. It stores hashes, paths,
@@ -966,11 +979,11 @@ loader.
   installed artifact may depend on generated output. `cleanup*` alone is a warning: the immutable
   browser artifact contains no host build byproducts, and the hook itself is not packaged.
 - The current NAMESPACE parser supports `export`, `exportPattern`, `exportMethods`, `exportClasses`,
-  `import`, `importFrom`, and `S3method`, while package code can call `registerS3method()` once its
-  generic is available. Exported S4 classes use their ordinary `.__C__<Class>` namespace metadata
-  bindings. Delayed registration against an unloaded suggested package, `importClassesFrom`,
-  `importMethodsFrom`, conditional declarations, and other directives remain blockers. This is not
-  complete S4 package support.
+  `import`, `importFrom`, `importMethodsFrom`, and `S3method`, while package code can call
+  `registerS3method()` once its generic is available. Exported S4 classes use their ordinary
+  `.__C__<Class>` namespace metadata bindings. Delayed registration against an unloaded suggested
+  package, `importClassesFrom`, conditional declarations, and other directives remain blockers. This
+  is not complete S4 package support.
 - `file()` connections currently cover bounded text/binary-mode handles over immutable package files
   and same-session browser-memory paths, including implicit open/close, explicit `open()`/`close()`,
   `isOpen()`, `flush()`, bounded `seek()`, and `summary()`. `gzcon()` adds gzip wrapping for those

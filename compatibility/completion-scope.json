@@ -1,0 +1,212 @@
+{
+  "target": "4.6.1",
+  "pins": [
+    ["pkgconfig", "2.0.3", "330fef440ffeb842a7dcfffc8303743f1feae83e8d6131078b5a44ff11bc3850"],
+    ["generics", "0.1.4", "bbe95a097792d38fc3b7e677738af1b95b66ea5e5017e33b8beac6a6088d0801"],
+    ["withr", "3.0.3", "d86c6454164fc85678bfc85e2a6cce42f7461d45fa9a87de71f376e7956c991e"],
+    ["R6", "2.6.1", "59c6eba8b1b912eb7e104f65053235604be853425ee67c152ac4e86a1f2073b4"],
+    ["viridisLite", "0.4.3", "433be9bde66234dc76301fb4ffbbc9fc74bab5c14f4548d8ef2fc0065e121ef5"],
+    ["RColorBrewer", "1.1-3", "4f42f5423c45688b39f492c7892d93f37b4541831c8ffb140364d2bd89031ac0"],
+    ["labeling", "0.4.3", "c62f4fc2cc74377d7055903c5f1913b7295f7587456fe468592738a483e264f2"],
+    ["assertthat", "0.2.1", "85cf7fcc4753a8c86da9a6f454e46c2a58ffc70c4f47cac4d3e3bcefda2a9e9f"],
+    ["crayon", "1.5.3", "3e74a0685541efb5ea763b92cfd5c859df71c46b0605967a0b5dbb7326e9da69"],
+    ["praise", "1.0.0", "5c035e74fd05dfa59b03afe0d5f4c53fbf34144e175e90c53d09c6baedf5debd"],
+    ["prettyunits", "1.2.0", "f059f27e2a5c82e351fe05b87ad712f7afc273c651450453f59d99af5deeacea"],
+    ["evaluate", "1.0.5", "47aac79f889a828a5f8b4756cb972d7c2966bb984cbae17a4bd2389a73270794"],
+    ["numDeriv", "2016.8-1.1", "d8c4d19ff9aeb31b0c628bd4a16378e51c1c9a3813b525469a31fe89af00b345"],
+    ["abind", "1.4-8", "264a051b523ceae1795a0879e7768949ea55c586ac8db0adf1f5ebeddd2623e1"],
+    ["rprojroot", "2.1.1", "473989bbef45fd9cd68f68dc317b14c9f42de5cea4b55fd6ba9011f25e0517e9"],
+    ["rstudioapi", "0.19.0", "f1e3bb445a90aadc07b043493022d120493eba7ff30c0b3055442d8b77d8069a"],
+    ["inline", "0.3.21", "7ef9410a933a47f6a346bc8c0e55b62931379b464b92696aee9865ec6378bc98"],
+    ["rematch", "2.0.0", "15daf7bf2907aef8503635bc8631fce9fd75248a1fc2496825588c4bdf785c26"],
+    ["whisker", "0.4.1", "bf5151494508032f68ac41e211bda80da9087c65c7068ffdd12f16669bf1f2bc"],
+    ["zeallot", "0.2.0", "7f6b97dbb7cd762f76f7319b3e2b38f3d4206fe625d363da1b5f96c928da92bb"],
+    ["ini", "0.3.1", "7b191a54019c8c52d6c2211c14878c95564154ec4865f57007953742868cd813"],
+    ["cpp11", "0.5.5", "72486beb0605c1229bf3d422cd536224af8dc09bd389a3116f62f4c7705c62f4"],
+    ["otel", "0.2.0", "ef8afe5a1bc8074bbeb8a84134699ef348a1f8ac629ffba25ee43ea7bcd8dd17"],
+    ["BH", "1.90.0-1", "2e1fafb05938e81073561ae4892dc543ef15807e375e0ea8fa75e3ab79f0281b"],
+    ["Formula", "1.2-6", "7e611ac371c045e100a6205d92fe5104001942673798f970290fea12e33bfd37"]
+  ],
+  "tasks": [
+    [
+      "M0/reference",
+      "Compare the seven namespace exports and signatures with the pinned Linux surface, including implicit operators and non-callables.",
+      []
+    ],
+    [
+      "M0/limits",
+      "Map every limitation in the contract, unsupported runtime path and open reviewer finding to a task or verified adaptation.",
+      []
+    ],
+    [
+      "M0/data",
+      "Inventory public datasets, availability and license gaps separately from namespace exports.",
+      []
+    ],
+    [
+      "M1/tracker",
+      "Pass tracker coverage, stale input, negative control and dependency tests on the candidate.",
+      []
+    ],
+    [
+      "M1/controls",
+      "Cover qualified, ambiguous, numeric and non-shadowable calls with causal controls on both interpreters.",
+      ["M1/tracker"]
+    ],
+    [
+      "M2/source",
+      "Establish a traceable revision and clean source digest preserving the supplied snapshot.",
+      []
+    ],
+    [
+      "M2/build",
+      "Rebuild grammar, elementary Wasm, packages and playground from frozen inputs on Node 24.14.0 and pnpm 11.17.0.",
+      []
+    ],
+    [
+      "M2/unit",
+      "Complete verbose unit tests, account for opt-in suites separately and pass pnpm check.",
+      ["M2/build"]
+    ],
+    [
+      "M2/foundation",
+      "Pass every checked-in and package-loader case on the final build.",
+      ["M2/build"]
+    ],
+    [
+      "M2/live",
+      "Pass flat and recursive GNU R comparisons, including formatC, S3, S4 and device geometry with platform-specific expectations.",
+      ["M7/oracle"]
+    ],
+    [
+      "M2/corpus",
+      "Repeat the 24 non-holdout pins, recording dependency hashes, achieved tiers and first blockers.",
+      ["M6/capture"]
+    ],
+    [
+      "M3/consumer",
+      "Pass strict declarations, packed runtime consumer, browser build and package-tools CLI smoke.",
+      ["M2/build"]
+    ],
+    [
+      "M3/worker",
+      "Verify Worker startup, evaluation, interruption, reset, disposal and offline assets in three engines.",
+      ["M2/build"]
+    ],
+    [
+      "M3/preview",
+      "Reconcile supported examples, API, manifest and documented limitations on the verified preview.",
+      ["M2", "M3/consumer", "M3/worker", "M8/security", "M8/budgets"]
+    ],
+    [
+      "M4/diagnostics",
+      "Reproduce R8\u2013R10 findings for namespace unloading, permissions, invalid bytes, package resource limits, formatting and condition call attribution.",
+      []
+    ],
+    [
+      "M4/data",
+      "Source datasets independently with provenance, licensing and shape/value/identity tests.",
+      ["M0/data"]
+    ],
+    [
+      "M4/fixtures",
+      "Exercise independent syntax, example, serialization, namespace and package-check fixtures including malformed input and recovery.",
+      []
+    ],
+    [
+      "M5/extensions",
+      "Separate internal methods and extensions from public core exports, including API-only and shape-only registrations.",
+      []
+    ],
+    [
+      "M6/history",
+      "Reconcile Formula 1.2-6 P5 history in RFC-0003 and profile 0.326 with current P0 metadata. Record exposure and separate authorization before changing its partition.",
+      []
+    ],
+    [
+      "M6/capture",
+      "Extend abind and numDeriv repeatable evidence capture to every eligible pin and validate archive and artifact hashes.",
+      ["M2/build"]
+    ],
+    [
+      "M6/native",
+      "Audit original dependency closures, license terms and required Wasm routines, typed values, memory ownership and safe failures.",
+      []
+    ],
+    [
+      "M6/nested",
+      "Verify nested execution and original framework identity, rejecting assisted-runner promotion.",
+      ["M6/native"]
+    ],
+    [
+      "M6/checker",
+      "Prove all 15 stage rules against owned R CMD check fixtures, including documentation, manual, data and vignettes.",
+      ["M6/capture"]
+    ],
+    [
+      "M6/repeat",
+      "Resolve numDeriv RNG, repeatability and output order before evaluating numerical deviations.",
+      ["M6/capture"]
+    ],
+    [
+      "M6/headers",
+      "Define and run a portable representative workload for BH including build evidence.",
+      ["M6/native"]
+    ],
+    [
+      "M7/oracle",
+      "After separate authorization verify GNU R 4.6.1 on Ubuntu 24.04 x86_64 with recorded glibc and reference host.",
+      ["M2/build"]
+    ],
+    [
+      "M7/math",
+      "Independently validate correctly rounded real and complex results and every claimed libm deviation.",
+      ["M7/oracle"]
+    ],
+    [
+      "M7/adapters",
+      "Exercise every platform adaptation, locale, time zone, font, device and host capability boundary.",
+      []
+    ],
+    [
+      "M8/security",
+      "Pass CSP, dependency boundaries, isolation, no ambient host access, offline and adversarial resource checks.",
+      ["M2/build"]
+    ],
+    [
+      "M8/recovery",
+      "Verify byte accounting, nested values, malformed input and interruption/recovery within limits.",
+      ["M2/build"]
+    ],
+    [
+      "M8/budgets",
+      "Check all four unchanged size ceilings and record aggregate startup assets.",
+      ["M2/build"]
+    ],
+    [
+      "M8/thresholds",
+      "Freeze reviewed latency and memory thresholds for the existing benchmark workloads before qualification.",
+      []
+    ],
+    [
+      "M8/performance",
+      "Measure startup, cancellation, memory and package workload regressions across nine environments.",
+      ["M8/thresholds", "M7"]
+    ],
+    [
+      "M8/licenses",
+      "Review dependencies, provenance and redistribution notices for every shipped asset.",
+      []
+    ],
+    [
+      "M9/agreement",
+      "Reconcile API, contracts, capability manifest, inventory, package tiers, documentation and generated reports.",
+      ["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"]
+    ],
+    [
+      "M9/review",
+      "Independently review all five criteria and archive one reproducible candidate with all required suites passing.",
+      ["M9/agreement"]
+    ]
+  ]
+}

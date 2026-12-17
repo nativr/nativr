@@ -2270,6 +2270,13 @@
       ]
     },
     {
+      "binding": "base::loadNamespace",
+      "domains": ["core-namespaces", "environments", "package-execution"],
+      "remainingGaps": [
+        "Partial loading, retained source metadata, explicit versionCheck requests and exact package error conditions remain incomplete."
+      ]
+    },
+    {
       "binding": "base::unloadNamespace",
       "domains": ["core-namespaces", "environments", "package-execution"],
       "remainingGaps": [
@@ -6199,6 +6206,22 @@
     },
     {
       "binding": "base::Filter",
+      "domains": ["calls-promises", "vector-semantics"],
+      "remainingGaps": [
+        "Callback forcing/order, lazy branches, recycling/simplification, dispatch and result shape/attribute boundaries remain unfinished.",
+        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+      ]
+    },
+    {
+      "binding": "base::Find",
+      "domains": ["calls-promises", "vector-semantics"],
+      "remainingGaps": [
+        "Callback forcing/order, lazy branches, recycling/simplification, dispatch and result shape/attribute boundaries remain unfinished.",
+        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+      ]
+    },
+    {
+      "binding": "base::Position",
       "domains": ["calls-promises", "vector-semantics"],
       "remainingGaps": [
         "Callback forcing/order, lazy branches, recycling/simplification, dispatch and result shape/attribute boundaries remain unfinished.",

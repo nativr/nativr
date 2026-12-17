@@ -11158,6 +11158,16 @@ package_probe <- function() c(packageName(), as.character(packageVersion("R6")))
     });
   });
 
+  it("rejects invalid package resource byte limits before either execution mode starts", async () => {
+    for (const execution of ["inline", "worker"] as const) {
+      for (const limit of [0, -1, 1.5, NaN, Infinity, 2 ** 53, null, "1024"]) {
+        await expect(
+          createR({ execution, limits: { maxPackageResourceBytes: limit as number } }),
+        ).rejects.toMatchObject({ code: "NRS5015" });
+      }
+    }
+  });
+
   it("resolves NAMESPACE exportPattern declarations after local package bindings load", async () => {
     const runtime = await createR({
       execution: "inline",
@@ -23623,8 +23633,8 @@ NeedsCompilation: no
     });
     await expect(runtime.eval("forceAndCall(0, function(x) 1, not.bound)")).resolves.toBe(1);
     await expect(runtime.eval("forceAndCall(5, function(x) x, 3)")).resolves.toBe(3);
-    await expect(runtime.eval("force()")).rejects.toMatchObject({ code: "NRE2103" });
-    await expect(runtime.eval("identity()")).rejects.toMatchObject({ code: "NRE2103" });
+    await expect(runtime.eval("force()")).rejects.toMatchObject({ code: "NRE2006" });
+    await expect(runtime.eval("identity()")).rejects.toMatchObject({ code: "NRE2006" });
     await expect(runtime.eval('do.call("not.a.function", list())')).rejects.toMatchObject({
       code: "NRE2001",
     });
@@ -23664,8 +23674,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.526.0",
-      languageSubsetVersion: "0.526.0",
+      semanticProfileVersion: "0.534.0",
+      languageSubsetVersion: "0.534.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -37110,7 +37120,7 @@ NeedsCompilation: no
           formatC(c("a", "bb", NA_character_), format = "s")
         )
       `),
-    ).resolves.toEqual(["  .", "  .", "0.01", "1.00", "   1", " 1.2", "1.23", " a", "bb", "NA"]);
+    ).resolves.toEqual([".", ".", "0.01", "1.00", "1", "1.2", "1.23", " a", "bb", "NA"]);
     await expect(
       runtime.eval(`
         x <- formatC(setNames(c(1.2, 3.4), c("a", "b")), format = "f", digits = 1)
@@ -41893,6 +41903,8 @@ NeedsCompilation: no
     expect(readOnly.warnings).toEqual([
       { code: "NRW1144", message: 'graphical parameter "page" cannot be set' },
     ]);
+    await expect(runtime.eval('par(new = FALSE); par("page")')).resolves.toBe(true);
+    await expect(runtime.eval('par(new = TRUE); par("page")')).resolves.toBe(false);
     const next = await runtime.evalDetailed("par(new = FALSE); plot.new(); par('page')");
     expect(next.value).toBe(true);
     expect(next.graphics.map((event) => event.kind)).toEqual(["new-page"]);

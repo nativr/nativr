@@ -1,6 +1,8 @@
 # Release readiness
 
-See the [current development status and completion plan](../HANDOFF.md) for the 0.526 baseline.
+See the [completion dashboard](../PROJECT_PLAN.md) and [current handoff](../HANDOFF.md).
+
+## Historical assessments
 
 Last assessed 2026-11-17 at semantic checkpoint **0.405.0**, including browser verification. The
 latest complete 24-package checkpoint is **0.397.0**. Canonical counts are generated in
@@ -1698,11 +1700,17 @@ foundation and recursive cases. An independent black-box probe of muffle restart
 escalation, `withRestarts`/`computeRestarts`, `options(warn = 2)` and nesting with suppression
 matched GNU R 4.6.1.
 
-**R8 (P1): reviewer findings to verify.** Each needs a reproduction against GNU R first:
-`unloadNamespace` detaches before rejecting imported namespaces; `maxPackageResourceBytes` overrides
-are not validated; `detach()` of a core package loads it; `file.access` tests the "other" permission
-bits; invalid-UTF-8 byte-escaped strings compare equal. A claimed `[[Inf]]` defect was checked and
-is not a defect (GNU R also returns `NULL`).
+**R8 (P1) reviewer findings.** Three observations still need reproduction against GNU R. Detaching a
+core package can load it. `file.access` tests the "other" permission bits. Byte-escaped strings with
+invalid UTF-8 compare equal. The `[[Inf]]` probe returned `NULL` in both runtimes.
+
+The package-resource override is a NativR API control. Profile 0.528 validates it before session
+startup and covers the invalid inputs in package-loader conformance and integration tests.
+
+An advisory GNU R 4.5.3 probe installed two independently authored packages in a temporary library.
+`unloadNamespace` detached the imported package, raised an error, and left its namespace loaded and
+callable through the importer. The package-loader case records that sequence in NativR. Confirmation
+on GNU R 4.6.1 remains open.
 
 **R9 (P1): reusable formatting gaps.** `dnorm`; formatC's remaining optional controls,
 locale/display widths and high-precision oracle discrepancies; `sprintf` `%a`/`*`/positional
@@ -1748,7 +1756,7 @@ development and is never a runtime dependency.
 
 1. Continue verified local development against all five completion criteria: close reusable semantic
    gaps, retain native/recursive causal evidence and pinned corpus checks, add independent datasets
-   and isolated testing support, and commit verified increments locally.
+   and isolated testing support, and record verified increments in the handoff.
 2. Maintain offline package/browser evidence tooling, align CI configuration with canonical checks,
    and refresh startup, interruption/recovery and fixed numDeriv measurements on a stable build.
    Preserve bundle limits and distinguish observed timings from performance acceptance.

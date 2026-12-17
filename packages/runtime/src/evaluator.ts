@@ -1,3 +1,4 @@
+import { runtimePackageDependencySatisfied } from "./package-version.js";
 import {
   matchArguments,
   matchArgumentsWithWarnings,
@@ -11,6 +12,7 @@ import type {
   AstNode,
   CallArgument,
   CallExpressionNode,
+  FunctionExpressionNode,
   FunctionParameter,
   ParseWorkCallbacks,
   ProgramNode,
@@ -246,6 +248,8 @@ export interface EvaluatorOptions {
   readonly sessionProcessId?: number;
   /** Recreate evaluator-owned builtin state at construction and reset. */
   readonly initializeBuiltinState?: (state: Map<string, unknown>) => void;
+  /** Trusted closure literals from the composition root. Never supplied by R packages. */
+  readonly baseClosures?: ReadonlyMap<string, FunctionExpressionNode>;
   /** Install base-environment data whose lifetime must track evaluator construction and reset. */
   readonly initializeBaseEnvironment?: (
     environment: REnvironment,
@@ -661,6 +665,8 @@ interface S3DispatchFrame {
   readonly generic: string;
   readonly group?: string;
   readonly methodName?: string;
+  /** Binary Ops dispatch: per operand, the selected method when that operand also selects it. */
+  readonly methodNames?: readonly string[];
   readonly previousClasses?: RValue;
   readonly classPolicy?: "use-method";
   readonly genericEnvironment: REnvironment;
@@ -899,6 +905,8 @@ interface MufflingConditionFrame {
   readonly kind: "muffle";
   readonly condition: "warning" | "message";
   readonly classes: readonly string[];
+  /** When present, decides for every reaching condition instead of `condition` and `classes`. */
+  readonly observe?: (classes: readonly string[], condition: RValue) => boolean;
 }
 
 /** One local calling handler from withCallingHandlers(); it runs in place and may resume. */
@@ -986,9 +994,12 @@ export class Evaluator {
   readonly #builtins: readonly BuiltinDefinition[];
   readonly #limits: RuntimeLimits;
   readonly #math: ElementaryMath;
+  /** Objects whose NextMethod() reached an internal default; that generic skips S3 dispatch. */
+  readonly #internalDefaults: { readonly generic: string; readonly object: RValue }[] = [];
   readonly #parseSource: EvaluatorOptions["parseSource"];
   readonly #parseSourceDetailed: EvaluatorOptions["parseSourceDetailed"];
   readonly #initializeBuiltinState: EvaluatorOptions["initializeBuiltinState"];
+  readonly #baseClosures: EvaluatorOptions["baseClosures"];
   readonly #initializeBaseEnvironment: EvaluatorOptions["initializeBaseEnvironment"];
   readonly #readline: EvaluatorOptions["readline"];
   readonly #urlRequest: EvaluatorOptions["urlRequest"];
@@ -1057,6 +1068,7 @@ export class Evaluator {
     this.#parseSource = options.parseSource;
     this.#parseSourceDetailed = options.parseSourceDetailed;
     this.#initializeBuiltinState = options.initializeBuiltinState;
+    this.#baseClosures = options.baseClosures;
     this.#initializeBaseEnvironment = options.initializeBaseEnvironment;
     this.#readline = options.readline;
     this.#urlRequest = options.urlRequest;
@@ -1111,6 +1123,14 @@ export class Evaluator {
       setBinding(environment, binding.name, binding.value);
     }
     this.#initializeBaseEnvironment?.(this.#baseEnvironment, this.#builtinState);
+    for (const name of this.#baseClosures?.keys() ?? []) {
+      if (this.#baseEnvironment.bindings.has(name)) {
+        throw new REvaluationError(
+          "NRE2254",
+          `Core binding 'base::${name}' is not uniquely registered.`,
+        );
+      }
+    }
     this.#installBuiltinS3Methods();
     this.#syncBaseNamespaceBindings();
     for (const definition of options.staticPackages ?? []) {
@@ -1152,9 +1172,36 @@ export class Evaluator {
     this.#rebuildAttachedSearchBindings();
   }
 
+  async #installBaseClosures(
+    declarations: ReadonlyMap<string, FunctionExpressionNode>,
+  ): Promise<void> {
+    const context = this.#lifecycleContext();
+    this.#activeCancellation = context.cancellation;
+    try {
+      const staged = new Map<string, RValue>();
+      for (const [name, literal] of declarations) {
+        const { value } = await this.#evaluateNode(
+          literal,
+          this.#baseNamespaceEnvironment,
+          context,
+        );
+        staged.set(name, value);
+      }
+      context.checkpoint();
+      // No suspension between the last checkpoint and publication into both views.
+      for (const [name, value] of staged) {
+        this.#baseEnvironment.bindings.set(name, value);
+        this.#baseNamespaceEnvironment.bindings.set(name, value);
+      }
+    } finally {
+      this.#activeCancellation = undefined;
+    }
+  }
+
   /** Materialize declared core-package lazy data before exposing the session. */
   public async initialize(): Promise<void> {
     this.#ensureActive();
+    if (this.#baseClosures) await this.#installBaseClosures(this.#baseClosures);
     if (this.#parseSource === undefined) {
       if (
         [...this.#staticPackages.values()].some(({ definition }) => definition.autoloadData.length)
@@ -1367,6 +1414,9 @@ export class Evaluator {
       await this.#runEnvironmentFinalizers(true, undefined, context);
     } finally {
       this.#environmentFinalizers.length = 0;
+      // Stage before replacing any session state so an interruption cannot leave
+      // a new global environment paired with old package and builtin state.
+      if (this.#baseClosures) await this.#installBaseClosures(this.#baseClosures);
       this.#attachedPackagesEnvironment = createEnvironment(this.#baseEnvironment, true);
       this.#globalEnvironment = createEnvironment(this.#attachedPackagesEnvironment, true);
       this.#baseEnvironment.bindings.set(".GlobalEnv", this.#globalEnvironment);
@@ -2324,13 +2374,7 @@ export class Evaluator {
                 await this.#evaluateOptionalSubscript(argument.value, environment, context),
               );
             }
-            const drop =
-              dropArgument === undefined
-                ? true
-                : conditionState(
-                    await this.#evaluateValue(dropArgument.value, environment, context),
-                    dropArgument.span,
-                  );
+            const drop = await this.#evaluateDrop(dropArgument, environment, context);
             const selected =
               node.operator === "[" &&
               indices.length === 1 &&
@@ -2606,6 +2650,17 @@ export class Evaluator {
       : this.#evaluateValue(node, environment, context);
   }
 
+  async #evaluateDrop(
+    argument: CallArgument | undefined,
+    environment: REnvironment,
+    context: EvaluationContext,
+  ): Promise<boolean> {
+    if (argument === undefined) return true;
+    // An empty drop slot requests the default, including a data frame's third position.
+    const value = await this.#evaluateOptionalSubscript(argument.value, environment, context);
+    return value === undefined || conditionState(value, argument.span);
+  }
+
   async #evaluateNestedSubsetReplacement(
     target: SubsetExpressionNode,
     replacementNode: AstNode,
@@ -2742,23 +2797,11 @@ export class Evaluator {
       for (const entry of positional) {
         indices.push(await this.#evaluateOptionalSubscript(entry.value, environment, context));
       }
-      const positionalDrop =
-        positionalDropArgument === undefined
-          ? undefined
-          : await this.#evaluateOptionalSubscript(
-              positionalDropArgument.value,
-              environment,
-              context,
-            );
-      const drop =
-        dropArgument !== undefined
-          ? conditionState(
-              await this.#evaluateValue(dropArgument.value, environment, context),
-              dropArgument.span,
-            )
-          : positionalDrop === undefined
-            ? true
-            : conditionState(positionalDrop, positionalDropArgument?.span ?? node.span);
+      const drop = await this.#evaluateDrop(
+        dropArgument ?? positionalDropArgument,
+        environment,
+        context,
+      );
       return {
         operator: "dimensions",
         target,
@@ -3343,9 +3386,18 @@ export class Evaluator {
       span: objectArgument.value.span,
     };
     const valueExpression = embeddedValueAst(replacement, () => context.checkpoint());
+    // Direct methods::`slot<-` mutates the wrapper. Replacement syntax owns a
+    // temporary wrapper so aliases retain the original slots and attributes.
+    const temporary =
+      callable.type === "builtin" &&
+      callable.definition.package === "methods" &&
+      callable.definition.name === "slot<-" &&
+      isVector(object)
+        ? { ...object }
+        : object;
     const firstArgument = {
       ...(objectArgument.name === undefined ? {} : { name: objectArgument.name }),
-      promise: { ...createForcedPromise(object, environment), expression: objectExpression },
+      promise: { ...createForcedPromise(temporary, environment), expression: objectExpression },
       span: objectArgument.span,
     };
     const call: CallExpressionNode = {
@@ -3720,38 +3772,45 @@ export class Evaluator {
               return binding?.type === "promise" ? binding : undefined;
             },
             functionEnvironment: () => libraryFrame?.environment,
-            invoke: async (target, arguments_, callerEnvironment) =>
-              this.#invokeCallable(
+            invoke: async (target, arguments_, callerEnvironment) => {
+              const promises = arguments_.map((argument) => ({
+                ...(argument.name === undefined ? {} : { name: argument.name }),
+                promise: createForcedPromise(argument.value, this.#globalEnvironment),
+              }));
+              return this.#invokeCallable(
                 target,
-                arguments_.map((argument) => ({
-                  ...(argument.name === undefined ? {} : { name: argument.name }),
-                  promise: createForcedPromise(argument.value, this.#globalEnvironment),
-                })),
+                promises,
                 context,
-                undefined,
+                callbackCall(target, promises),
                 callerEnvironment,
-              ),
-            invokeDetailed: async (target, arguments_) =>
-              this.#invokeCallableResult(
+              );
+            },
+            invokeDetailed: async (target, arguments_) => {
+              const promises = arguments_.map((argument) => ({
+                ...(argument.name === undefined ? {} : { name: argument.name }),
+                promise: createForcedPromise(argument.value, this.#globalEnvironment),
+              }));
+              return this.#invokeCallableResult(
                 target,
-                arguments_.map((argument) => ({
-                  ...(argument.name === undefined ? {} : { name: argument.name }),
-                  promise: createForcedPromise(argument.value, this.#globalEnvironment),
-                })),
+                promises,
                 context,
-              ),
-            invokeLazy: async (target, arguments_, invocationCall, callerEnvironment) =>
-              this.#invokeCallable(
+                callbackCall(target, promises),
+              );
+            },
+            invokeLazy: async (target, arguments_, invocationCall, callerEnvironment) => {
+              const promises = arguments_.map((argument) =>
+                argument.name === undefined
+                  ? { promise: argument.promise }
+                  : { name: argument.name, promise: argument.promise },
+              );
+              return this.#invokeCallable(
                 target,
-                arguments_.map((argument) =>
-                  argument.name === undefined
-                    ? { promise: argument.promise }
-                    : { name: argument.name, promise: argument.promise },
-                ),
+                promises,
                 context,
-                invocationCall,
+                invocationCall ?? callbackCall(target, promises),
                 callerEnvironment,
-              ),
+              );
+            },
             parse: (source, maxExpressions) => {
               if (this.#parseSource === undefined) {
                 throw new RUnsupportedFeatureError(
@@ -3821,6 +3880,8 @@ export class Evaluator {
               this.#captureCondition(classes, evaluate, context),
             muffleConditions: async (kind, classes, evaluate) =>
               this.#muffleConditions(kind, classes, evaluate, context),
+            observeConditions: async (observe, evaluate) =>
+              this.#muffleConditions("warning", [], evaluate, context, observe),
             configureOnExit: (expression, environment, add, after) => {
               this.#configureOnExit(expression, environment, add, after, context);
             },
@@ -3931,10 +3992,12 @@ export class Evaluator {
                   .filter(([, record]) => record.namespace !== undefined)
                   .map(([name]) => name),
               ]),
+            // An unknown name must reach the loader's missing-package diagnostic.
+            // The static lookup's base fallback applies only to registered namespaces.
             namespaceEnvironment: (name) =>
-              this.#packages.has(name)
-                ? this.#packages.get(name)?.namespace
-                : this.#staticNamespaceEnvironment(name),
+              REGISTERED_NAMESPACE_EXPORTS.has(name)
+                ? this.#staticNamespaceEnvironment(name)
+                : this.#packages.get(name)?.namespace,
             namespaceExports: async (name) => this.#namespaceExports(name, context),
             namespaceName: (environment) => this.#namespaceName(environment),
             namespaceBinding: async (name, binding) =>
@@ -4214,8 +4277,14 @@ export class Evaluator {
     classes: readonly string[],
     evaluate: () => Promise<T>,
     context: EvaluationContext,
+    observe?: (classes: readonly string[], condition: RValue) => boolean,
   ): Promise<T> {
-    const frame: MufflingConditionFrame = { kind: "muffle", condition, classes };
+    const frame: MufflingConditionFrame = {
+      kind: "muffle",
+      condition,
+      classes,
+      ...(observe === undefined ? {} : { observe }),
+    };
     this.#conditionFrames.push(frame);
     const warningStart = context.warnings.length;
     try {
@@ -4268,14 +4337,35 @@ export class Evaluator {
         continue;
       }
       context.markWarningSignalled(warning);
-      const condition = withClasses(
-        listValue(
-          [characterVector([warning.message]), node === undefined ? R_NULL : languageValue(node)],
-          ["message", "call"],
-        ),
-        [...SIMPLE_WARNING_CLASSES],
-      );
+      const callNode = this.#recordedWarningCall(warning) ?? node;
+      // A warning recorded with its own condition or classes keeps them for handlers.
+      const condition =
+        warning.condition ??
+        withClasses(
+          listValue(
+            [
+              characterVector([warning.message]),
+              callNode === undefined ? R_NULL : languageValue(callNode),
+            ],
+            ["message", "call"],
+          ),
+          [...(warning.classes ?? SIMPLE_WARNING_CLASSES)],
+        );
       await this.#signalWarning(condition, warning, context);
+    }
+  }
+
+  /**
+   * A builtin that evaluates an R expression internally (such as `x | y` inside xor()) records
+   * that expression as the warning call; the condition then reports it instead of the builtin call.
+   */
+  #recordedWarningCall(warning: RWarning): AstNode | undefined {
+    if (warning.call === undefined || this.#parseSource === undefined) return undefined;
+    try {
+      const program = this.#parseSource(warning.call, 1);
+      return program.body.length === 1 ? program.body[0] : undefined;
+    } catch {
+      return undefined;
     }
   }
 
@@ -4369,6 +4459,10 @@ export class Evaluator {
         continue;
       }
       if (frame.kind === "muffle") {
+        if (frame.observe !== undefined) {
+          if (frame.observe(classes, condition)) return true;
+          continue;
+        }
         if (
           classes.includes(frame.condition) &&
           frame.classes.some((name) => classes.includes(name))
@@ -4690,7 +4784,11 @@ export class Evaluator {
       if (methodFrame !== undefined) {
         setBinding(frame, ".Generic", characterVector([methodFrame.generic]));
         setBinding(frame, ".Group", characterVector([methodFrame.group ?? ""]));
-        setBinding(frame, ".Method", characterVector([methodFrame.methodName ?? ""]));
+        setBinding(
+          frame,
+          ".Method",
+          characterVector(methodFrame.methodNames ?? [methodFrame.methodName ?? ""]),
+        );
         setBinding(
           frame,
           ".GenericCallEnv",
@@ -5216,7 +5314,11 @@ export class Evaluator {
     if (methodFrame !== undefined) {
       setBinding(environment, ".Generic", characterVector([methodFrame.generic]));
       setBinding(environment, ".Group", characterVector([methodFrame.group ?? ""]));
-      setBinding(environment, ".Method", characterVector([methodFrame.methodName ?? ""]));
+      setBinding(
+        environment,
+        ".Method",
+        characterVector(methodFrame.methodNames ?? [methodFrame.methodName ?? ""]),
+      );
       setBinding(environment, ".Class", s3MethodClassValue(methodFrame, context));
       setBinding(environment, ".GenericCallEnv", caller);
       setBinding(
@@ -6569,6 +6671,7 @@ export class Evaluator {
       .map((definition) => definition.name);
     if (name === "base") {
       names.push(
+        ...(this.#baseClosures?.keys() ?? []),
         "pi",
         "letters",
         "LETTERS",
@@ -6601,7 +6704,9 @@ export class Evaluator {
       this.#builtins.some(
         (definition) => definition.package === name && definition.name === bindingName,
       ) ||
-      (name === "base" && BASE_NAMESPACE_CONSTANTS.has(bindingName)) ||
+      (name === "base" &&
+        (BASE_NAMESPACE_CONSTANTS.has(bindingName) ||
+          this.#baseClosures?.has(bindingName) === true)) ||
       (name === "grDevices" && (bindingName === "colours" || bindingName === "colorspaces")) ||
       (name === "graphics" && bindingName === "plot")
     );
@@ -6920,6 +7025,11 @@ export class Evaluator {
     if (generic.length === 0) {
       throw new REvaluationError("NRE2213", "UseMethod() generic name must be non-empty.");
     }
+    if (
+      this.#internalDefaults.some((entry) => entry.generic === generic && entry.object === object)
+    ) {
+      return undefined;
+    }
     const methodArguments: ClosureCallFrame["arguments"] =
       arguments_.length === 0 && argumentIndex >= 0
         ? [
@@ -6939,6 +7049,20 @@ export class Evaluator {
                 }
               : argument,
           );
+    // Binary operators called as functions (do.call("+", ...)) report .Method per operand too.
+    const operandMethodNames =
+      group === "Ops" && methodArguments.length === 2 && !defaultOnly
+        ? await Promise.all(
+            methodArguments.map(async (argument) =>
+              this.#operatorMethodName(
+                generic,
+                await this.#force(argument.promise, context),
+                callerEnvironment ?? this.#globalEnvironment,
+                context,
+              ),
+            ),
+          )
+        : undefined;
     return this.#invokeS3MethodIfPresentResult(
       generic,
       this.#baseEnvironment,
@@ -6957,6 +7081,7 @@ export class Evaluator {
       false,
       undefined,
       classPolicy,
+      operandMethodNames,
     );
   }
 
@@ -6985,6 +7110,15 @@ export class Evaluator {
         }
       }
     }
+    // .Method reports, per operand of a binary operator, the method that operand selects.
+    const operandMethodNames =
+      operands.length === 2
+        ? await Promise.all(
+            operands.map((operand) =>
+              this.#operatorMethodName(operator, operand, environment, context),
+            ),
+          )
+        : undefined;
     for (const operand of operands) {
       if (objectClasses(operand) === undefined) continue;
       // Prefer an operator-specific method, then the Ops group method. Pass "Ops" as the
@@ -7003,8 +7137,33 @@ export class Evaluator {
         false,
         undefined,
         undefined,
+        operandMethodNames,
       );
       if (dispatched !== undefined) return dispatched;
+    }
+    return undefined;
+  }
+
+  /** The operator or Ops group method one operand's classes select, without invoking it. */
+  async #operatorMethodName(
+    operator: string,
+    operand: RValue,
+    environment: REnvironment,
+    context: EvaluationContext,
+  ): Promise<string | undefined> {
+    if (objectClasses(operand) === undefined) return undefined;
+    const top = this.#s3TopEnvironment(this.#baseEnvironment);
+    for (const className of runtimeClassNames(operand)) {
+      for (const generic of [operator, "Ops"]) {
+        const methodName = `${generic}.${className}`;
+        const callable = await this.#findS3Method(
+          methodName,
+          this.#s3RegistrationKey(top, generic, className),
+          environment,
+          context,
+        );
+        if (callable !== undefined) return methodName;
+      }
     }
     return undefined;
   }
@@ -7196,38 +7355,28 @@ export class Evaluator {
         ? undefined
         : await this.#force(builtinDefaultBinding, context);
     if (builtinDefault?.type === "builtin") {
-      const defaultArguments = [...arguments_];
-      const firstArgument = defaultArguments[0];
-      if (firstArgument !== undefined) {
-        const firstValue = await this.#force(firstArgument.promise, context);
-        if (objectClasses(firstValue) !== undefined) {
-          const unclassBinding = lookupBinding(this.#baseEnvironment, "unclass");
-          const unclassCallable =
-            unclassBinding === undefined ? undefined : await this.#force(unclassBinding, context);
-          if (unclassCallable !== undefined && isCallableValue(unclassCallable)) {
-            const unclassed = await this.#invokeCallable(
-              unclassCallable,
-              [{ promise: createForcedPromise(firstValue, lookupEnvironment) }],
-              context,
-            );
-            defaultArguments[0] = {
-              ...firstArgument,
-              promise: createForcedPromise(
-                unclassed,
-                firstArgument.promise.environment,
-                firstArgument.promise.expression,
-              ),
-            };
-          }
+      // The internal default sees the classed object, as in GNU R, but does not dispatch on it
+      // again for this generic; attribute-preserving defaults therefore keep the class.
+      const firstArgument = arguments_[0];
+      const entry =
+        firstArgument === undefined
+          ? undefined
+          : { generic, object: await this.#force(firstArgument.promise, context) };
+      if (entry !== undefined) this.#internalDefaults.push(entry);
+      try {
+        return await this.#invokeCallableResult(
+          builtinDefault,
+          [...arguments_],
+          context,
+          undefined,
+          lookupEnvironment,
+        );
+      } finally {
+        if (entry !== undefined) {
+          const index = this.#internalDefaults.lastIndexOf(entry);
+          if (index >= 0) this.#internalDefaults.splice(index, 1);
         }
       }
-      return this.#invokeCallableResult(
-        builtinDefault,
-        defaultArguments,
-        context,
-        undefined,
-        lookupEnvironment,
-      );
     }
     if (PRIMITIVE_S3_GENERICS.has(generic)) {
       const primitive = this.#baseEnvironment.bindings.get(generic);
@@ -7350,6 +7499,7 @@ export class Evaluator {
     preserveGroup = false,
     previousClasses?: RValue,
     classPolicy?: "use-method",
+    operandMethodNames?: readonly (string | undefined)[],
   ): Promise<EvaluationResult | undefined> {
     const end = includeDefault ? classes.length : classes.length - 1;
     const checkWork = classPolicy === "use-method" ? () => context.checkpoint() : undefined;
@@ -7401,6 +7551,11 @@ export class Evaluator {
       const dispatchFrame: S3DispatchFrame = {
         generic,
         methodName,
+        ...(operandMethodNames === undefined
+          ? {}
+          : {
+              methodNames: operandMethodNames.map((name) => (name === methodName ? name : "")),
+            }),
         ...(selectedGroup === undefined ? {} : { group: selectedGroup }),
         ...(selectedPrevious === undefined ? {} : { previousClasses: selectedPrevious }),
         ...(classPolicy === undefined ? {} : { classPolicy }),
@@ -8339,49 +8494,6 @@ export class Evaluator {
   }
 }
 
-function runtimePackageDependencySatisfied(
-  version: string,
-  dependency: RuntimePackageDependency,
-): boolean {
-  const constraint = dependency.constraint;
-  if (constraint === undefined) return true;
-  const comparison = compareRuntimePackageVersions(version, constraint.version);
-  switch (constraint.operator) {
-    case ">=":
-      return comparison >= 0;
-    case "<=":
-      return comparison <= 0;
-    case "==":
-      return comparison === 0;
-    case ">":
-      return comparison > 0;
-    case "<":
-      return comparison < 0;
-    case "!=":
-      return comparison !== 0;
-  }
-}
-
-function compareRuntimePackageVersions(left: string, right: string): number {
-  const leftParts = runtimePackageVersionParts(left);
-  const rightParts = runtimePackageVersionParts(right);
-  const length = Math.max(leftParts.length, rightParts.length);
-  for (let index = 0; index < length; index += 1) {
-    const leftPart = leftParts[index] ?? 0n;
-    const rightPart = rightParts[index] ?? 0n;
-    if (leftPart < rightPart) return -1;
-    if (leftPart > rightPart) return 1;
-  }
-  return 0;
-}
-
-function runtimePackageVersionParts(value: string): readonly bigint[] {
-  if (!/^[0-9]+(?:[.-][0-9]+)*$/u.test(value)) {
-    throw new REvaluationError("NRE2229", `Invalid package version '${value}'.`);
-  }
-  return value.split(/[.-]/u).map((part) => BigInt(part));
-}
-
 function machineConstants(): RValue {
   const entries: readonly [string, RValue][] = [
     ["double.eps", doubleVector([Number.EPSILON])],
@@ -8833,6 +8945,55 @@ function normalizeFormula(
       ["class", characterVector(["formula"])],
       [".Environment", environment],
     ]),
+  };
+}
+
+/**
+ * The call a closure observes when internal code invokes it with values, as do.call() would build
+ * it: the function itself followed by the argument expressions or values. Displays of embedded
+ * values are computed only when the call is deparsed.
+ */
+function callbackCall(
+  target: RValue,
+  arguments_: readonly { readonly name?: string; readonly promise: RPromise }[],
+): CallExpressionNode | undefined {
+  if (target.type !== "closure") return undefined;
+  const callArguments: CallArgument[] = [];
+  for (const argument of arguments_) {
+    const { promise } = argument;
+    const value: AstNode | undefined =
+      promise.expression ??
+      (promise.state === "forced" && promise.value !== undefined
+        ? lazyEmbeddedValue(promise.value)
+        : undefined);
+    if (value === undefined) continue;
+    callArguments.push({
+      ...(argument.name === undefined || argument.name === "" ? {} : { name: argument.name }),
+      value,
+      span: SYNTHETIC_SPAN,
+    });
+  }
+  return {
+    kind: "CallExpression",
+    callee: lazyEmbeddedValue(target),
+    arguments: callArguments,
+    span: SYNTHETIC_SPAN,
+  };
+}
+
+function lazyEmbeddedValue(value: RValue): AstNode {
+  if (value.type === "symbol" || value.type === "language" || value.type === "null") {
+    return embeddedValueAst(value);
+  }
+  let display: AstNode | undefined;
+  return {
+    kind: "ConstantExpression",
+    value,
+    span: SYNTHETIC_SPAN,
+    get display(): AstNode {
+      display ??= embeddedValueAst(value);
+      return display.kind === "ConstantExpression" ? display.display : display;
+    },
   };
 }
 

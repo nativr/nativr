@@ -1507,6 +1507,11 @@ function deparseArgument(argument: CallArgument, diagnostic = false): string {
   return argument.name === undefined ? value : `${deparseName(argument.name)} = ${value}`;
 }
 
+/** The deparsed form of a symbol in argument position, quoted with backticks unless syntactic. */
+export function deparseSymbolName(name: string): string {
+  return deparseName(name);
+}
+
 function deparseName(name: string): string {
   const reserved = [
     "if",

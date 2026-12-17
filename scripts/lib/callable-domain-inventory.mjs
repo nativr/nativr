@@ -342,7 +342,7 @@ export function buildCallableDomainInventory(sources) {
       "Causal case links never complete a callable or a domain. Unannotated dimensions remain pending; explicit matrix references remain partial declarations.",
       "Registrations absent from the exported reference snapshot may be internal core methods or extensions; this inventory does not decide which.",
       "Domain membership can overlap. Domain assignment counts are not additive and are not completion percentages.",
-      "Platform exclusions are not accepted by schema v1. Adaptation prose alone cannot exclude browser-meaningful behavior.",
+      "Completion is projected from reviewed candidate reports. Adaptation prose alone cannot exclude browser-meaningful behavior.",
     ],
     totals: {
       callableBindings: callables.length,

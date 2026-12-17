@@ -109,11 +109,18 @@ export function subsetVector(
 
 function preserveSubsetAttributes<T extends RVector>(source: RVector, output: T): T {
   const attributes = new Map(output.attributes);
-  const retained = isFactor(source) ? ["levels", "class"] : ["class", "levels", "row.names"];
+  // A single subscript on a data frame selects columns, leaving its row index intact.
+  const frame = isDataFrame(source);
+  const retained = frame
+    ? ["row.names", "class"]
+    : isFactor(source)
+      ? ["levels", "class"]
+      : ["class", "levels", "row.names"];
   for (const name of retained) {
     const value = source.attributes.get(name);
     if (value !== undefined) attributes.set(name, value);
   }
+  if (frame) return { ...output, attributes, automaticRowNames: source.automaticRowNames ?? false };
   return attributes.size === output.attributes.size &&
     [...attributes].every(([name, value]) => output.attributes.get(name) === value)
     ? output
@@ -307,7 +314,8 @@ export function replaceDimensions(
     if (indices.length !== 2) {
       throw new RTypeMismatchError("NRT3311", "A data frame requires two replacement subscripts.");
     }
-    return replaceDataFrameSubset(
+    // `[<-.data.frame` and `[[<-.data.frame` restore the class last, after row names.
+    const output = replaceDataFrameSubset(
       target,
       indices[0],
       indices[1],
@@ -315,6 +323,7 @@ export function replaceDimensions(
       context,
       elementReplacement,
     );
+    return output.type === "list" ? dataFrameReplacementResult(output) : output;
   }
   const dimensions = vectorDimensions(target);
   if (dimensions === undefined || dimensions.length !== indices.length) {
@@ -821,7 +830,11 @@ export function replaceListMember(
     values[position] = value;
   }
   context.allocate(values.length);
-  return cloneMemberListLike(target, values, names);
+  const output = cloneMemberListLike(target, values, names);
+  // `$<-.data.frame` restores the class last, after row names.
+  return output.type === "list" && isDataFrame(target)
+    ? dataFrameReplacementResult(output)
+    : output;
 }
 
 function cloneMemberListLike<T extends ListLike>(

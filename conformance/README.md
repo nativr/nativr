@@ -7,10 +7,30 @@ compatibility. Full metadata validation remains unexecuted in package reports.
 
 Checked-in cases describe the exact source, expected friendly result, warning presence,
 compatibility level, and numeric tolerance. `foundation.json` covers R expressions;
-`package-loader.json` adds isolated NativR-only package-bundle cases, including expected load
-errors. `pnpm conformance` runs both without GNU R. `pnpm conformance:r` optionally invokes a local
-`Rscript --vanilla` as a black-box oracle for eligible foundation cases and compares canonical type,
-length, value, visibility, and warning presence.
+`package-loader.json` adds isolated NativR-only package-bundle cases. A case can supply session
+`limits` and expect a startup error. `pnpm conformance` runs both without GNU R.
+`pnpm conformance:r` optionally invokes a local `Rscript --vanilla` as a black-box oracle for
+eligible foundation cases and compares canonical type, length, value, visibility, and warning
+presence.
+
+After `pnpm build`, run `pnpm bootstrap:check` to exercise the standard library inline and in the
+built Worker using the Node worker_threads transport adapter. The command accepts an optional
+distribution directory. It checks values, visibility, warnings and reset using the `base-closure-`
+cases and `function-lookup-unknown-predicate` from `foundation.json`. The same command checks
+`bundled-diagnostics.json` against both distributions. These four API checks detect minified
+error-detail keys and are counted separately from R language comparisons.
+
+Run `pnpm conformance:r:v2 --bootstrap-dist packages/nativr/dist` to compare the same subset
+recursively with the optional R oracle. This focused run keeps the normal version gate and does not
+add to the release binding counts. The full recursive suite includes dedicated
+`recursive-base-closure-visibility` and `recursive-base-closure-predicate` cases.
+
+Each recursive case runs in a new environment whose parent is the global environment in both
+runtimes. The observer collects warnings in a separate frame so closures returned by the case cannot
+capture its private warning list. The captured-state and closure-formals comparisons check the
+complete environment graph. Active bindings are recorded with a null node and an active flag. The
+observer checks the flag before reading any value so inspecting the graph cannot invoke an active
+binding.
 
 `oracle-v2.json` is a separate recursive graph gate run with `pnpm conformance:r:v2`. Its exact
 cases compare nested values, attributes, direct environment bindings and reference identity against

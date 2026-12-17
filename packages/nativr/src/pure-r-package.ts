@@ -289,7 +289,7 @@ function isPackageResourcePath(value: string): boolean {
   return value.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
 }
 
-function parseDescription(source: string): ReadonlyMap<string, string> {
+export function parseDescription(source: string): ReadonlyMap<string, string> {
   const fields = new Map<string, string>();
   let current: string | undefined;
   let ended = false;
@@ -335,7 +335,7 @@ function requiredDescriptionField(fields: ReadonlyMap<string, string>, name: str
   return value;
 }
 
-function parseDependencies(
+export function parseDependencies(
   value: string | undefined,
   kind: "Depends" | "Imports",
 ): readonly RuntimePackageDependency[] {

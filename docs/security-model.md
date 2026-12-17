@@ -125,9 +125,10 @@ compressed-data expansion cannot become unbounded; callers may select stricter p
 Runtime bundle validation independently bounds executable R source and immutable resources. Resource
 count is capped by the session vector limit and decoded resource bytes by the selected
 `maxPackageResourceBytes` limit (192 MiB in the default profile), while DESCRIPTION, NAMESPACE, and
-`R/*.R` remain under the parser-facing source-unit limit. Validation occurs before Worker transfer
-and again inside the runtime host. Large inert headers cannot disable the code budget, and large R
-programs cannot borrow the resource allowance.
+`R/*.R` remain under the parser-facing source-unit limit. The facade rejects invalid byte-limit
+overrides before starting either execution mode. Validation occurs before Worker transfer and again
+inside the runtime host. Large inert headers cannot disable the code budget, and large R programs
+cannot borrow the resource allowance.
 
 Static core-package text resources use the same immutable virtual paths. The facade supplies them at
 initialization; the evaluator validates package names, paths, duplicate entries, counts, and

@@ -1,6 +1,29 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
+
+const execute = promisify(execFile);
+const probeOptions = {
+  encoding: "utf8",
+  windowsHide: true,
+  shell: false,
+  timeout: 5_000,
+  maxBuffer: 64 * 1024,
+};
+
+export async function probeRscriptVersion(rscript) {
+  try {
+    const { stdout } = await execute(
+      rscript,
+      ["--vanilla", "-e", "cat(as.character(getRversion()))"],
+      probeOptions,
+    );
+    return stdout.trim() || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
 
 /** Parse the optional executable override accepted by the native conformance CLIs. */
 export function parseRscriptArguments(arguments_) {
@@ -27,7 +50,7 @@ export function parseRscriptArguments(arguments_) {
 export async function findRscript(options = {}, dependencies = {}) {
   const environment = dependencies.env ?? process.env;
   const platform = dependencies.platform ?? process.platform;
-  const run = dependencies.spawnSync ?? spawnSync;
+  const run = dependencies.execFile ?? execute;
   const readDirectory = dependencies.readdir ?? readdir;
   const selected =
     options.rscript !== undefined
@@ -36,18 +59,10 @@ export async function findRscript(options = {}, dependencies = {}) {
         ? { executable: environment.NATIVR_RSCRIPT, source: "NATIVR_RSCRIPT" }
         : undefined;
 
-  function probe(executable) {
+  async function probe(executable) {
     try {
-      const result = run(executable, ["--version"], {
-        env: environment,
-        encoding: "utf8",
-        windowsHide: true,
-        shell: false,
-        timeout: 5_000,
-        maxBuffer: 64 * 1024,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      return result.error === undefined && result.status === 0 && result.signal == null;
+      await run(executable, ["--version"], { ...probeOptions, env: environment });
+      return true;
     } catch {
       return false;
     }
@@ -55,14 +70,14 @@ export async function findRscript(options = {}, dependencies = {}) {
 
   if (selected !== undefined) {
     validateExecutable(selected.executable, selected.source);
-    if (!probe(selected.executable))
+    if (!(await probe(selected.executable)))
       throw new Error(
         `Rscript selected by ${selected.source} could not run --version. Check that executable override; automatic discovery was not attempted.`,
       );
     return selected.executable;
   }
 
-  if (probe("Rscript")) return "Rscript";
+  if (await probe("Rscript")) return "Rscript";
   if (platform === "win32") {
     const localAppData =
       environment.LOCALAPPDATA ||
@@ -88,7 +103,7 @@ export async function findRscript(options = {}, dependencies = {}) {
         );
       for (const name of names) {
         const candidate = path.win32.join(root, name, "bin", "Rscript.exe");
-        if (probe(candidate)) return candidate;
+        if (await probe(candidate)) return candidate;
       }
     }
   }

@@ -304,12 +304,24 @@ function resolveRuntimeLimits(
   if (selected === undefined) {
     throw new NativRError("NRS5009", `Unknown runtime profile '${String(profile)}'.`);
   }
+  const resourceLimit = overrides?.maxPackageResourceBytes;
+  if (resourceLimit !== undefined && (!Number.isSafeInteger(resourceLimit) || resourceLimit <= 0)) {
+    throw new NativRError(
+      "NRS5015",
+      "limits.maxPackageResourceBytes must be a positive safe integer.",
+    );
+  }
   const maxAllocatedElements =
     overrides?.maxAllocatedElements ??
     (overrides?.maxVectorLength === undefined
       ? selected.maxAllocatedElements
       : overrides.maxVectorLength * 10);
-  return Object.freeze({ ...selected, ...overrides, maxAllocatedElements });
+  return Object.freeze({
+    ...selected,
+    ...overrides,
+    maxAllocatedElements,
+    maxPackageResourceBytes: resourceLimit ?? selected.maxPackageResourceBytes,
+  });
 }
 
 function snapshotEnvironmentVariables(
@@ -1039,6 +1051,7 @@ class WorkerSession implements NativRSession {
   readonly #sessionProcessId: number;
   #worker: Worker;
   #pending = new Map<string, PendingRequest>();
+  #restarting: Promise<void> | undefined;
   #nextId = 1;
   #disposed = false;
   #queue: Promise<void> = Promise.resolve();
@@ -1063,8 +1076,14 @@ class WorkerSession implements NativRSession {
   ): Promise<WorkerSession> {
     const worker = createRuntimeWorker(assets.worker);
     const session = new WorkerSession(worker, assets, options, sessionProcessId);
-    await session.#initialize();
-    return session;
+    try {
+      await session.#initialize();
+      return session;
+    } catch (error) {
+      // A rejected import has no published session for its caller to dispose.
+      session.#terminate(error);
+      throw error;
+    }
   }
 
   public async eval(code: string, options?: EvalOptions): Promise<JsValue> {
@@ -1174,14 +1193,13 @@ class WorkerSession implements NativRSession {
     if (this.#disposed) return;
     this.#disposed = true;
     try {
-      await this.#request({ kind: "dispose" });
+      if (!this.#restarting) await this.#request({ kind: "dispose" });
     } catch {
       // Termination below remains authoritative when the Worker is already unhealthy.
     } finally {
       await closeSocketSession(this.#options, this.#sessionProcessId).catch(() => undefined);
     }
-    this.#rejectPending(new RRuntimeDisposedError("NRS5001", "The session was disposed."));
-    this.#worker.terminate();
+    this.#terminate(new RRuntimeDisposedError("NRS5001", "The session was disposed."));
   }
 
   async #initialize(): Promise<void> {
@@ -1248,22 +1266,40 @@ class WorkerSession implements NativRSession {
               resolve,
               reject,
               timer: setTimeout(() => {
+                if (body.kind === "init") {
+                  this.#rejectPending(
+                    new NativRError(
+                      "NRL4006",
+                      `Worker initialization timed out after ${timeoutMs} ms.`,
+                    ),
+                  );
+                  return;
+                }
+                // The pending evaluation receives the timeout. If recovery itself fails,
+                // the replacement is closed and all remaining requests are rejected.
                 void this.#restart(
                   new NativRError(
                     "NRL4006",
                     `Evaluation timed out after ${timeoutMs} ms; Worker state was reset.`,
                     { details: { timeoutMs, runtimeReset: true } },
                   ),
-                );
+                ).catch(() => undefined);
               }, timeoutMs),
             };
       this.#pending.set(id, pending);
-      this.#worker.postMessage(request, transferables);
+      try {
+        this.#worker.postMessage(request, transferables);
+      } catch (error) {
+        this.#pending.delete(id);
+        if (pending.timer !== undefined) clearTimeout(pending.timer);
+        throw error;
+      }
     });
   }
 
   #attachWorker(worker: Worker): void {
     worker.addEventListener("message", (event: MessageEvent<unknown>) => {
+      if (worker !== this.#worker) return;
       const response = event.data;
       if (!isWorkerResponse(response)) {
         this.#rejectPending(new NativRError("NRW7001", "Malformed Worker protocol response."));
@@ -1272,9 +1308,11 @@ class WorkerSession implements NativRSession {
       this.#handleResponse(worker, response);
     });
     worker.addEventListener("error", () => {
+      if (worker !== this.#worker) return;
       this.#rejectPending(new NativRError("NRW7002", "NativR Worker failed."));
     });
     worker.addEventListener("messageerror", () => {
+      if (worker !== this.#worker) return;
       this.#rejectPending(new NativRError("NRW7003", "NativR Worker message cloning failed."));
     });
   }
@@ -1502,16 +1540,33 @@ class WorkerSession implements NativRSession {
     worker.postMessage(response, transferables);
   }
 
-  async #restart(reason: NativRError): Promise<void> {
-    if (this.#disposed) return;
-    const previous = this.#worker;
+  #restart(reason: NativRError): Promise<void> {
+    if (this.#disposed) return Promise.resolve();
+    this.#restarting ??= this.#replaceWorker(reason).finally(() => {
+      this.#restarting = undefined;
+    });
+    return this.#restarting;
+  }
+
+  async #replaceWorker(reason: NativRError): Promise<void> {
     await closeSocketSession(this.#options, this.#sessionProcessId).catch(() => undefined);
+    if (this.#disposed) return;
     this.#rejectPending(reason);
-    previous.terminate();
-    const worker = createRuntimeWorker(this.#assets.worker);
-    this.#worker = worker;
-    this.#attachWorker(worker);
-    await this.#initialize();
+    this.#worker.terminate();
+    try {
+      this.#worker = createRuntimeWorker(this.#assets.worker);
+      this.#attachWorker(this.#worker);
+      await this.#initialize();
+    } catch (error) {
+      if (!this.#disposed) this.#terminate(error);
+      throw error;
+    }
+  }
+
+  #terminate(error: unknown): void {
+    this.#disposed = true;
+    this.#rejectPending(error);
+    this.#worker.terminate();
   }
 
   #rejectPending(error: unknown): void {

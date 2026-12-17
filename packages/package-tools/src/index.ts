@@ -150,9 +150,11 @@ const LEGAL_FILES = new Set(["LICENSE", "LICENCE", "COPYING", "NOTICE"]);
 const SUPPORTED_NAMESPACE_DIRECTIVES = new Set([
   "export",
   "exportPattern",
+  "exportClasses",
   "exportMethods",
   "import",
   "importFrom",
+  "importMethodsFrom",
   "S3method",
 ]);
 const R_SOURCE_PATH = /^R\/(?:[^/]+\/)*[^/]+\.[Rr]$/u;
@@ -1203,3 +1205,6 @@ function splitNamespaceDeclarationArguments(source: string): readonly string[] {
   if (args.some((value) => value.trim() === "")) throw new Error("Empty namespace argument.");
   return args;
 }
+
+export { packProject } from "./project.js";
+export type { ProjectBundle, ProjectPackOptions } from "./project.js";

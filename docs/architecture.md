@@ -1,5 +1,17 @@
 # Architecture
 
+[RFC 0009](rfcs/0009-bootstrapping.md) sets the direction for bootstrapping the standard library in
+R and running unchanged packages. The architecture below describes the current implementation.
+
+The [base library](../packages/base/src/base-closures.ts) ships independently authored R source as
+data in the core package chunk. The [bootstrap module](../packages/nativr/src/base-bootstrap.ts)
+validates it after the shared host parses it once per session. Only named function declarations
+matching the export list are accepted. The evaluator rejects collisions with primitive and data
+bindings, evaluates the literals in the base namespace under the startup step budget and publishes
+them together after the final cancellation check. Reset reuses the parsed syntax and creates fresh
+closures. The manifest and namespace export enumeration include the same names. User packages have
+no path to supply these declarations.
+
 Builtin definitions can provide an explicit `s3DefaultImplementation` for `NextMethod` exhaustion.
 The evaluator invokes this implementation through the ordinary builtin call path without reentering
 class dispatch. Initially `c` opts in; ordinary `UseMethod` failures and other primitives retain

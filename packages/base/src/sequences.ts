@@ -18,6 +18,7 @@ import {
 } from "@nativr/runtime";
 import type { BuiltinInvocation, RValue } from "@nativr/runtime";
 import { matchBuiltinDefaults } from "./arguments.js";
+import { parseRNumber } from "./r-number.js";
 import type { BuiltinDefaultParameter } from "./arguments.js";
 
 const span: SourceSpan = {
@@ -88,7 +89,7 @@ export async function sequenceDefault(invocation: BuiltinInvocation): Promise<RV
         true,
       );
     }
-    const end = scalar(value, "from");
+    const end = await scalar(value, "from", invocation);
     return colonSequence(invocation, 1, end);
   }
 
@@ -110,14 +111,14 @@ export async function sequenceDefault(invocation: BuiltinInvocation): Promise<RV
   // Endpoint promises are forced in formal order even when a zero length makes their values unused.
   const fromValue = await bound.force("from");
   const toValue = await bound.force("to");
-  const from = scalar(fromValue, "from");
-  const to = scalar(toValue, "to");
+  const from = await scalar(fromValue, "from", invocation);
+  const to = await scalar(toValue, "to", invocation);
   if (length !== undefined) {
     if (length === 0) return integerVector([]);
     if (bySupplied && fromSupplied && toSupplied)
       throw new REvaluationError("NRE2104", "too many arguments");
     const byValue = bySupplied ? await bound.force("by") : undefined;
-    const by = byValue === undefined ? 1 : scalar(byValue, "by");
+    const by = byValue === undefined ? 1 : await scalar(byValue, "by", invocation);
     const start = fromSupplied || !toSupplied ? from : to - (length - 1) * by;
     const step =
       !bySupplied && fromSupplied && toSupplied && length > 1 ? (to - from) / (length - 1) : by;
@@ -172,7 +173,7 @@ export async function sequenceDefault(invocation: BuiltinInvocation): Promise<RV
     );
     throw error;
   }
-  const by = scalar(byValue, "by", false);
+  const by = await scalar(byValue, "by", invocation, false);
   const delta = to - from;
   if (Number.isNaN(by)) throw new REvaluationError("NRE2105", "invalid '(to - from)/by'");
   if (delta === 0) return fromValue;
@@ -193,13 +194,18 @@ export async function sequenceDefault(invocation: BuiltinInvocation): Promise<RV
   );
 }
 
-function scalar(value: RValue, name: string, finite = true): number {
+async function scalar(
+  value: RValue,
+  name: string,
+  invocation: BuiltinInvocation,
+  finite = true,
+): Promise<number> {
   if (!isVector(value) || value.length !== 1)
     throw new RTypeMismatchError("NRT3322", `'${name}' must be of length 1`);
   const result = isMissing(value, 0)
     ? Number.NaN
     : value.type === "character"
-      ? Number(value.values[0])
+      ? await characterEndpoint(value.values[0] ?? "", invocation)
       : value.type === "complex"
         ? (value.real[0] ?? Number.NaN)
         : value.type === "logical" ||
@@ -211,6 +217,14 @@ function scalar(value: RValue, name: string, finite = true): number {
   if (finite && (!Number.isFinite(result) || !Number.isFinite(imaginaryPart(value))))
     throw new RTypeMismatchError("NRT3322", `'${name}' must be a finite number`);
   return result;
+}
+
+// seq.default() coerces character endpoints with as.numeric(), which warns before validation.
+async function characterEndpoint(text: string, invocation: BuiltinInvocation): Promise<number> {
+  const parsed = parseRNumber(text);
+  if (parsed.valid) return parsed.value;
+  if (text.trim() !== "") await warn(invocation, "NAs introduced by coercion");
+  return Number.NaN;
 }
 
 function imaginaryPart(value: RValue): number {

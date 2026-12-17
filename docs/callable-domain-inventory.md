@@ -7,7 +7,13 @@ maintained in [semantic-domains.json](../compatibility/semantic-domains.json), w
 assignments and gaps in
 [callable-domain-annotations.json](../compatibility/callable-domain-annotations.json).
 
-## Current scope
+## Completion evidence
+
+[Tracking rules](completion.md) describe the candidate verification layer. The base inventory
+validates declarations. Both ledger commands then apply reviewed reports to derive completion for
+each binding and domain. The [dashboard](../PROJECT_PLAN.md) shows the current totals.
+
+## Historical scope
 
 At profile 0.392, the inventory contains 2,553 bindings: 2,525 reference exports and 28
 registrations absent from that export snapshot. There are 823 registrations and 795 exact qualified
