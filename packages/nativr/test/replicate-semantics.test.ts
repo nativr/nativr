@@ -153,7 +153,8 @@ it("charges work while embedding a forced expression value", async () => {
   const r = await createR({ execution: "inline", assets, limits: { maxSteps: 1000 } });
   try {
     await r.eval("x<-list(1L);for(i in 1:12)x<-list(x,x);NULL");
-    await expect(r.eval("mapply(replicate,1L,list(x),SIMPLIFY=FALSE)")).rejects.toMatchObject({
+    // mapply() passes dots[[k]][[i]], which replicate() evaluates; do.call() embeds the value.
+    await expect(r.eval("do.call(replicate,list(1L,x))")).rejects.toMatchObject({
       code: "NRL4001",
     });
   } finally {

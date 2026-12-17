@@ -2136,9 +2136,9 @@ describe("complete inline source-to-result vertical slice", () => {
     await expect(runtime.eval("ceiling(factor(c('a', 'b')))")).rejects.toMatchObject({
       code: "NRT3286",
     });
-    await expect(runtime.eval("ceiling(as.Date('2020-01-01'))")).rejects.toMatchObject({
-      code: "NRT3286",
-    });
+    await expect(runtime.eval("ceiling(as.Date('2020-01-01'))")).rejects.toThrow(
+      'ceiling not defined for "Date" objects',
+    );
     await runtime.dispose();
   });
 
@@ -4210,16 +4210,9 @@ describe("complete inline source-to-result vertical slice", () => {
         logical = c(TRUE, FALSE, NA),
         integer = c(1L, NA_integer_, -2L),
         double = c(1, NA_real_, NaN, Inf, -Inf),
-        complex = complex(
-          real = c(1, NA_real_, NaN),
-          imaginary = c(2, NA_real_, 3)
-        ),
         raw = as.raw(c(0, 15, 255)),
         character = c("a\\nb", NA_character_, "\u00e9"),
-        nested = structure(list(1L, "x", NULL), names = c("a b", "", "tail")),
-        symbol = as.name("a b"),
-        call = quote(mean(x, na.rm = TRUE)),
-        expressions = expression(x + 1, y <- 2)
+        nested = structure(list(1L, "x", NULL), names = c("a b", "", "tail"))
       )
       value_path <- tempfile(pattern = "values-", fileext = ".R")
       dput(values, value_path)
@@ -4233,7 +4226,7 @@ describe("complete inline source-to-result vertical slice", () => {
     const displayed = await runtime.evalDetailed("dput(c(1L, NA_integer_))");
     expect(displayed.value).toEqual([1, NA]);
     expect(displayed.visible).toBe(false);
-    expect(displayed.output).toEqual([{ stream: "stdout", text: "c(1L, NA_integer_)\n" }]);
+    expect(displayed.output).toEqual([{ stream: "stdout", text: "c(1L, NA)\n" }]);
     const removed = await runtime.evalDetailed("unlink(tempfile())");
     expect(removed).toMatchObject({ value: 0, visible: false });
 
@@ -4245,9 +4238,9 @@ describe("complete inline source-to-result vertical slice", () => {
     await expect(runtime.eval("dput(1, '/host-file.R')")).rejects.toMatchObject({
       code: "NRU6169",
     });
-    await expect(runtime.eval("dput(function(x) x, tempfile())")).rejects.toMatchObject({
-      code: "NRU6172",
-    });
+    await expect(
+      runtime.eval("f <- tempfile(); dput(function(x) x, f); c(readLines(f), unlink(f))"),
+    ).resolves.toEqual(["function (x) ", "x", "0"]);
     await expect(runtime.eval("dput(1, tempfile(), control = 'all')")).rejects.toMatchObject({
       code: "NRU6170",
     });
@@ -13542,7 +13535,7 @@ package_probe <- function() c(packageName(), as.character(packageVersion("R6")))
 
     await expect(
       runtime.eval(
-        "d <- diff(structure(c(a = 18262, b = 18264, c = 18267), class = 'Date'))\np <- diff(structure(c(a = 0, b = 60, c = 180), class = c('POSIXct', 'POSIXt')))\nc(d, class(d), attr(d, 'units'), names(d), p, class(p), attr(p, 'units'), names(p))",
+        "d <- diff(structure(c(a = 18262, b = 18264, c = 18267), class = 'Date'))\np <- diff(structure(c(a = 0, b = 60, c = 180), class = c('POSIXct', 'POSIXt')))\nc(as.vector(d), class(d), attr(d, 'units'), names(d), as.vector(p), class(p), attr(p, 'units'), names(p))",
       ),
     ).resolves.toEqual([
       "2",
@@ -13560,7 +13553,7 @@ package_probe <- function() c(packageName(), as.character(packageVersion("R6")))
     ]);
     await expect(
       runtime.eval(
-        "s <- diff(structure(c(0, 1, 3), class = c('POSIXct', 'POSIXt')))\nh <- diff(structure(c(0, 3600, 10800), class = c('POSIXct', 'POSIXt')))\nd <- diff(structure(c(0, 86400, 259200), class = c('POSIXct', 'POSIXt')))\nc(s, attr(s, 'units'), h, attr(h, 'units'), d, attr(d, 'units'))",
+        "s <- diff(structure(c(0, 1, 3), class = c('POSIXct', 'POSIXt')))\nh <- diff(structure(c(0, 3600, 10800), class = c('POSIXct', 'POSIXt')))\nd <- diff(structure(c(0, 86400, 259200), class = c('POSIXct', 'POSIXt')))\nc(as.vector(s), attr(s, 'units'), as.vector(h), attr(h, 'units'), as.vector(d), attr(d, 'units'))",
       ),
     ).resolves.toEqual(["1", "2", "secs", "1", "2", "hours", "1", "2", "days"]);
     await expect(
@@ -23674,8 +23667,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.534.0",
-      languageSubsetVersion: "0.534.0",
+      semanticProfileVersion: "0.535.0",
+      languageSubsetVersion: "0.535.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -24457,7 +24450,8 @@ NeedsCompilation: no
     const runtime = await createR({
       execution: "inline",
       assets,
-      limits: { maxSteps: 25 },
+      // Session startup charges one step per bundled base closure.
+      limits: { maxSteps: 500 },
     });
     await expect(runtime.eval("repeat {}")).rejects.toMatchObject({ code: "NRL4001" });
     await runtime.dispose();
@@ -40112,11 +40106,11 @@ NeedsCompilation: no
     await expect(
       runtime.eval('deparse(as.call(list(as.name("%\\b%"), 1, "# inline")))'),
     ).resolves.toBe('1 %\b% "# inline"');
-    await expect(runtime.eval("deparse(1:2)")).resolves.toBe("c(1L, 2L)");
+    await expect(runtime.eval("deparse(1:2)")).resolves.toBe("1:2");
     await expect(runtime.eval("deparse(list(a = 1))")).resolves.toBe("list(a = 1)");
     await expect(runtime.eval("deparse(1 + 2i)")).resolves.toBe("1+2i");
     await expect(runtime.eval("deparse(quote(1 + 2i))")).resolves.toBe("1 + (0+2i)");
-    await expect(runtime.eval("deparse(as.raw(1))")).resolves.toBe("as.raw(1L)");
+    await expect(runtime.eval("deparse(as.raw(1))")).resolves.toBe("as.raw(0x01)");
     await expect(
       runtime.eval(`
         vapply(

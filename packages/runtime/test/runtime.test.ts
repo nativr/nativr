@@ -193,7 +193,7 @@ describe("runtime foundations", () => {
       [{ kind: "LogicalLiteral", value: false, span }, "FALSE"],
       [{ kind: "NullLiteral", span }, "NULL"],
       [{ kind: "MissingLiteral", declaredType: "logical", span }, "NA"],
-      [{ kind: "MissingLiteral", declaredType: "double", span }, "NA_double_"],
+      [{ kind: "MissingLiteral", declaredType: "double", span }, "NA_real_"],
       [{ kind: "UnaryExpression", operator: "-", operand: number(1), span }, "-1"],
       [
         {

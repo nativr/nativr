@@ -26,12 +26,14 @@ import {
   logicalVector,
   missingValue,
   pairlistValue,
+  rawVector,
   vectorNames,
 } from "./values.js";
 import type {
   OperatorContext,
   RAttributes,
   RLanguage,
+  RCharacterVector,
   RList,
   RNull,
   RPairlist,
@@ -529,16 +531,46 @@ function displayValueAst(
       };
     }
   }
+  if (value.type === "raw" && value.length > 0)
+    display = callAst("as.raw", [callArgument(display, undefined)]);
   if (!includeAttributes) return display;
   const attributes: CallArgument[] = [];
   for (const [name, attribute] of value.attributes) {
     checkWork?.();
     if (name === "names" && canNameArguments) continue;
+    if (name === "row.names" && value.type === "list" && automaticRowLabels(value, attribute)) {
+      // Automatic row names deparse in GNU R's compact form c(NA, -n).
+      attributes.push(
+        callArgument(
+          callAst("c", [
+            callArgument(
+              { kind: "MissingLiteral", declaredType: "logical", span: SYNTHETIC_SPAN },
+              undefined,
+            ),
+            callArgument(
+              { kind: "IntegerLiteral", value: -attribute.length, span: SYNTHETIC_SPAN },
+              undefined,
+            ),
+          ]),
+          name,
+        ),
+      );
+      continue;
+    }
     attributes.push(callArgument(displayValueAst(attribute, checkWork, depth + 1), name));
   }
   return attributes.length === 0
     ? display
     : callAst("structure", [callArgument(display, undefined), ...attributes]);
+}
+
+function automaticRowLabels(value: RList, labels: RValue): labels is RCharacterVector {
+  return (
+    value.automaticRowNames === true &&
+    labels.type === "character" &&
+    labels.length > 0 &&
+    labels.values.every((label, index) => !isMissing(labels, index) && label === String(index + 1))
+  );
 }
 
 function displayStorageAst(
@@ -575,8 +607,13 @@ function displayStorageAst(
         };
       }
     }
+    // Another element already fixes the vector type, so missing elements deparse as plain NA.
     const untypedCharacterNA =
-      value.type === "character" && value.values.some((_, index) => !isMissing(value, index));
+      value.type !== "logical" &&
+      value.length > 1 &&
+      Array.from({ length: value.length }, (_, index) => index).some(
+        (index) => !isMissing(value, index),
+      );
     const elements = Array.from({ length: value.length }, (_, index): AstNode => {
       checkWork?.();
       if (isMissing(value, index)) {
@@ -601,25 +638,33 @@ function displayStorageAst(
             encoding: characterEncodingAt(value, index),
             span: SYNTHETIC_SPAN,
           };
-        case "complex":
+        case "complex": {
+          // A scalar complex constant deparses as one token such as 1+2i.
+          const real = value.real[index] ?? 0;
+          const imaginary = value.imaginary[index] ?? 0;
           return {
-            kind: "BinaryExpression",
-            operator: "+",
-            left: { kind: "DoubleLiteral", value: value.real[index] ?? 0, span: SYNTHETIC_SPAN },
-            right: {
-              kind: "ComplexLiteral",
-              imaginary: value.imaginary[index] ?? 0,
+            kind: "ConstantExpression",
+            value: complexVector([real], [imaginary]),
+            display: {
+              kind: "BinaryExpression",
+              operator: "+",
+              left: { kind: "DoubleLiteral", value: real, span: SYNTHETIC_SPAN },
+              right: { kind: "ComplexLiteral", imaginary, span: SYNTHETIC_SPAN },
               span: SYNTHETIC_SPAN,
             },
             span: SYNTHETIC_SPAN,
           };
-        case "raw":
-          return callAst("as.raw", [
-            callArgument(
-              { kind: "IntegerLiteral", value: value.values[index] ?? 0, span: SYNTHETIC_SPAN },
-              undefined,
-            ),
-          ]);
+        }
+        case "raw": {
+          // Raw elements deparse as hexadecimal bytes inside one as.raw() call.
+          const byte = value.values[index] ?? 0;
+          return {
+            kind: "ConstantExpression",
+            value: rawVector([byte]),
+            display: { kind: "IntegerLiteral", value: byte, span: SYNTHETIC_SPAN },
+            span: SYNTHETIC_SPAN,
+          };
+        }
       }
     });
     if (elements.length === 0)

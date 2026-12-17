@@ -199,6 +199,24 @@ import {
 } from "./arguments.js";
 import { sequenceDefault, SEQUENCE_DEFAULT_FORMALS } from "./sequences.js";
 import { parseRNumber } from "./r-number.js";
+import { encodeRString, justifyEncoded } from "./r-string-escape.js";
+import {
+  APPLY_ITEM_CALL,
+  APPLY_ITEM_EXPRESSION,
+  APPLY_SLICE_CALL,
+  APPLY_SLICE_EXPRESSION,
+  REDUCE_ITEM_EXPRESSION,
+  REDUCE_LEFT_CALL,
+  REDUCE_RIGHT_CALL,
+  argumentNode,
+  callNode,
+  callbackFrame,
+  constantArgument,
+  embeddedCallee,
+  framedArgument,
+  mapplyItemExpression,
+  symbolNode,
+} from "./callback-frames.js";
 import { CLUSTERING_BUILTIN_SPECS, clusteringAsset } from "./clustering-specs.js";
 import {
   COLOR_CONVERTER_BUILTIN_SPEC,
@@ -5843,6 +5861,33 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       },
     ],
   ),
+  withBuiltinFormals(
+    defineBuiltin(
+      "encodeString",
+      ["x", "width", "quote", "na.encode", "justify"],
+      "behavioral",
+      builtinEncodeString,
+    ),
+    [
+      { name: "x" },
+      { name: "width", defaultValue: { kind: "IntegerLiteral", value: 0, span: SYNTHETIC_SPAN } },
+      { name: "quote", defaultValue: { kind: "StringLiteral", value: "", span: SYNTHETIC_SPAN } },
+      {
+        name: "na.encode",
+        defaultValue: { kind: "LogicalLiteral", value: true, span: SYNTHETIC_SPAN },
+      },
+      {
+        name: "justify",
+        defaultValue: callAst(
+          "c",
+          ["left", "right", "centre", "none"].map((value) => ({
+            value: { kind: "StringLiteral" as const, value, span: SYNTHETIC_SPAN },
+            span: SYNTHETIC_SPAN,
+          })),
+        ),
+      },
+    ],
+  ),
   withBuiltinFormals(defineBuiltin("strtrim", ["x", "width"], "behavioral", builtinStrtrim), [
     { name: "x" },
     { name: "width" },
@@ -10790,7 +10835,31 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     ),
     [{ name: "f" }, { name: "..." }],
   ),
-  defineBuiltin("Reduce", ["f", "x", "init", "right", "accumulate"], "behavioral", builtinReduce),
+  withBuiltinFormals(
+    defineBuiltin(
+      "Reduce",
+      ["f", "x", "init", "right", "accumulate", "simplify"],
+      "behavioral",
+      builtinReduce,
+    ),
+    [
+      { name: "f" },
+      { name: "x" },
+      { name: "init" },
+      {
+        name: "right",
+        defaultValue: { kind: "LogicalLiteral", value: false, span: SYNTHETIC_SPAN },
+      },
+      {
+        name: "accumulate",
+        defaultValue: { kind: "LogicalLiteral", value: false, span: SYNTHETIC_SPAN },
+      },
+      {
+        name: "simplify",
+        defaultValue: { kind: "LogicalLiteral", value: true, span: SYNTHETIC_SPAN },
+      },
+    ],
+  ),
   withBuiltinFormals(
     defineBuiltin(
       "Vectorize",
@@ -24498,7 +24567,8 @@ async function builtinDput(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["x", "file", "control"]);
   const input = required(matched, "x", "dput");
   validateDputControl(matched.get("control"));
-  const source = `${serializeDputValue(input, invocation)}\n`;
+  // dput() writes the deparse() lines of its argument.
+  const source = `${builtinDeparseLines(input, invocation, 60).join("\n")}\n`;
   const file = matched.get("file");
   let path = file === undefined ? "" : characterScalar(file, "file");
   if (path.length === 0) {
@@ -32466,7 +32536,11 @@ function builtinDeparseLines(
   }
   let source: string;
   if (input.type === "expression") {
-    source = deparseAst(expressionDisplayAst(input, checkWork), checkWork);
+    return deparseAstLines(expressionDisplayAst(input, checkWork), {
+      widthCutoff,
+      checkWork,
+      isPrimitive: (name) => R_BASE_PRIMITIVE_NAMES.has(name),
+    });
   } else if (input.type === "language") {
     return deparseAstLines(input.expression, {
       widthCutoff,
@@ -32475,25 +32549,26 @@ function builtinDeparseLines(
     });
   } else if (input.type === "formula") {
     source = deparseFormulaValue(input);
-  } else if (
-    input.type === "list" &&
-    [...input.attributes.keys()].some((name) => name !== "names")
-  ) {
-    source = deparseAst(embeddedValueAst(input, checkWork), checkWork);
   } else if (input.type === "symbol") {
     source = input.name;
-  } else if (input.type === "complex" && input.length === 1) {
-    const real = input.real[0] ?? 0;
-    const imaginary = input.imaginary[0] ?? 0;
-    source = isMissing(input, 0)
-      ? "NA_complex_"
-      : Number.isNaN(real) || !Number.isFinite(imaginary)
-        ? `complex(real=${formatRNumber(real)}, imaginary=${formatRNumber(imaginary)})`
-        : stringAt(input, 0);
+  } else if (isAtomic(input) || input.type === "list") {
+    // Values deparse with m:n integer runs, inline names and structure() attributes.
+    return deparseAstLines(embeddedValueAst(input, checkWork), {
+      widthCutoff,
+      checkWork,
+      isPrimitive: (name) => R_BASE_PRIMITIVE_NAMES.has(name),
+    });
   } else {
     source = deparseAst(valueToAst(input, checkWork), checkWork);
   }
   return [source];
+}
+
+function printedLanguageLines(expression: AstNode): readonly string[] {
+  return deparseAstLines(expression, {
+    widthCutoff: 60,
+    isPrimitive: (name) => R_BASE_PRIMITIVE_NAMES.has(name),
+  });
 }
 
 function expressionDisplayAst(input: RExpression, checkWork?: () => void): CallExpressionNode {
@@ -36741,6 +36816,13 @@ async function builtinCumulative(
           ? "cummax"
           : "cummin";
   const input = required(matched, "x", call);
+  // cumsum() and its relatives belong to the Math group generic.
+  if (objectClasses(input) !== undefined) {
+    const dispatched =
+      (await invocation.dispatchS3IfPresent(call, input, invocation.arguments)) ??
+      (await invocation.dispatchS3IfPresent(call, input, invocation.arguments, true, 0, "Math"));
+    if (dispatched !== undefined) return dispatched;
+  }
   if (!isAtomic(input) || input.type === "character") {
     throw new RTypeMismatchError("NRT3229", `'${call}' is not meaningful for this value.`);
   }
@@ -47445,6 +47527,15 @@ function ncharBytesAreValidUtf8(bytes: Uint8Array, encoding: RCharacterEncoding)
 
 const NCHAR_UNICODE_MARK = /\p{Mark}/u;
 
+/** Left-pad to a terminal display width (wide characters take two columns, marks none). */
+function padDisplayStart(text: string, width: number): string {
+  return " ".repeat(Math.max(0, width - ncharDisplayWidth(text))) + text;
+}
+
+function padDisplayEnd(text: string, width: number): string {
+  return text + " ".repeat(Math.max(0, width - ncharDisplayWidth(text)));
+}
+
 function ncharDisplayWidth(value: string): number {
   let width = 0;
   for (const character of value) width += ncharCodePointWidth(character);
@@ -47487,6 +47578,74 @@ function ncharCodePointWidth(character: string): number {
     return 2;
   }
   return 1;
+}
+
+async function builtinEncodeString(invocation: BuiltinInvocation): Promise<RValue> {
+  const matched = await matchExact(invocation, ["x", "width", "quote", "na.encode", "justify"]);
+  const input = required(matched, "x", "encodeString");
+  if (input.type === "null") return characterVector([]);
+  if (!isAtomic(input))
+    throw new RTypeMismatchError("NRT3214", "a character vector argument expected");
+  if (isFactor(input)) {
+    throw new RTypeMismatchError("NRT3214", 'adding class "factor" to an invalid object');
+  }
+  const quoteValue = matched.get("quote");
+  const quote = quoteValue === undefined ? "" : characterScalar(quoteValue, "quote");
+  if (quote.length > 1) throw new RTypeMismatchError("NRT3214", "invalid 'quote' argument");
+  const encodeMissing = logicalFlag(matched.get("na.encode"), true, "na.encode");
+  const justifyValue = matched.get("justify");
+  const justifyText =
+    justifyValue === undefined || justifyValue.type !== "character" || justifyValue.length === 0
+      ? "left"
+      : (justifyValue.values[0] ?? "left");
+  const justify = (["left", "right", "centre", "none"] as const).find((choice) =>
+    choice.startsWith(justifyText),
+  );
+  if (justify === undefined || justifyText === "") {
+    throw new RTypeMismatchError("NRT3214", "invalid 'justify' argument");
+  }
+  const text = coerceAtomicToCharacter(input, invocation);
+  invocation.context.allocate(text.length);
+  const encoded: (string | undefined)[] = Array.from({ length: text.length }, (_, index) => {
+    invocation.context.checkpoint();
+    if (isMissing(text, index)) {
+      if (!encodeMissing) return undefined;
+      return quote === "" ? "<NA>" : "NA";
+    }
+    return encodeRString(text.values[index] ?? "", quote);
+  });
+  const widthValue = matched.get("width");
+  const widthInteger =
+    widthValue === undefined || widthValue.type === "null"
+      ? integerVector([0])
+      : isAtomic(widthValue)
+        ? coerceAtomicToInteger(widthValue, invocation)
+        : undefined;
+  if (widthInteger === undefined || widthInteger.length === 0) {
+    throw new RTypeMismatchError("NRT3214", "invalid 'width' argument");
+  }
+  // width = NA pads to the widest encoded non-missing element.
+  const width = isMissing(widthInteger, 0)
+    ? Math.max(
+        0,
+        ...encoded.flatMap((entry, index) =>
+          entry === undefined || isMissing(text, index) ? [] : [ncharDisplayWidth(entry)],
+        ),
+      )
+    : (widthInteger.values[0] ?? 0);
+  const result = characterVector(
+    encoded.map((entry) =>
+      entry === undefined ? "" : justifyEncoded(entry, ncharDisplayWidth(entry), width, justify),
+    ),
+    encoded.map((entry) => (entry === undefined ? 1 : 0)),
+  );
+  let output: RValue = result;
+  for (const [name, value] of input.attributes) {
+    if (input.type === "character" || name === "names" || name === "dim" || name === "dimnames") {
+      output = withAttribute(output, name, value);
+    }
+  }
+  return output;
 }
 
 async function builtinStrtrim(invocation: BuiltinInvocation): Promise<RCharacterVector> {
@@ -50016,9 +50175,35 @@ async function builtinPrint(invocation: BuiltinInvocation, dispatch = true): Pro
     "...",
   ]);
   const input = required(matched, "x", "print");
-  const text = formatPrintedValue(input, printOptions(invocation, matched));
+  const shown = isDataFrame(input) ? await formatClassedDataFrameColumns(input, invocation) : input;
+  const text = formatPrintedValue(shown, printOptions(invocation, matched));
   invocation.context.writeOutput({ stream: "stdout", text: `${text}\n` });
   return input;
+}
+
+/** Classed columns such as Date print through their format() methods, as format.data.frame does. */
+async function formatClassedDataFrameColumns(
+  frame: RList,
+  invocation: BuiltinInvocation,
+): Promise<RList> {
+  let changed = false;
+  const columns: RValue[] = [];
+  let format: RValue | undefined;
+  for (const column of frame.values) {
+    invocation.context.checkpoint();
+    if (!isAtomic(column) || isFactor(column) || objectClasses(column) === undefined) {
+      columns.push(column);
+      continue;
+    }
+    format ??= await invocation.namespaceBinding("base", "format");
+    const formatted =
+      format === undefined ? undefined : await invocation.invoke(format, [{ value: column }]);
+    if (formatted?.type === "character" && formatted.length === column.length) {
+      columns.push(characterVector(formatted.values, formatted.missing));
+      changed = true;
+    } else columns.push(column);
+  }
+  return changed ? { ...frame, values: columns } : frame;
 }
 
 function printOptions(
@@ -50044,7 +50229,7 @@ function printOptions(
   const right = logicalFlag(matched.get("right"), false, "right");
   logicalFlag(matched.get("useSource"), true, "useSource");
   const maxItems =
-    matched.get("max") === undefined
+    matched.get("max") === undefined || matched.get("max")?.type === "null"
       ? optionInteger(invocation, "max.print", 99_999)
       : nonNegativeInteger(matched.get("max"), "max");
   const widthValue = matched.get("width");
@@ -54289,6 +54474,8 @@ interface PrintOptions {
   readonly deparseCutoff?: number;
   readonly environmentLabel?: (environment: REnvironment) => string | undefined;
   readonly listPath?: string;
+  /** Label of the attribute being printed, prefixed to the labels of its own attributes. */
+  readonly attributePath?: string;
   readonly depth?: number;
   readonly context?: BuiltinInvocation["context"];
   readonly zeroPrint?: string;
@@ -54327,13 +54514,16 @@ function formatPrintedValue(value: RValue, options: PrintOptions): string {
     if (dimensions !== undefined) return `< table of extent ${dimensions.join(" x ")} >`;
   }
   if (isAtomic(value) && (vectorDimensions(value)?.length ?? 0) >= 2) {
-    return formatPrintedArray(value, options);
+    return withPrintedAttributes(value, formatPrintedArray(value, options), options);
   }
-  if (isAtomic(value)) return formatPrintedAtomic(value, options);
+  if (isAtomic(value)) {
+    return withPrintedAttributes(value, formatPrintedAtomic(value, options), options);
+  }
   if (value.type === "symbol") return value.name;
-  if (value.type === "language") return deparseAst(value.expression);
+  // print() shows calls and expression vectors as deparse() lines at the default cutoff.
+  if (value.type === "language") return printedLanguageLines(value.expression).join("\n");
   if (value.type === "expression") {
-    return deparseAst(expressionDisplayAst(value));
+    return printedLanguageLines(expressionDisplayAst(value)).join("\n");
   }
   if (value.type === "formula") {
     const left = value.response === undefined ? "" : `${value.response} `;
@@ -54383,21 +54573,8 @@ function formatPrintedFunctionAttribute(
   const lines: string[] = [];
   const append = printedLineAppender(lines, options);
   append(path);
-  append(formatPrintedValue(value, { ...options, listPath: "" }));
-  // Atomic display consumes structural attributes; ordinary attributes need their own paths.
-  if (isAtomic(value) && objectClasses(value)?.includes("factor") !== true) {
-    const depth = (options.depth ?? 0) + 1;
-    for (const [name, attribute] of value.attributes) {
-      options.context?.checkpoint();
-      if (["names", "dim", "dimnames"].includes(name)) continue;
-      append(
-        formatPrintedFunctionAttribute(attribute, `${path}attr(,${JSON.stringify(name)})`, {
-          ...options,
-          depth,
-        }),
-      );
-    }
-  }
+  // Atomic values list their own attributes beneath this path.
+  append(formatPrintedValue(value, { ...options, listPath: "", attributePath: path }));
   return lines.join("\n");
 }
 
@@ -54414,7 +54591,7 @@ function formatPrintedList(value: RList | RPairlist, options: PrintOptions): str
     const child = value.values[index] ?? R_NULL;
     append(path);
     const listPath = (objectClasses(child)?.length ?? 0) === 0 ? path : "";
-    append(formatPrintedValue(child, { ...options, listPath }));
+    append(formatPrintedValue(child, { ...options, listPath, attributePath: "" }));
     append("");
   }
   if (limit < value.length) append(`[ reached 'max' / omitted ${value.length - limit} entries ]`);
@@ -54423,6 +54600,43 @@ function formatPrintedList(value: RList | RPairlist, options: PrintOptions): str
     options.context?.checkpoint();
     append(`attr(,${JSON.stringify(name)})`);
     append(formatPrintedValue(attribute, { ...options, listPath: "" }));
+  }
+  return lines.join("\n");
+}
+
+// Classes whose print methods NativR implements inside the default printer; their attributes are
+// part of the display rather than extra metadata.
+const INTERNALLY_PRINTED_CLASSES = new Set([
+  "table",
+  "noquote",
+  "hexmode",
+  "octmode",
+  "roman",
+  "numeric_version",
+  "package_version",
+  "R_system_version",
+  "object_size",
+  "AsIs",
+  "Date",
+  "POSIXct",
+  "difftime",
+  "factor",
+  "ordered",
+]);
+
+/** print.default lists attributes other than names, dim, dimnames and comment after the values. */
+function withPrintedAttributes(value: AtomicVector, body: string, options: PrintOptions): string {
+  const classes = objectClasses(value);
+  if (classes?.some((name) => INTERNALLY_PRINTED_CLASSES.has(name)) === true) return body;
+  const lines = [body];
+  const append = printedLineAppender(lines, options);
+  for (const [name, attribute] of value.attributes) {
+    if (["names", "dim", "dimnames", "comment"].includes(name)) continue;
+    options.context?.checkpoint();
+    // Attributes of an attribute carry its label as a prefix; list paths do not.
+    const label = `${options.attributePath ?? ""}attr(,${JSON.stringify(name)})`;
+    append(label);
+    append(formatPrintedValue(attribute, { ...options, listPath: label, attributePath: label }));
   }
   return lines.join("\n");
 }
@@ -54476,7 +54690,11 @@ function formatFactorBody(value: RValue, options: PrintOptions): string {
   const attributes = new Map(value.attributes);
   attributes.delete("levels");
   attributes.delete("class");
-  const display = { ...characterVector(labels, compactMask(missing)), attributes };
+  // The labels keep only their layout; other attributes are listed once after them.
+  const layout = new Map(
+    [...attributes].filter(([name]) => ["names", "dim", "dimnames"].includes(name)),
+  );
+  const display = { ...characterVector(labels, compactMask(missing)), attributes: layout };
   const lines: string[] = [];
   const append = printedLineAppender(lines, options);
   append(
@@ -54635,7 +54853,7 @@ function formatPrintedAtomic(value: AtomicVector, options: PrintOptions): string
       namesAttribute?.type === "character" && isMissing(namesAttribute, index) ? "<NA>" : name,
     );
   const separator = " ".repeat(options.gap);
-  const fieldWidth = tokens.reduce((width, token) => Math.max(width, token.length), 0);
+  const fieldWidth = tokens.reduce((width, token) => Math.max(width, ncharDisplayWidth(token)), 0);
   const lines: string[] = [];
   let outputBytes = 0;
   const append = (line: string): void => {
@@ -54651,7 +54869,10 @@ function formatPrintedAtomic(value: AtomicVector, options: PrintOptions): string
     const dimnames = validatedDimensionNames(value);
     const axisName = value.attributes.has("names") ? undefined : printedAxisNames(dimnames)?.[0];
     if (axisName !== undefined) append(axisName);
-    const width = names.reduce((maximum, name) => Math.max(maximum, name.length), fieldWidth);
+    const width = names.reduce(
+      (maximum, name) => Math.max(maximum, ncharDisplayWidth(name)),
+      fieldWidth,
+    );
     const count = Math.max(
       1,
       Math.min(limit, Math.floor((options.width ?? 80) / (width + options.gap))),
@@ -54661,13 +54882,13 @@ function formatPrintedAtomic(value: AtomicVector, options: PrintOptions): string
       append(
         names
           .slice(start, start + count)
-          .map((name) => `${name.padStart(width)}${separator}`)
+          .map((name) => `${padDisplayStart(name, width)}${separator}`)
           .join(""),
       );
       append(
         tokens
           .slice(start, start + count)
-          .map((token) => `${token.padStart(width)}${separator}`)
+          .map((token) => `${padDisplayStart(token, width)}${separator}`)
           .join(""),
       );
     }
@@ -54687,8 +54908,8 @@ function formatPrintedAtomic(value: AtomicVector, options: PrintOptions): string
         .slice(start, start + count)
         .map((token) =>
           value.type === "character" && !options.right
-            ? token.padEnd(fieldWidth)
-            : token.padStart(fieldWidth),
+            ? padDisplayEnd(token, fieldWidth)
+            : padDisplayStart(token, fieldWidth),
         );
       append(`${prefix}${separator}${fields.join(separator)}`);
     }
@@ -54731,14 +54952,14 @@ function formatPrintedMatrix(
   const columnAxisName = axisNames === undefined ? "" : (axisNames[1] ?? "NA");
   const namedAxes = axisNames !== undefined;
   const labelWidth = rowLabels.reduce(
-    (width, label) => Math.max(width, label.length),
+    (width, label) => Math.max(width, ncharDisplayWidth(label)),
     rowNames?.type === "character" ? 0 : 4,
   );
-  const leftWidth = Math.max(rowAxisName.length, labelWidth + (namedAxes ? 2 : 0));
+  const leftWidth = Math.max(ncharDisplayWidth(rowAxisName), labelWidth + (namedAxes ? 2 : 0));
   const separator = " ".repeat(options.gap);
   const leftAligned = value.type === "character" && !options.right;
   const align = (text: string, width: number): string =>
-    leftAligned ? text.padEnd(width) : text.padStart(width);
+    leftAligned ? padDisplayEnd(text, width) : padDisplayStart(text, width);
   const cells = Array.from({ length: columns }, (_, column) =>
     value.type === "double" && !empty
       ? printedNumericColumn(value, offset + column * totalRows, totalRows, options)
@@ -54753,7 +54974,10 @@ function formatPrintedMatrix(
         }),
   );
   const widths = cells.map((column, index) =>
-    column.reduce((width, cell) => Math.max(width, cell.length), columnLabels[index]?.length ?? 0),
+    column.reduce(
+      (width, cell) => Math.max(width, ncharDisplayWidth(cell)),
+      ncharDisplayWidth(columnLabels[index] ?? ""),
+    ),
   );
   const panels: string[] = [];
   let start = 0;
@@ -54767,13 +54991,13 @@ function formatPrintedMatrix(
       panelWidth = nextWidth;
       end += 1;
     }
-    const header = `${rowAxisName.padEnd(leftWidth)}${columns === 0 ? "" : separator}${widths
+    const header = `${padDisplayEnd(rowAxisName, leftWidth)}${columns === 0 ? "" : separator}${widths
       .slice(start, end)
       .map((width, index) => align(columnLabels[start + index] ?? "", width))
       .join(separator)}`;
     const lines = Array.from({ length: rows }, (_, row) => {
       const label = rowLabels[row] ?? "";
-      const left = `${" ".repeat(leftWidth - labelWidth)}${rowNames?.type === "character" ? label.padEnd(labelWidth) : label.padStart(labelWidth)}`;
+      const left = `${" ".repeat(leftWidth - labelWidth)}${rowNames?.type === "character" ? padDisplayEnd(label, labelWidth) : padDisplayStart(label, labelWidth)}`;
       return columns === 0 || empty
         ? left.trimEnd()
         : `${left}${separator}${cells
@@ -55011,23 +55235,38 @@ function formatPrintedDataFrame(value: RList, options: PrintOptions): string {
     { length: rowCount },
     (_, index) => dataFrameRowName(value, index) ?? String(index + 1),
   );
-  const columns = value.values.map((column) =>
-    isAtomic(column)
-      ? Array.from({ length: rowCount }, (_, row) => printedAtom(column, row, options, false))
-      : Array.from({ length: rowCount }, () => "<list>"),
-  );
+  if (value.values.length === 0) return `data frame with 0 columns and ${rowCount} rows`;
+  if (rowCount === 0) {
+    return `${formatPrintedAtomic(characterVector(names), { ...options, quote: false })}\n<0 rows> (or 0-length row.names)`;
+  }
+  // Each column is formatted as a whole, as format() does: numbers share decimals and character
+  // or factor missing values show as <NA>.
+  const columns = value.values.map((column) => {
+    if (!isAtomic(column)) return Array.from({ length: rowCount }, () => "<list>");
+    if (column.type === "double" && !isFactor(column)) {
+      return printedNumericColumn(column, 0, rowCount, options);
+    }
+    return Array.from({ length: rowCount }, (_, row) =>
+      isMissing(column, row) && (column.type === "character" || isFactor(column))
+        ? "<NA>"
+        : printedAtom(column, row, options, false),
+    );
+  });
   const widths = columns.map((column, index) =>
-    Math.max(names[index]?.length ?? 0, ...column.map((cell) => cell.length)),
+    Math.max(
+      ncharDisplayWidth(names[index] ?? ""),
+      ...column.map((cell) => ncharDisplayWidth(cell)),
+    ),
   );
-  const rowWidth = Math.max(1, ...rowNames.map((name) => name.length));
+  const rowWidth = Math.max(1, ...rowNames.map((name) => ncharDisplayWidth(name)));
   const header = `${" ".repeat(rowWidth)} ${names
-    .map((name, index) => name.padStart(widths[index] ?? 0))
+    .map((name, index) => padDisplayStart(name, widths[index] ?? 0))
     .join(" ")}`;
   const lines = Array.from(
     { length: rowCount },
     (_, row) =>
-      `${(rowNames[row] ?? String(row + 1)).padStart(rowWidth)} ${columns
-        .map((column, index) => (column[row] ?? "").padStart(widths[index] ?? 0))
+      `${padDisplayEnd(rowNames[row] ?? String(row + 1), rowWidth)} ${columns
+        .map((column, index) => padDisplayStart(column[row] ?? "", widths[index] ?? 0))
         .join(" ")}`,
   );
   return [header, ...lines].join("\n");
@@ -55047,7 +55286,7 @@ function printedAtom(
   }
   if (value.type === "character") {
     const text = value.values[index] ?? "";
-    return options.quote && quoteCharacter ? JSON.stringify(text) : text;
+    return options.quote && quoteCharacter ? encodeRString(text, '"') : text;
   }
   if (options.zeroPrint !== undefined && numericZero) {
     return options.zeroPrint;
@@ -91116,21 +91355,24 @@ async function builtinVapply(invocation: BuiltinInvocation): Promise<RValue> {
   invocation.context.allocate(input.length * template.length);
   invocation.context.allocate(input.length);
   const results: RVector[] = [];
+  const frame = callbackFrame(
+    invocation,
+    [
+      ["X", input.value],
+      ["FUN", callable],
+      ["FUN.VALUE", template],
+      ["USE.NAMES", logicalVector([useNames])],
+    ],
+    dots,
+  );
   for (let index = 0; index < input.length; index += 1) {
     invocation.context.checkpoint();
+    const item = await applyVectorItem(input, index, invocation);
     const result = await invocation.invokeLazy(
       callable,
-      vectorApplyArguments(
-        invocation,
-        callable,
-        {
-          promise: createForcedPromise(
-            await applyVectorItem(input, index, invocation),
-            invocation.globalEnvironment(),
-          ),
-        },
-        dots,
-      ),
+      vectorApplyArguments(invocation, callable, applyItemArgument(frame, index, item), dots),
+      APPLY_ITEM_CALL,
+      frame,
     );
     const length = valueLength(result);
     if (length !== template.length) {
@@ -91394,15 +91636,43 @@ async function builtinMapply(invocation: BuiltinInvocation, simplify: boolean): 
   if (empty) length = 0;
   const fixed = moreArguments.type === "list" ? listArguments(moreArguments) : [];
   const results: RValue[] = [];
+  const dotsValue = listValue(
+    values.map((entry) => entry.value),
+    values.some((entry) => entry.name !== undefined)
+      ? values.map((entry) => entry.name ?? "")
+      : undefined,
+  );
+  const frame = callbackFrame(invocation, [
+    ["FUN", callable],
+    ["dots", dotsValue],
+    ["MoreArgs", moreArguments],
+    ["SIMPLIFY", logicalVector([simplify])],
+  ]);
+  const callee = embeddedCallee(callable);
+  const fixedArguments = fixed.map((argument) =>
+    framedArgument(frame, argument.value, null, argument.name),
+  );
+  const fixedCall = fixed.map((argument) => constantArgument(argument.value, argument.name));
   invocation.context.allocate(length);
   for (let index = 0; index < length; index += 1) {
     invocation.context.checkpoint();
-    const arguments_: { readonly name?: string; readonly value: RValue }[] = [];
-    for (const entry of inputs) {
-      const value = await applyVectorItem(entry.input, index % entry.input.length, invocation);
-      arguments_.push(entry.name === undefined ? { value } : { name: entry.name, value });
+    const arguments_: BuiltinCallArgument[] = [];
+    const callArguments: CallArgument[] = [];
+    for (const [position, entry] of inputs.entries()) {
+      const item = index % entry.input.length;
+      const value = await applyVectorItem(entry.input, item, invocation);
+      const expression = mapplyItemExpression(position, item);
+      arguments_.push(framedArgument(frame, value, expression, entry.name));
+      callArguments.push(argumentNode(expression, entry.name));
     }
-    results.push(await invocation.invoke(callable, [...arguments_, ...fixed]));
+    results.push(
+      await invocation.invokeLazy(
+        callable,
+        [...arguments_, ...fixedArguments],
+        callNode(callee, [...callArguments, ...fixedCall]),
+        frame,
+      ),
+    );
   }
   for (const entry of inputs) {
     if (length > 0 && length % entry.input.length !== 0) {
@@ -91542,7 +91812,14 @@ function mapplyResultNames(
 }
 
 async function builtinReduce(invocation: BuiltinInvocation): Promise<RValue> {
-  const matched = await matchExact(invocation, ["f", "x", "init", "right", "accumulate"]);
+  const matched = await matchExact(invocation, [
+    "f",
+    "x",
+    "init",
+    "right",
+    "accumulate",
+    "simplify",
+  ]);
   const callable = required(matched, "f", "Reduce");
   const input = required(matched, "x", "Reduce");
   if (!isVector(input)) {
@@ -91550,22 +91827,53 @@ async function builtinReduce(invocation: BuiltinInvocation): Promise<RValue> {
   }
   const right = logicalFlag(matched.get("right"), false, "right");
   const accumulate = logicalFlag(matched.get("accumulate"), false, "accumulate");
-  const sequence = Array.from({ length: input.length }, (_, index) =>
-    vectorItem(input, right ? input.length - index - 1 : index, invocation),
+  const positions = Array.from({ length: input.length }, (_, index) =>
+    right ? input.length - index - 1 : index,
   );
   let accumulator = matched.get("init");
-  if (accumulator === undefined) accumulator = sequence.shift();
+  if (accumulator === undefined) {
+    const first = positions.shift();
+    accumulator = first === undefined ? undefined : vectorItem(input, first, invocation);
+  }
   if (accumulator === undefined) return R_NULL;
   const history: RValue[] = [accumulator];
-  for (const item of sequence) {
+  const frame = callbackFrame(invocation, [
+    ["f", callable],
+    ["x", input],
+    ["right", logicalVector([right])],
+    ["accumulate", logicalVector([accumulate])],
+  ]);
+  const call = right ? REDUCE_RIGHT_CALL : REDUCE_LEFT_CALL;
+  for (const position of positions) {
     invocation.context.checkpoint();
-    accumulator = await invocation.invoke(
+    const item = vectorItem(input, position, invocation);
+    setBinding(frame, "init", accumulator);
+    setBinding(frame, "i", integerVector([position + 1]));
+    const element = framedArgument(frame, item, REDUCE_ITEM_EXPRESSION);
+    const current = framedArgument(frame, accumulator, symbolNode("init"));
+    accumulator = await invocation.invokeLazy(
       callable,
-      right ? [{ value: item }, { value: accumulator }] : [{ value: accumulator }, { value: item }],
+      right ? [element, current] : [current, element],
+      call,
+      frame,
     );
     history.push(accumulator);
   }
-  return accumulate ? listValue(history) : accumulator;
+  if (!accumulate) return accumulator;
+  const accumulated = listValue(right ? history.reverse() : history);
+  // simplify = TRUE unlists the accumulated values when every one has length one.
+  if (
+    !logicalFlag(matched.get("simplify"), true, "simplify") ||
+    !history.every((value) => valueLength(value) === 1)
+  ) {
+    return accumulated;
+  }
+  const unlist = await invocation.namespaceBinding("base", "unlist");
+  if (unlist === undefined) return accumulated;
+  return invocation.invoke(unlist, [
+    { value: accumulated },
+    { name: "recursive", value: logicalVector([false]) },
+  ]);
 }
 
 async function builtinVectorize(invocation: BuiltinInvocation): Promise<RValue> {
@@ -91806,6 +92114,18 @@ async function builtinApply(invocation: BuiltinInvocation): Promise<RValue> {
   const sliceCount = dimensionProduct(marginDimensions);
   const sliceLength = dimensionProduct(remainingDimensions);
   const results: RValue[] = [];
+  const forwarded = parsed.forwarded.map((argument) =>
+    framedArgument(invocation.currentEnvironment(), argument.value, null, argument.name),
+  );
+  const frame = callbackFrame(
+    invocation,
+    [
+      ["X", input],
+      ["MARGIN", parsed.second],
+      ["FUN", parsed.callable],
+    ],
+    forwarded,
+  );
   invocation.context.allocate(sliceCount);
   for (let sliceIndex = 0; sliceIndex < sliceCount; sliceIndex += 1) {
     invocation.context.checkpoint();
@@ -91844,7 +92164,15 @@ async function builtinApply(invocation: BuiltinInvocation): Promise<RValue> {
         );
       }
     }
-    results.push(await invocation.invoke(parsed.callable, [{ value }, ...parsed.forwarded]));
+    setBinding(frame, "i", integerVector([sliceIndex + 1]));
+    results.push(
+      await invocation.invokeLazy(
+        parsed.callable,
+        [framedArgument(frame, value, APPLY_SLICE_EXPRESSION), ...forwarded],
+        APPLY_SLICE_CALL,
+        frame,
+      ),
+    );
   }
   return simplifyApplyResults(
     results,
@@ -92813,6 +93141,16 @@ function vectorApplyArguments(
   ];
 }
 
+/** Binds i in an apply frame and returns the element argument X[[i]] for that index. */
+function applyItemArgument(
+  environment: REnvironment,
+  index: number,
+  item: RValue,
+): BuiltinCallArgument {
+  setBinding(environment, "i", integerVector([index + 1]));
+  return framedArgument(environment, item, APPLY_ITEM_EXPRESSION);
+}
+
 async function mapVector(
   invocation: BuiltinInvocation,
   input: ApplyInput,
@@ -92822,8 +93160,36 @@ async function mapVector(
 ): Promise<readonly RValue[]> {
   invocation.context.allocate(input.length);
   const results: RValue[] = [];
+  const frame =
+    callerEnvironments === undefined
+      ? callbackFrame(
+          invocation,
+          [
+            ["X", input.value],
+            ["FUN", callable],
+          ],
+          forwarded,
+        )
+      : undefined;
   for (let index = 0; index < input.length; index += 1) {
     invocation.context.checkpoint();
+    if (frame !== undefined) {
+      const item = await applyVectorItem(input, index, invocation);
+      results.push(
+        await invocation.invokeLazy(
+          callable,
+          vectorApplyArguments(
+            invocation,
+            callable,
+            applyItemArgument(frame, index, item),
+            forwarded,
+          ),
+          APPLY_ITEM_CALL,
+          frame,
+        ),
+      );
+      continue;
+    }
     const callerEnvironment = callerEnvironments?.[index % Math.max(1, callerEnvironments.length)];
     const workerCallable =
       callable.type === "closure" &&
@@ -93407,6 +93773,28 @@ async function builtinAsDate(invocation: BuiltinInvocation): Promise<RValue> {
   if (dispatched !== undefined) return dispatched;
 
   const input = genericValue;
+  if (input.type === "logical") {
+    // All-NA logical input, such as as.Date(NA), converts to missing dates.
+    if (
+      Array.from({ length: input.length }, (_, index) => isMissing(input, index)).every(Boolean)
+    ) {
+      invocation.context.allocate(input.length);
+      let missingDates = doubleVector(
+        new Float64Array(input.length),
+        new Uint8Array(input.length).fill(1),
+      );
+      const names = vectorNames(input);
+      if (names !== undefined) missingDates = withNames(missingDates, names);
+      return withClasses(missingDates, ["Date"]);
+    }
+    const shown = genericArgument.promise.expression
+      ? deparseAst(genericArgument.promise.expression)
+      : "x";
+    throw new RTypeMismatchError(
+      "NRT3136",
+      `do not know how to convert '${shown}' to class "Date"`,
+    );
+  }
   if (input.type !== "character" && input.type !== "integer" && input.type !== "double") {
     throw new RTypeMismatchError("NRT3136", "as.Date() requires character or numeric input.");
   }
@@ -93427,9 +93815,10 @@ async function builtinAsDate(invocation: BuiltinInvocation): Promise<RValue> {
       explicitIsoFormat = true;
     }
   } else {
+    // Numbers count days from 1970-01-01 unless another origin is given.
     const matched = await matchExact(invocation, ["x", "origin"]);
-    const originValue = required(matched, "origin", "as.Date");
-    origin = parseDateOrigin(originValue);
+    const originValue = matched.get("origin");
+    origin = originValue === undefined ? 0 : parseDateOrigin(originValue);
   }
   invocation.context.allocate(input.length);
   const values = new Float64Array(input.length);
@@ -94256,7 +94645,9 @@ async function builtinAsPosixLt(invocation: BuiltinInvocation): Promise<RValue> 
     } else if (input.type === "character") {
       values[index] = parseIsoDateTime(input.values[index] ?? "");
     } else {
-      values[index] = (input.values[index] ?? 0) * scale;
+      // A Date converts its whole day: fractional days do not carry a time of day.
+      const amount = input.values[index] ?? 0;
+      values[index] = (scale === 1 ? amount : Math.floor(amount)) * scale;
     }
   }
   return createPosixLt(
