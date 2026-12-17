@@ -1,9 +1,14 @@
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
-import { findRscript, parseRscriptArguments } from "./lib/rscript-discovery.mjs";
+import {
+  findRscript,
+  parseRscriptArguments,
+  probeRscriptVersion,
+} from "./lib/rscript-discovery.mjs";
 
 import { snapshotToPlain } from "./lib/oracle-v2-snapshot.mjs";
 import {
@@ -21,10 +26,27 @@ const exactnessPolicies = new Set([
   "platform-adapted",
   "explicit-deviation",
 ]);
+const execute = promisify(execFile);
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const cases = JSON.parse(
-  await readFile(path.join(root, "conformance", "cases", "oracle-v2.json"), "utf8"),
+const args = process.argv.slice(2);
+const bootstrap = args[0] === "--bootstrap-dist";
+if (bootstrap && (!args[1] || args[1].startsWith("--"))) {
+  throw new Error("--bootstrap-dist requires a bootstrap build directory.");
+}
+const dist = bootstrap ? path.resolve(args[1]) : path.join(root, "packages", "nativr", "dist");
+const caseFile = bootstrap ? "foundation.json" : "oracle-v2.json";
+const inputs = JSON.parse(
+  await readFile(path.join(root, "conformance", "cases", caseFile), "utf8"),
 );
+// A focused run reuses the public cases without counting additional registry evidence.
+const cases = bootstrap
+  ? inputs
+      .filter(
+        ({ id }) => id.startsWith("base-closure-") || id === "function-lookup-unknown-predicate",
+      )
+      .map(({ id, code }) => ({ id, code, policy: "exact" }))
+  : inputs;
+if (bootstrap && !cases.length) throw new Error("Missing base closure cases.");
 const capabilities = JSON.parse(
   await readFile(path.join(root, "docs", "compatibility-manifest.json"), "utf8"),
 );
@@ -103,28 +125,32 @@ if (requestedCaseIds.size > 0 && selectedCases.length !== requestedCaseIds.size)
   throw new Error(`Unknown Oracle-v2 case id(s): ${unknown.join(", ")}.`);
 }
 
-const rscript = await findRscript(parseRscriptArguments(process.argv.slice(2)));
+const rscript = await findRscript(parseRscriptArguments(bootstrap ? args.slice(2) : args));
 if (rscript === undefined) {
   console.log(
     "SKIP recursive R oracle v2: Rscript was not found by automatic discovery (PATH or standard Windows installations).",
   );
   process.exit(0);
 }
-assertNormativeR(rscript);
+await assertNormativeR(rscript);
 
 const observerPath = path.join(root, "conformance", "oracle-v2-observer.R");
 const observerSource = await readFile(observerPath, "utf8");
-assertRawPromisesRejected(rscript, observerPath);
-assertComplexComponentTokens(rscript, observerPath);
-const { createR } = await import(
-  pathToFileURL(path.join(root, "packages", "nativr", "dist", "index.js")).href
-);
-const assetRoot = path.join(root, "packages", "nativr", "dist", "assets");
-const runtimeWasm = await readFile(path.join(assetRoot, "web-tree-sitter.wasm"));
-const grammarWasm = await readFile(path.join(assetRoot, "tree-sitter-r.wasm"));
-const bundledEntry = (
-  await readFile(path.join(root, "packages", "nativr", "dist", "index.js"), "utf8")
-).includes("./chunks/");
+await assertRawPromisesRejected(rscript, observerPath);
+await assertComplexComponentTokens(rscript, observerPath);
+const { createR } = await import(pathToFileURL(path.join(dist, "index.js")).href);
+const assetRoot = path.join(dist, "assets");
+async function readAsset(filename) {
+  try {
+    return await readFile(path.join(assetRoot, filename));
+  } catch (error) {
+    if (!bootstrap || error.code !== "ENOENT") throw error;
+    return readFile(path.join(root, "packages", "nativr", "src", "assets", filename));
+  }
+}
+const runtimeWasm = await readAsset("web-tree-sitter.wasm");
+const grammarWasm = await readAsset("tree-sitter-r.wasm");
+const bundledEntry = (await readFile(path.join(dist, "index.js"), "utf8")).includes("./chunks/");
 const runtime = await createR({
   execution: "inline",
   runtimeProfile: "package-test",
@@ -137,7 +163,7 @@ const runtime = await createR({
       : pathToFileURL(path.join(assetRoot, "tree-sitter-r.wasm")),
     // RFC-0007: evidence runs use the correctly rounded module, as browser sessions do.
     elementaryWasm: new URL(
-      `data:application/wasm;base64,${(await readFile(path.join(assetRoot, "elementary.wasm"))).toString("base64")}`,
+      `data:application/wasm;base64,${(await readAsset("elementary.wasm")).toString("base64")}`,
     ),
   },
 });
@@ -186,11 +212,13 @@ await runtime.dispose();
 if (failures > 0) process.exitCode = 1;
 else
   console.log(
-    `Recursive live R oracle v2: ${selectedCases.length}/${selectedCases.length} passed.`,
+    bootstrap
+      ? `Bootstrap oracle v2 passed ${selectedCases.length} base closure cases.`
+      : `Recursive live R oracle v2: ${selectedCases.length}/${selectedCases.length} passed.`,
   );
 
-function assertComplexComponentTokens(rscript, observerPath) {
-  const result = spawnSync(
+async function assertComplexComponentTokens(rscript, observerPath) {
+  const result = await execute(
     rscript,
     [
       "--vanilla",
@@ -198,25 +226,20 @@ function assertComplexComponentTokens(rscript, observerPath) {
       observerPath,
     ],
     { encoding: "utf8", timeout: 15_000, windowsHide: true },
-  );
+  ).catch(() => null);
   const expected = "PASS complex component-token preflight (49 pairs; whole NA retained)";
-  if (
-    result.error !== undefined ||
-    result.signal !== null ||
-    result.status !== 0 ||
-    result.stdout.trim() !== expected
-  ) {
+  if (result?.stdout.trim() !== expected) {
     throw new Error("Oracle-v2 complex component-token preflight failed.");
   }
   console.log(expected);
 }
 
-function assertRawPromisesRejected(rscript, observerPath) {
+async function assertRawPromisesRejected(rscript, observerPath) {
   // Escaped replacement calls can retain raw promises whose deparse does not terminate.
   // These inputs must fail observation explicitly, rather than become exact passing cases.
   for (const reflection of ["sys.call()", "match.call()"]) {
     const code = `local({ assign("probe<-", function(x, value) ${reflection}); x <- 1L; probe(x) <- 1L + 2L; x })`;
-    const result = spawnSync(
+    const result = await execute(
       rscript,
       ["--vanilla", path.join(root, "scripts", "r-oracle-v2.R"), observerPath],
       {
@@ -225,18 +248,19 @@ function assertRawPromisesRejected(rscript, observerPath) {
         timeout: 15_000,
         windowsHide: true,
       },
+    ).then(
+      () => null,
+      (error) => error,
     );
     const message =
       "Unsupported oracle type: promise; raw promise payloads require an explicit observation contract.";
     if (
-      result.error !== undefined ||
-      result.signal !== null ||
-      result.status === 0 ||
+      !Number.isInteger(result?.code) ||
       result.stdout.trim() !== "" ||
       !result.stderr.includes(message)
     ) {
       throw new Error(
-        `Oracle-v2 raw promise preflight for ${reflection} did not reject explicitly: ${result.error?.message ?? result.stderr.slice(0, 2048)}.`,
+        `Oracle-v2 raw promise preflight for ${reflection} did not reject explicitly.`,
       );
     }
   }
@@ -291,7 +315,9 @@ async function assertBindingShadow(
 }
 
 async function observeNativr(runtime, observerSource, code) {
-  const wrapper = `${observerSource}\nlocal({\n  .warning_conditions <- list()\n  globalCallingHandlers(warning = function(c) {\n    .warning_conditions[[length(.warning_conditions) + 1L]] <<- list(\n      classes = class(c),\n      message = conditionMessage(c),\n      call = if (is.null(c$call)) NULL else paste(deparse(c$call), collapse = "\\n")\n    )\n  })\n  .result <- tryCatch(\n    list(outcome = "value", observed = withVisible(local({\n${code}\n    }))),\n    error = function(e) list(outcome = "error", condition = e)\n  )\n  globalCallingHandlers(NULL)\n  if (.result$outcome == "error") {\n    list(\n      outcome = "error",\n      warningConditions = .warning_conditions,\n      classes = class(.result$condition),\n      message = conditionMessage(.result$condition),\n      call = if (is.null(.result$condition$call)) NULL else paste(deparse(.result$condition$call), collapse = "\\n")\n    )\n  } else {\n    .graph <- nativr_oracle_observe_graph(.result$observed$value)\n    list(outcome = "value", warningConditions = .warning_conditions, root = .graph$root, graph = .graph$graph, visible = .result$observed$visible)\n  }\n})`;
+  // Mirror r-oracle-v2.R's case environment. The warning handler still closes over its
+  // private state, but user closures must never capture the observer's local frame.
+  const wrapper = `${observerSource}\nlocal({\n  .warning_conditions <- list()\n  globalCallingHandlers(warning = function(c) {\n    .warning_conditions[[length(.warning_conditions) + 1L]] <<- list(\n      classes = class(c),\n      message = conditionMessage(c),\n      call = if (is.null(c$call)) NULL else paste(deparse(c$call), collapse = "\\n")\n    )\n  })\n  .result <- tryCatch(\n    list(outcome = "value", observed = withVisible(local({\n${code}\n    }, envir = new.env(parent = globalenv())))),\n    error = function(e) list(outcome = "error", condition = e)\n  )\n  globalCallingHandlers(NULL)\n  if (.result$outcome == "error") {\n    list(\n      outcome = "error",\n      warningConditions = .warning_conditions,\n      classes = class(.result$condition),\n      message = conditionMessage(.result$condition),\n      call = if (is.null(.result$condition$call)) NULL else paste(deparse(.result$condition$call), collapse = "\\n")\n    )\n  } else {\n    .graph <- nativr_oracle_observe_graph(.result$observed$value)\n    list(outcome = "value", warningConditions = .warning_conditions, root = .graph$root, graph = .graph$graph, visible = .result$observed$visible)\n  }\n})`;
   const result = await runtime.evalDetailed(wrapper);
   const payload = snapshotToPlain(result.raw);
   const captured = Array.isArray(payload.warningConditions)
@@ -616,12 +642,8 @@ function runOracle(rscript, observerPath, code) {
   });
 }
 
-function assertNormativeR(rscript) {
-  const result = spawnSync(rscript, ["--vanilla", "-e", "cat(as.character(getRversion()))"], {
-    encoding: "utf8",
-    windowsHide: true,
-  });
-  const detected = result.status === 0 ? result.stdout.trim() : "unknown";
+async function assertNormativeR(rscript) {
+  const detected = await probeRscriptVersion(rscript);
   if (detected === "4.6.1" || process.env.NATIVR_ALLOW_NON_NORMATIVE_R === "1") return;
   throw new Error(
     `The recursive release-gating oracle requires GNU R 4.6.1; found ${detected}. Set NATIVR_ALLOW_NON_NORMATIVE_R=1 only for advisory local investigation.`,

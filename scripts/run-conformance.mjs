@@ -70,7 +70,12 @@ for (const testCase of selectedPackageCases) {
   let evaluationError;
   let disposalError;
   try {
-    isolated = await createR({ execution: "inline", assets, packages: testCase.packages });
+    isolated = await createR({
+      execution: "inline",
+      assets,
+      packages: testCase.packages,
+      limits: testCase.limits,
+    });
     result = await isolated.evalDetailed(testCase.code);
   } catch (error) {
     evaluationError = error;

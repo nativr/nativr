@@ -5,13 +5,13 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.1.1",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.526.0",
-  "capabilityManifestHash": "0278369c0940a0316413e3f8e18f8a66c2707ebc2b933048d0c6ded5b1057a6c",
+  "semanticProfileVersion": "0.534.0",
+  "capabilityManifestHash": "217ac8a23e5d7c6ccfca2289fcb73b5f77c3c9dc049efc336503af30bbb7e825",
   "evidence": {
-    "checkedInConformanceCases": 2237,
-    "liveREligibleCases": 2149,
-    "packageLoaderCases": 18,
-    "recursiveOracleV2Cases": 881,
+    "checkedInConformanceCases": 2284,
+    "liveREligibleCases": 2191,
+    "packageLoaderCases": 23,
+    "recursiveOracleV2Cases": 889,
     "recursiveBehaviorallyProvenBindings": 179,
     "recursiveBindingEvidence": [
       { "binding": "base::.subset", "cases": ["default-boundary-internal-extraction"] },
@@ -1012,31 +1012,31 @@
         ]
       }
     ],
-    "recursiveEvidencedBindings": 695,
+    "recursiveEvidencedBindings": 701,
     "note": "Recursive binding counts include only explicit oracle-v2 associations to behavioral or numeric registry entries; name overlap remains inventory only."
   },
   "nameInventory": {
     "referenceVersion": "R version 4.6.1 (2026-06-24 ucrt)",
-    "registeredBindings": 1373,
-    "gnuRNameOverlaps": 1239,
+    "registeredBindings": 1376,
+    "gnuRNameOverlaps": 1242,
     "referenceCoreCallableNames": 2522
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "bb99fd1aab62f5f1e0c5b32980eb20fd80a0a067099e718bb9a8475e71228410",
+    "sha256": "89774823b8fc7315ccfdf4ee11063fd0b51be6fa81dc7a81f52414024cfbec74",
     "callableBindings": 2661,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
-    "registeredBindings": 1373,
-    "qualifiedOverlaps": 1237,
+    "registeredBindings": 1376,
+    "qualifiedOverlaps": 1240,
     "registeredOutsideExportSnapshot": 136,
-    "classifiedBindings": 1355,
-    "classificationPendingBindings": 1306,
+    "classifiedBindings": 1358,
+    "classificationPendingBindings": 1303,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
     "incompleteBindings": 2661,
     "incompleteDomains": 13,
-    "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. All thirteen domain matrices remain incomplete."
+    "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."
   },
   "packageCorpus": {
     "total": 25,

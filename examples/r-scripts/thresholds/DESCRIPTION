@@ -1,0 +1,6 @@
+Package: thresholds
+Version: 0.1.0
+Title: Threshold Predicates for the NativR Example
+Description: Create reusable predicates that classify measurements.
+License: Apache License (== 2.0)
+NeedsCompilation: no

@@ -1,5 +1,53 @@
 [
   {
+    "id": "recursive-missing-drop-defaults",
+    "policy": "exact",
+    "bindings": ["base::["],
+    "code": "local({d <- data.frame(a=1:3,b=4:6); m <- matrix(1:4,2); list(row=d[d$a>1,,],cell=d[2,1,],column=d[,2,drop=],keep=d[,1,FALSE],slice=m[1,,drop=])})"
+  },
+  {
+    "id": "recursive-load-namespace-cached",
+    "policy": "exact",
+    "bindings": ["base::loadNamespace", "base::getNamespace"],
+    "code": "local({count <- 0L; ns <- loadNamespace({count <- count+1L; \"base\"},lib.loc=stop(\"unused\")); list(same=identical(ns,getNamespace(\"base\")), visible=withVisible(loadNamespace(\"base\"))$visible, forced=count, formals=names(formals(loadNamespace)))})"
+  },
+  {
+    "id": "recursive-base-closure-selection",
+    "policy": "exact",
+    "bindings": ["base::Filter", "base::Find", "base::Position"],
+    "code": "local({odd <- function(z) z %% 2 == 1; x <- c(a=2L,b=3L,c=4L,d=5L); list(filtered=Filter(\"odd\", x), first=Find(\"odd\", x), last=Position(\"odd\", x, TRUE), empty=Position(odd, integer()), absent=Find(odd, 2, nomatch=\"none\"), columns=Filter(is.numeric, data.frame(x=1:2,y=c(\"a\",\"b\"),stringsAsFactors=FALSE)))})"
+  },
+  {
+    "id": "recursive-base-closure-order",
+    "policy": "exact",
+    "bindings": ["base::Find", "base::Position"],
+    "code": "local({seen <- integer(); pred <- function(z) {seen <<- c(seen,z); z < 4}; hit <- Find(pred, 1:5, TRUE, stop(\"unused\")); pos <- Position(pred, 1:5, FALSE, stop(\"unused\")); list(hit=hit,pos=pos,seen=seen)})"
+  },
+  {
+    "id": "recursive-base-closure-lookup-values",
+    "policy": "exact",
+    "bindings": ["base::match.fun"],
+    "code": "{messages <- character(); for (x in list(42,1:3,character(),NA,NA_real_,NULL,TRUE,\"abc\",list(a=1,b=2),factor(\"abc\"),structure(12,class=\"thing\"),quote(hi))) messages <- c(messages, tryCatch(match.fun(\"x\", FALSE),error=conditionMessage)); messages}"
+  },
+  {
+    "id": "recursive-base-closure-visibility",
+    "policy": "exact",
+    "bindings": ["base::identity", "base::force"],
+    "code": "local({n <- 0L; x <- structure(c(2, 3), names=c(\"a\", \"b\"), tag=\"retained\"); once <- function(y) list(force(y), identity(y)); list(hidden=withVisible(identity(invisible(x))), forced=withVisible(force(invisible(42))), values=once({n <- n + 1L; x}), count=n)})"
+  },
+  {
+    "id": "recursive-base-closure-predicate",
+    "policy": "exact",
+    "bindings": ["base::Negate", "base::match.fun"],
+    "code": "local({capture <- function(x) tryCatch(x,error=function(e) list(message=conditionMessage(e), call=conditionCall(e))); pred <- function(x, cutoff=0) x > cutoff; keep <- Negate(\"pred\"); pred <- stop; list(result=keep(c(a=-1,b=2,c=NA),cutoff=1), invalid=capture(Negate(1)), missing=capture(Negate()))})"
+  },
+  {
+    "id": "recursive-function-lookup-origins",
+    "policy": "exact",
+    "bindings": ["base::match.fun", "base::Negate", "base::conditionCall"],
+    "code": "local({ capture <- function(x) tryCatch(x, error = function(e) list(message = conditionMessage(e), origin = conditionCall(e), classes = class(e))); list(negate = capture(Negate(\"unknown_predicate\")), symbol = capture(match.fun(quote(unknown_predicate))), any = capture(match.fun(\"unknown_predicate\", FALSE)), empty = capture(match.fun(\"\"))) })"
+  },
+  {
     "id": "recursive-nested-attributes",
     "policy": "exact",
     "bindings": ["base::structure", "base::list", "base::matrix", "base::attributes"],

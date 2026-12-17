@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 
+import { writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { parseArgs } from "node:util";
 
 import {
   inspectPackage,
   installPackagesFromRepository,
   packPackage,
+  packProject,
   resolvePackageArtifacts,
   verifyPackageArtifact,
 } from "./index.js";
@@ -16,7 +19,45 @@ import { PackageCompatibilityError } from "./types.js";
 const [command, source, ...rest] = process.argv.slice(2);
 
 try {
-  if (command === "verify") {
+  if (command === "project") {
+    if (!source) usage();
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        entry: { type: "string", default: "main.R" },
+        file: { type: "string", multiple: true, default: [] },
+        package: { type: "string", multiple: true, default: [] },
+        install: { type: "string", multiple: true, default: [] },
+        repository: { type: "string" },
+        "expected-index-integrity": { type: "string" },
+        output: { type: "string" },
+      },
+    });
+    if (!values.output) usage();
+    const pin = values["expected-index-integrity"];
+    if (!values.install.length && (values.repository !== undefined || pin !== undefined))
+      throw new Error("Project repository options require --install NAME.");
+    const project = await packProject(source, {
+      entry: values.entry,
+      files: values.file,
+      packages: values.package,
+      ...(values.install.length
+        ? {
+            install: {
+              names: values.install,
+              ...(values.repository === undefined ? {} : { repository: values.repository }),
+              ...(pin === undefined ? {} : { expectedIndexIntegrity: pin }),
+            },
+          }
+        : {}),
+    });
+    await writeFile(values.output, JSON.stringify(project), { flag: "wx" });
+    if (project.indexIntegrity) writeFileSync(1, `Repository index ${project.indexIntegrity}\n`);
+    writeFileSync(
+      1,
+      `Wrote ${project.files.length} files and ${project.artifacts.length} packages to ${values.output}\n`,
+    );
+  } else if (command === "verify") {
     if (source === undefined) usage();
     const value: unknown = JSON.parse(await readFile(path.resolve(source), "utf8"));
     if (!verifyPackageArtifact(value))
@@ -104,18 +145,20 @@ try {
   }
 } catch (error) {
   if (error instanceof PackageCompatibilityError) {
-    process.stderr.write(
+    writeFileSync(
+      2,
       `${error.message}\n${JSON.stringify(error.artifact.compatibility, null, 2)}\n`,
     );
   } else {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    writeFileSync(2, `${error instanceof Error ? error.message : String(error)}\n`);
   }
   process.exitCode = 1;
 }
 
 function usage(): never {
   throw new Error(
-    "Usage: nativr-package inspect <directory|package.tar.gz> [--source-platform unix|windows] [--output artifact.json]\n" +
+    "Usage: nativr-package project <directory> [--entry main.R] [--file relative-path]... [--package path]... [--install NAME]... [--repository URL] [--expected-index-integrity sha256-DIGEST] --output project.nativr.json\n" +
+      "       nativr-package inspect <directory|package.tar.gz> [--source-platform unix|windows] [--output artifact.json]\n" +
       "       nativr-package pack <directory|package.tar.gz> [--source-platform unix|windows] [--output artifact.json]\n" +
       "       nativr-package resolve <artifact.json>... [--output package-set.json]\n" +
       "       nativr-package install <package>... [--repository URL] [--expected-index-integrity sha256-DIGEST] [--source-platform unix|windows] [--include-suggests] [--output package-set.json]\n" +

@@ -1,0 +1,73 @@
+# Completion contract
+
+The [dashboard](../PROJECT_PLAN.md) tracks full browser-admissible GNU R 4.6.1 compatibility. The
+[five requirements](gnu-r-compatibility.md#completion-evidence) are cumulative. M3 is an
+intermediate preview. M4 and M5 cover the domains and inventoried surface, M4/fixtures and M6 cover
+the clean-room corpus, M7 and M8 cover platforms, and M9 requires independent sign-off and agreement
+across the release candidate. Publishing and future R targets are separate decisions.
+
+## Maintaining the backlog
+
+Edit [scope](../compatibility/completion-scope.json) to add a stable task ID, acceptance criterion
+and prerequisite IDs. Keep the 25 frozen names, versions and archive digests fixed. The first digit
+after M is the milestone and default priority. Required work discovered during implementation
+belongs in this cycle. Record active task IDs in
+[completion-evidence.json](../compatibility/completion-evidence.json). Never mark completion
+manually. The tracker generates binding, export, domain, package and platform tasks from their own
+inventories. A qualified name may belong to several domains. Registration and classification alone
+cannot close a behavioral requirement.
+
+- Run `pnpm completion:next` for the first actionable tasks in priority order.
+- Run `pnpm completion:report --json` to inspect all tasks, blockers, declarations, dependencies,
+  evidence references and the candidate digest. Use `pnpm completion:next --json` for the full
+  queue.
+- After updating inputs run `pnpm inventory:render`, `pnpm status:render` and
+  `pnpm completion:report` in order. Update the handoff after verified milestones.
+- Run `pnpm completion:test` and `pnpm completion:check` to validate the tracker and generated
+  files. Run `pnpm completion:gate` for release qualification. This must fail while work remains.
+
+Pending means a prerequisite is open. Ready and In Progress refer to available work. Blocked
+identifies a known obstacle. Verification Required includes registered behavior without sufficient
+evidence. Complete requires all dependencies and admissible evidence. Assignment tasks close
+automatically when annotated. Every group requires all its children. M9 depends on M0 through M8.
+
+## Evidence admission
+
+The version 2 evidence index lists reviewed report digests. Each report lives at
+`compatibility/completion-runs/<digest>.json`. Its name is the lowercase SHA-256 of UTF-8
+`JSON.stringify(report)` after parsing. Store a nonempty redacted run log beside it as
+`<logHash>.txt` using SHA-256 of its exact bytes. Keep raw third-party code and sensitive paths out
+of both files. The log is a redacted JSON capture with candidate, command, exitCode zero and the
+same results array. Each report records the candidate digest from the JSON dashboard, command,
+reviewer, logHash and a results array. Each result has one task id, result equal to passed, failed
+and skipped both zero, and unique nonempty cases. Include all required cases for that task. A
+reviewer must inspect the log, verify the build and case identities, and confirm coverage and the
+absence of unreported skips before adding the digest. Hash checks detect drift. They cannot
+establish that an attestation is truthful. Move superseded reports out of the active index when
+inputs change. Historical evidence stays available without current credit.
+
+Extra fields and rejection examples are executable in
+[tracker tests](../scripts/test/completion.test.mjs).
+
+- M0 limitation reviews list source locations in cases and provide a mapping from each location to
+  its M4–M8 task ID. Review the contract separately for limitations without an explicit
+  unsupported-feature error.
+- Differential runs identify oracle 4.6.1, platform x86_64-linux-gnu and glibc. Semantic results
+  require applicable recursive cases with passing controls and empty remainingGaps. Review ordinary,
+  boundary, error, attribute, visibility, side-effect and identity behavior separately. Close a
+  dimension with no observable effect by demonstrating its absence. A platform exception needs the
+  exact documented adaptation surface, justification and executable probes keyed by case ID.
+- Each browser result identifies the matching os and engine. All nine combinations must pass.
+- Package evidence must cover every stage from the original runner with unchanged dependency
+  closure, repeatable inputs, matching digests, complete inventories and proof for inapplicability.
+  Use RFC-0008. Assisted-runner observations have no promotion credit. Review safe Wasm or explicit
+  adapter support for required native dependencies before admission. Missing support remains open.
+
+## Holdout history
+
+The current corpus reserves Formula 1.2-6 at P0. The
+[compatibility ledger](gnu-r-compatibility.md#profile-0326-formula-compatibility-evidence) and
+[RFC-0003](rfcs/0003-pure-r-package-corpus.md) record prior P5 exposure of that version. Treat it as
+previously exposed for claims of independence. This historical evidence earns no current tier
+promotion. Keep the pin sealed until separately authorized, record a corpus revision before
+evaluation and retain the same 25-package P7 target. Select a fresh blind holdout next cycle.

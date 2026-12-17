@@ -343,6 +343,8 @@ export interface ResolvedPackageSet {
 }
 
 export interface RepositoryInstallOptions extends ResolvePackageOptions {
+  /** Optional aggregate byte limit for the compact JSON artifacts in a new installation. */
+  readonly maxArtifactBytes?: number;
   /** CRAN-like repository root. Default: https://cran.r-project.org/ */
   readonly repository?: string | URL;
   /** Reject a changed PACKAGES index before downloading archives. */
@@ -359,7 +361,10 @@ export interface RepositoryInstallResult extends ResolvedPackageSet {
   readonly indexIntegrity: string;
 }
 
-export interface RepositoryPreflightOptions extends Omit<RepositoryInstallOptions, "pack"> {
+export interface RepositoryPreflightOptions extends Omit<
+  RepositoryInstallOptions,
+  "pack" | "maxArtifactBytes"
+> {
   /** Source OS variant for metadata-only OS_type checks. Default: unix. */
   readonly sourcePlatform?: "unix" | "windows";
 }

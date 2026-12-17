@@ -1,0 +1,5 @@
+library(DBI)
+connection <- ANSI()
+column <- dbQuoteIdentifier(connection, "gross margin")
+value <- dbQuoteString(connection, "O'Brien")
+print(paste("SELECT", column, "FROM sales WHERE seller =", value))

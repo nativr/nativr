@@ -1,5 +1,483 @@
 [
   {
+    "id": "seq-character-endpoint-coercion-warning",
+    "code": "w <- tryCatch(seq('bad', '3'), warning = function(w) c(conditionMessage(w), deparse(conditionCall(w))))\nc(w, paste(seq(' 2 ', '-1'), collapse = ' '), typeof(seq('1', '3')))",
+    "expected": [
+      "NAs introduced by coercion",
+      "seq.default(\"bad\", \"3\")",
+      "2 1 0 -1",
+      "integer"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "range-finite-leaves-na-rm-unforced",
+    "code": "as.character(c(range(1L, finite = TRUE, na.rm = NA), range(c(1, Inf, NA), finite = TRUE, na.rm = 'x'), range(TRUE, finite = TRUE, na.rm = NA)))",
+    "expected": ["1", "1", "1", "1", "1", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "as-character-language-argument-backticks",
+    "code": "c(as.character(quote(f(`a b`, `if`, x, ..1, `_y`))), as.character(quote(`a b`(1))), as.character(list(as.name('a b'), quote(y))), as.character(expression(`a b`, x)), as.character(quote(f(g(`a b`), x = `c d`))))",
+    "expected": [
+      "f",
+      "`a b`",
+      "`if`",
+      "x",
+      "..1",
+      "`_y`",
+      "a b",
+      "1",
+      "`a b`",
+      "y",
+      "`a b`",
+      "x",
+      "f",
+      "g(`a b`)",
+      "`c d`"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "regexec-index-metadata-whole-input",
+    "code": "a <- function(x) vapply(x, function(e) paste(names(attributes(e)), collapse = ','), '')\nc(a(regexec('(a)', c(NA, 'ab'), perl = TRUE)), a(regexec('a', c('ab', '\\u00e9'), perl = TRUE)), a(regexec('(a)', c(NA, 'ab'))), a(regexec('a', c('ab', '\\u00e9'))), a(regexec('a', c('ab', NA), fixed = TRUE)))",
+    "expected": [
+      "match.length,useBytes,index.type",
+      "match.length,useBytes,index.type",
+      "match.length",
+      "match.length",
+      "match.length",
+      "match.length,index.type,useBytes",
+      "match.length",
+      "match.length",
+      "match.length,index.type,useBytes",
+      "match.length"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "builtin-internal-expression-warning-call",
+    "code": "calls <- character()\nwithCallingHandlers(xor(c(TRUE, FALSE, TRUE), c(FALSE, TRUE)), warning = function(w) { calls <<- c(calls, deparse(conditionCall(w))); invokeRestart('muffleWarning') })\ncalls",
+    "expected": ["x | y", "x & y"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "tools-assert-condition-handler-order",
+    "code": "seen <- character()\nr <- withCallingHandlers(tools::assertError({ warning('w0'); stop('e') }), warning = function(w) seen <<- c(seen, 'outer warning'), error = function(e) seen <<- c(seen, 'outer error'))\nboth <- function() { warning('w'); stop('e') }\nm <- tryCatch(tools::assertWarning(both()), error = conditionMessage)\nn <- tryCatch(tools::assertWarning(stop('boom')), error = conditionMessage)\nc(length(seen), vapply(r, function(x) class(x)[1], ''), m, n)",
+    "expected": [
+      "0",
+      "simpleWarning",
+      "simpleError",
+      "Got warning in evaluating both(), but also an error",
+      "Got simpleError in evaluating stop(\"boom\"); wanted warning"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "as-list-pairlist-and-formula-attributes",
+    "code": "p <- structure(pairlist(a = 1, b = 2), marker = 'm')\nf <- structure(y ~ x + z, marker = 'k')\nl <- as.list(f)\nc(names(attributes(as.list(p))), names(attributes(l)), vapply(l, function(e) paste(deparse(e), collapse = ''), ''), length(as.list(~ x)))",
+    "expected": ["names", "marker", "class", ".Environment", "marker", "~", "y", "x + z", "2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nextmethod-internal-default-keeps-class-and-ops-method",
+    "code": "local({ Math.kp <- function(x, ...) NextMethod(); Ops.kp <- function(e1, e2) .Method; x <- structure(c(1.2, 2.8), class = c('kp', 'numeric'), m = 'z'); r <- round(x); c(class(r), attr(r, 'm'), x + x, x + 1, 1 + x, -x, do.call('+', list(x, x))) })",
+    "expected": [
+      "kp",
+      "numeric",
+      "z",
+      "Ops.kp",
+      "Ops.kp",
+      "Ops.kp",
+      "",
+      "",
+      "Ops.kp",
+      "Ops.kp",
+      "Ops.kp",
+      "Ops.kp"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "data-frame-replacement-restores-class-last",
+    "code": "fr <- data.frame(a = 1:2, b = 3:4)\no <- function(f) paste(names(attributes(f)), collapse = ',')\nf1 <- fr; f1[1, 1] <- 9L; f2 <- fr; f2$a <- 9L; f3 <- fr; f3[[1, 1]] <- 9L; f4 <- fr; f4[3, ] <- list(5L, 6L)\nc(o(f1), o(f2), o(f3), o(f4))",
+    "expected": [
+      "names,row.names,class",
+      "names,row.names,class",
+      "names,row.names,class",
+      "names,row.names,class"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "deferred-warning-condition-classes-and-call",
+    "code": "g <- function() .Deprecated('h')\nf <- function() .Deprecated(msg = 'x')\nc(tryCatch(f(), warning = function(w) c(class(w)[1], deparse(conditionCall(w)))), tryCatch(g(), warning = function(w) deparse(conditionCall(w))))",
+    "expected": ["deprecatedWarning", "f()", "g()"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "factanal-rotation-callback-call",
+    "code": "truth <- c(.8, .7, .6, .5); correlation <- tcrossprod(truth); diag(correlation) <- 1\nseen <- NULL\nfit <- factanal(factors = 1, covmat = correlation, rotation = function(x, marker) { seen <<- names(as.list(match.call())); list(loadings = x) }, marker = 1)\nseen",
+    "expected": ["", "x"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "mclapply-cores-formal-default",
+    "code": "deparse(formals(parallel::mclapply)$mc.cores)",
+    "expected": ["getOption(\"mc.cores\", 2L)"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-generic-promotion-message-handler",
+    "code": "local({\n  assign(\"measureNote\", function(x) standardGeneric(measureNote), envir = globalenv())\n  seen <- character()\n  withCallingHandlers(setMethod(\"measureNote\", \"numeric\", function(x) x + 1, where = globalenv()),\n    message = function(m) { seen <<- class(m); invokeRestart(\"muffleMessage\") })\n  identical(seen, c(\"simpleMessage\", \"message\", \"condition\")) && measureNote(3) == 4\n})",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-namespace-identity",
+    "code": "local({ns <- loadNamespace(\"base\",lib.loc=stop(\"unused\")); identical(ns,getNamespace(\"base\")) && identical(loadNamespace(c(\"base\",\"other\")), ns)})",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-namespace-visibility",
+    "code": "withVisible(loadNamespace(\"base\"))$visible",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-namespace-missing",
+    "code": "all(vapply(list(loadNamespace, getNamespace, asNamespace),function(f) tryCatch({f(\"missing.nativr.pkg\"); FALSE},error=function(e) TRUE),logical(1)))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-frame-column-rows",
+    "code": "local({d <- data.frame(a=1:2,b=3:4); y <- d[1]; identical(names(attributes(y)), c(\"names\",\"row.names\",\"class\")) && identical(attr(y,\"row.names\"),1:2) && identical(attr(d[FALSE],\"row.names\"),1:2)})",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-frame-explicit-rows",
+    "code": "local({d <- data.frame(a=1:2,b=3:4,row.names=c(\"x\",\"y\")); identical(attr(Filter(is.numeric,d),\"row.names\"),c(\"x\",\"y\"))})",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-filter-named-predicate",
+    "code": "identical(Filter(\"is.na\", c(a=NA, b=1)), c(a=NA_real_))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-filter-coercion",
+    "code": "identical(Filter(function(z) if (z == 2) NA else z, 0:3), c(1L,3L))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-filter-null",
+    "code": "is.null(Filter(is.numeric, NULL))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-filter-list",
+    "code": "identical(Filter(is.numeric, list(a=1, b=\"x\")), list(a=1))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-position-local-name",
+    "code": "local({odd <- function(z) z %% 2 == 1; identical(Position(\"odd\", 1:4, right=TRUE), 3L)})",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-position-empty",
+    "code": "identical(Position(is.na, integer()), NA_integer_)",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-find-lazy-fallback",
+    "code": "identical(Find(is.numeric, list(a=\"x\", b=2), nomatch=stop(\"too early\")), 2)",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-find-fallback",
+    "code": "identical(Find(is.na, 1:3, nomatch=\"none\"), \"none\")",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-find-short-circuit",
+    "code": "local({seen <- integer(); hit <- Find(function(z) {seen <<- c(seen,z); z < 4}, 1:5, TRUE); identical(seen,5:3) && identical(hit,3L)})",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-lookup-bound-value",
+    "code": "x <- 42; lookup <- function() { x <- 7; match.fun(\"x\", FALSE) }; identical(tryCatch(lookup(), error=conditionMessage), \"found non-function '42'\")",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-identity-preserves-invisibility",
+    "code": "identity(invisible(42))",
+    "expected": 42,
+    "expectedVisible": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-force-preserves-invisibility",
+    "code": "base::force(invisible(7))",
+    "expected": 7,
+    "expectedVisible": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-force-closure-formals",
+    "code": "c(typeof(force), names(formals(force)))",
+    "expected": ["closure", "x"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-negate-local-capture-and-named-dots",
+    "code": "make <- function() { p <- function(x, cutoff=0) x > cutoff; result <- Negate('p'); p <- stop; result }; pred <- make(); identical(pred(c(a=-1,b=2,c=NA), cutoff=1), c(a=TRUE,b=FALSE,c=NA))",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-negate-closure-environment",
+    "code": "identical(parent.env(environment(base::Negate(is.na))), .BaseNamespaceEnv)",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-negate-invalid-predicate",
+    "code": "tryCatch(Negate(1), error=conditionMessage)",
+    "expected": "'1' is not a function, character or symbol",
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-negate-match-fun-condition-call",
+    "code": "tryCatch(Negate(1), error=function(e) deparse(conditionCall(e)))",
+    "expected": "match.fun(f)",
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-negate-missing-predicate",
+    "code": "tryCatch(Negate(), error=function(e) c(conditionMessage(e), deparse(conditionCall(e))))",
+    "expected": ["argument \"f\" is missing, with no default", "Negate()"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-negate-local-symbol",
+    "code": "local({ p <- function(x) x > 0; Negate(quote(p))(1) })",
+    "expected": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "base-closure-negate-single-evaluation",
+    "code": "local({ n <- 0; pred <- Negate({ n <- n + 1; function(x) x }); c(n, pred(FALSE), pred(TRUE), n) })",
+    "expected": [1, 1, 0, 1],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "function-lookup-unknown-predicate",
+    "code": "tryCatch(Negate(\"unknown_predicate\"), error = function(e) c(conditionMessage(e), deparse(conditionCall(e))))",
+    "expected": [
+      "object 'unknown_predicate' of mode 'function' was not found",
+      "get(as.character(FUN), mode = \"function\", envir = envir)"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "function-lookup-local-closure",
+    "code": "local({p <- function(x) x > 1; pred <- Negate(\"p\"); p <- function(x) stop(\"late lookup\"); c(pred(2), pred(0), identical(parent.env(environment(pred)), .BaseNamespaceEnv))})",
+    "expected": [false, true, true],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "function-lookup-modes",
+    "code": "capture <- function(x) tryCatch(x, error = function(e) c(conditionMessage(e), deparse(conditionCall(e))))\nc(capture(match.fun(quote(unknown_predicate))), capture(match.fun(\"unknown_predicate\", descend = FALSE)), capture(match.fun(\"\")))",
+    "expected": [
+      "object 'unknown_predicate' of mode 'function' was not found",
+      "get(as.character(FUN), mode = \"function\", envir = envir)",
+      "object 'unknown_predicate' not found",
+      "get(as.character(FUN), mode = \"any\", envir = envir)",
+      "invalid first argument",
+      "get(as.character(FUN), mode = \"function\", envir = envir)"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
     "id": "sprintf-list-pairlist-and-factor-string-values",
     "code": "x <- list(\"a\", c(\"b\", \"c\"), list(\"d\"), quote(e + f), NULL, NA_character_)\ny <- sprintf(\"%s\", x)\nz <- sprintf(\"%s\", factor(c(\"low\", \"high\"), levels = c(\"low\", \"high\")))\np <- sprintf(\"%s\", pairlist(\"left\", \"right\"))\nc(y, z, p)",
     "expected": [
@@ -23857,6 +24335,16 @@
     }
   },
   {
+    "id": "missing-drop-defaults-for-data-frame-and-matrix",
+    "code": "d <- data.frame(a=1:3,b=4:6)\nm <- matrix(1:4,2)\nidentical(d[d$a > 1,,],d[2:3,]) && identical(d[2,1,],2L) && identical(d[,2,drop=],4:6) && identical(m[1,,drop=],c(1L,3L)) && is.data.frame(d[,2,FALSE])",
+    "expected": true,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
     "id": "data-frame-asis-expression-list-rbind-and-positional-drop",
     "code": "frame <- data.frame(expr = I(expression(a, b)), payload = I(list(1L, \"x\")))\nbound <- rbind(frame, frame[2L, , FALSE])\nc(nrow(bound), typeof(bound$expr), class(bound$expr), typeof(bound$payload), class(bound$payload), deparse(bound$expr[[3L]]), typeof(bound$payload[[3L]]), bound$payload[[3L]])",
     "expected": ["3", "expression", "AsIs", "list", "AsIs", "b", "character", "x"],
@@ -30410,17 +30898,17 @@
   },
   {
     "id": "s4-vector-math-logical-and-named-generic-fallback-contract",
-    "code": "setClass('Profile0419Numeric', contains = 'numeric')\nsetClass('Profile0419Logical', contains = 'logical')\nx <- new('Profile0419Numeric', c(0, 1, NA))\ny <- new('Profile0419Logical', c(TRUE, FALSE, NA))\nfallback <- function(a = NULL, b = NULL, h = NULL) h\nsetGeneric('fallback')\nas.character(c(class(exp(x)), isS4(exp(x)), as.numeric(exp(x)), class(expm1(x)), isS4(expm1(x)), as.numeric(expm1(x)), class(!y), isS4(!y), as.logical(!y), fallback(h = 7)))",
+    "code": "setClass('Profile0419Numeric', contains = 'numeric')\nsetClass('Profile0419Logical', contains = 'logical')\nx <- new('Profile0419Numeric', c(0, 1, NA))\ny <- new('Profile0419Logical', c(TRUE, FALSE, NA))\nfallback <- function(a = NULL, b = NULL, h = NULL) h\nsetGeneric('fallback', where = environment())\nas.character(c(class(exp(x)), isS4(exp(x)), as.numeric(exp(x)), class(expm1(x)), isS4(expm1(x)), as.numeric(expm1(x)), class(!y), isS4(!y), as.logical(!y), fallback(h = 7)))",
     "expected": [
       "Profile0419Numeric",
       "TRUE",
       "1",
-      "2.718281828459045",
+      "2.71828182845905",
       "NA",
       "Profile0419Numeric",
       "TRUE",
       "0",
-      "1.718281828459045",
+      "1.71828182845905",
       "NA",
       "Profile0419Logical",
       "TRUE",

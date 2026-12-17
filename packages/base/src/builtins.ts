@@ -40,6 +40,7 @@ import {
   deparseClosureLines,
   deparseDiagnosticAst,
   deparseLanguageMarker,
+  deparseSymbolName,
   deparseSourceAst,
   deparseSourceLinesAst,
   doubleVector,
@@ -197,7 +198,8 @@ import {
   matchLeadingDotsArguments,
 } from "./arguments.js";
 import { sequenceDefault, SEQUENCE_DEFAULT_FORMALS } from "./sequences.js";
-import { CLUSTERING_BUILTIN_SPECS } from "./clustering.js";
+import { parseRNumber } from "./r-number.js";
+import { CLUSTERING_BUILTIN_SPECS, clusteringAsset } from "./clustering-specs.js";
 import {
   COLOR_CONVERTER_BUILTIN_SPEC,
   COLOUR_RAMP_BUILTIN_SPECS,
@@ -212,7 +214,7 @@ import { COR_TEST_BUILTIN_SPECS } from "./cor-test.js";
 import { builtinChiSquareTest } from "./chisq-test.js";
 import { DENSITY_BUILTIN_SPECS } from "./density.js";
 import { EIGEN_BUILTIN_SPECS, symmetricEigenDecomposition } from "./eigen.js";
-import { FACTOR_ANALYSIS_BUILTIN_SPECS } from "./factor-analysis.js";
+import { FACTOR_ANALYSIS_BUILTIN_SPECS, factorAnalysisAsset } from "./factor-analysis-specs.js";
 import { FFT_BUILTIN_SPEC } from "./fourier.js";
 import { SWEEP_BUILTIN_SPECS } from "./sweep.js";
 import { INTERPOLATION_BUILTIN_SPECS } from "./interpolation.js";
@@ -236,7 +238,7 @@ import { MODEL_BUILTIN_SPECS } from "./models.js";
 import { NLS_BUILTIN_SPECS } from "./nls.js";
 import { LOWESS_BUILTIN_SPEC } from "./lowess.js";
 import { SUPSMU_BUILTIN_SPEC } from "./supsmu.js";
-import { AUTOREGRESSION_BUILTIN_SPECS } from "./autoregression.js";
+import { AUTOREGRESSION_BUILTIN_SPECS, arimaFitAsset } from "./autoregression.js";
 import { GRID_BUILTIN_SPECS, configureGridGraphicsDeviceOpener } from "./grid.js";
 import { OUTER_BUILTIN_SPECS } from "./outer.js";
 import {
@@ -289,6 +291,9 @@ const md5Asset = import("./md5.js");
 /** Load optional renderer chunks before a runtime reports ready, keeping later R evaluation offline. */
 export async function preloadBaseRuntimeAssets(): Promise<void> {
   await Promise.all([
+    arimaFitAsset,
+    clusteringAsset,
+    factorAnalysisAsset,
     filledContourAsset,
     noncentralStudentTAsset,
     md5Asset,
@@ -895,7 +900,6 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       { name: "envir", defaultValue: callAst("parent.frame", []) },
     ],
   ),
-  defineBuiltin("force", ["x"], "behavioral", builtinForce),
   withBuiltinFormals(
     defineBuiltin("suspendInterrupts", ["expr"], "behavioral", (invocation) =>
       builtinInterruptControl(invocation, "suspend"),
@@ -927,9 +931,6 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     "behavioral",
     builtinDelayedAssign,
   ),
-  withBuiltinFormals(defineBuiltin("identity", ["x"], "behavioral", builtinIdentity), [
-    { name: "x" },
-  ]),
   defineBuiltin("I", ["x"], "behavioral", builtinAsIs),
   withBuiltinFormals(defineBuiltin("noquote", ["obj", "right"], "behavioral", builtinNoQuote), [
     { name: "obj" },
@@ -1178,7 +1179,22 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       { name: "mc.preschedule", defaultValue: logicalAst(true) },
       { name: "mc.set.seed", defaultValue: logicalAst(true) },
       { name: "mc.silent", defaultValue: logicalAst(false) },
-      { name: "mc.cores", defaultValue: integerAst(1) },
+      {
+        // The single browser lane ignores the count, but the signature reports GNU R's default.
+        name: "mc.cores",
+        defaultValue: {
+          kind: "CallExpression",
+          callee: { kind: "Identifier", name: "getOption", span: SYNTHETIC_SPAN },
+          arguments: [
+            {
+              value: { kind: "StringLiteral", value: "mc.cores", span: SYNTHETIC_SPAN },
+              span: SYNTHETIC_SPAN,
+            },
+            { value: integerAst(2), span: SYNTHETIC_SPAN },
+          ],
+          span: SYNTHETIC_SPAN,
+        },
+      },
       { name: "mc.cleanup", defaultValue: logicalAst(true) },
       { name: "mc.allow.recursive", defaultValue: logicalAst(true) },
       { name: "affinity.list", defaultValue: nullAst() },
@@ -10775,8 +10791,6 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     [{ name: "f" }, { name: "..." }],
   ),
   defineBuiltin("Reduce", ["f", "x", "init", "right", "accumulate"], "behavioral", builtinReduce),
-  defineBuiltin("Filter", ["f", "x"], "behavioral", builtinFilter),
-  withBuiltinFormals(defineBuiltin("Negate", ["f"], "behavioral", builtinNegate), [{ name: "f" }]),
   withBuiltinFormals(
     defineBuiltin(
       "Vectorize",
@@ -13973,16 +13987,15 @@ async function dispatchOperatorS3(
   if (s4 !== undefined) return s4;
   for (const [index, operand] of operands.entries()) {
     if (objectClasses(operand) === undefined) continue;
-    for (const generic of [operator, "Ops"]) {
-      const dispatched = await invocation.dispatchS3IfPresent(
-        generic,
-        operand,
-        invocation.arguments,
-        false,
-        index,
-      );
-      if (dispatched !== undefined) return dispatched;
-    }
+    const dispatched = await invocation.dispatchS3IfPresent(
+      operator,
+      operand,
+      invocation.arguments,
+      false,
+      index,
+      "Ops",
+    );
+    if (dispatched !== undefined) return dispatched;
   }
   return undefined;
 }
@@ -15248,15 +15261,6 @@ async function builtinDoCall(invocation: BuiltinInvocation): Promise<RValue> {
   return result.value;
 }
 
-async function builtinForce(invocation: BuiltinInvocation): Promise<RValue> {
-  const matched = await matchLazyArguments(invocation, ["x"]);
-  const argument = matched.get("x");
-  if (argument === undefined) {
-    throw new REvaluationError("NRE2103", "Argument 'x' is missing in force().");
-  }
-  return invocation.force(argument.promise);
-}
-
 async function builtinInterruptControl(
   invocation: BuiltinInvocation,
   mode: "suspend" | "allow",
@@ -15276,15 +15280,6 @@ async function builtinInterruptControl(
   invocation.context.checkpoint(0);
   invocation.setResultVisibility(result.visible ? "visible" : "invisible");
   return result.value;
-}
-
-async function builtinIdentity(invocation: BuiltinInvocation): Promise<RValue> {
-  const matched = await matchLazyArguments(invocation, ["x"]);
-  const argument = matched.get("x");
-  if (argument === undefined) {
-    throw new REvaluationError("NRE2103", "Argument 'x' is missing in identity().");
-  }
-  return invocation.force(argument.promise);
 }
 
 async function builtinAsIs(invocation: BuiltinInvocation): Promise<RValue> {
@@ -24858,66 +24853,33 @@ async function builtinToolsRcmd(invocation: BuiltinInvocation): Promise<RValue> 
 }
 
 async function builtinToolsAssertError(invocation: BuiltinInvocation): Promise<RValue> {
-  const matched = await matchLazyArguments(invocation, ["expr", "classes", "verbose"]);
-  const expression = matched.get("expr");
-  if (expression === undefined || expression.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'expr' is missing in assertError().");
-  }
-  const classesArgument = matched.get("classes");
-  const classesValue =
-    classesArgument === undefined
-      ? characterVector(["error"])
-      : await invocation.force(classesArgument.promise);
-  if (classesValue.type !== "character" || classesValue.length === 0) {
-    throw new RTypeMismatchError("NRT3355", "invalid 'classes' argument");
-  }
-  const classes = Array.from({ length: classesValue.length }, (_, index) => {
-    if (isMissing(classesValue, index)) {
-      throw new RTypeMismatchError("NRT3355", "invalid 'classes' argument");
-    }
-    return classesValue.values[index] ?? "";
-  });
-  const verboseArgument = matched.get("verbose");
-  const verbose =
-    verboseArgument === undefined
-      ? false
-      : logicalFlag(await invocation.force(verboseArgument.promise), false, "verbose");
-  try {
-    await invocation.force(expression.promise);
-  } catch (error) {
-    if (!isCatchableCondition(error)) throw error;
-    const condition = conditionValue(error);
-    const conditionClasses = objectClasses(condition) ?? [];
-    if (!classes.some((name) => conditionClasses.includes(name))) throw error;
-    if (verbose) {
-      invocation.context.writeOutput({
-        stream: "message",
-        text: `Asserted error: ${error.message}\n`,
-      });
-    }
-    return listValue([condition]);
-  }
-  const sourceExpression = expression.promise.expression;
-  const deparsed = sourceExpression === null ? "expr" : deparseAst(sourceExpression);
-  const source =
-    sourceExpression?.kind === "BinaryExpression" &&
-    deparsed.startsWith("(") &&
-    deparsed.endsWith(")")
-      ? deparsed.slice(1, -1)
-      : deparsed;
-  throw new REvaluationError("NRE2302", `Failed to get error in evaluating ${source}`);
+  return toolsAssertCondition(invocation, "error");
 }
 
 async function builtinToolsAssertWarning(invocation: BuiltinInvocation): Promise<RValue> {
+  return toolsAssertCondition(invocation, "warning");
+}
+
+/**
+ * tools::assertError() and assertWarning() record every condition the expression signals, in
+ * order. Warnings are muffled, messages continue outward and an error ends the evaluation; outer
+ * handlers see neither the recorded warnings nor the error. The result lists all recorded
+ * conditions when one inherits a requested class.
+ */
+async function toolsAssertCondition(
+  invocation: BuiltinInvocation,
+  kind: "error" | "warning",
+): Promise<RValue> {
+  const name = kind === "error" ? "assertError" : "assertWarning";
   const matched = await matchLazyArguments(invocation, ["expr", "classes", "verbose"]);
   const expression = matched.get("expr");
   if (expression === undefined || expression.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'expr' is missing in assertWarning().");
+    throw new REvaluationError("NRE2103", `Argument 'expr' is missing in ${name}().`);
   }
   const classesArgument = matched.get("classes");
   const classesValue =
     classesArgument === undefined
-      ? characterVector(["warning"])
+      ? characterVector([kind])
       : await invocation.force(classesArgument.promise);
   if (classesValue.type !== "character" || classesValue.length === 0) {
     throw new RTypeMismatchError("NRT3355", "invalid 'classes' argument");
@@ -24933,15 +24895,30 @@ async function builtinToolsAssertWarning(invocation: BuiltinInvocation): Promise
     verboseArgument === undefined
       ? false
       : logicalFlag(await invocation.force(verboseArgument.promise), false, "verbose");
-  let evaluationError: Error | undefined;
-  invocation.context.beginWarningCapture();
+
+  const recorded: RValue[] = [];
+  let failed: RValue | undefined;
+  const expressionPromise = expression.promise;
   try {
-    await invocation.force(expression.promise);
+    const result = await invocation.captureCondition(["error"], () =>
+      invocation.observeConditions(
+        (conditionClasses, condition) => {
+          recorded.push(condition);
+          return conditionClasses.includes("warning");
+        },
+        () => invocation.force(expressionPromise),
+      ),
+    );
+    if (result.kind === "condition") failed = result.condition;
   } catch (error) {
-    evaluationError = error instanceof Error ? error : new Error(String(error));
+    if (!isCatchableCondition(error)) throw error;
+    failed = conditionValue(error);
+    // An error raised outside the handler stack was not observed; record it in order.
+    const last = recorded.at(-1);
+    if (last === undefined || !(objectClasses(last) ?? []).includes("error")) recorded.push(failed);
   }
-  const warnings = invocation.context.endWarningCapture();
-  const sourceExpression = expression.promise.expression;
+
+  const sourceExpression = expressionPromise.expression;
   const deparsed = sourceExpression === null ? "expr" : deparseAst(sourceExpression);
   const source =
     sourceExpression?.kind === "BinaryExpression" &&
@@ -24949,39 +24926,40 @@ async function builtinToolsAssertWarning(invocation: BuiltinInvocation): Promise
     deparsed.endsWith(")")
       ? deparsed.slice(1, -1)
       : deparsed;
-  if (evaluationError !== undefined) {
-    if (!isCatchableCondition(evaluationError)) throw evaluationError;
-    const condition = conditionValue(evaluationError);
-    const actual = objectClasses(condition)?.[0] ?? "error";
+  const wanted = recorded.filter((condition) =>
+    classes.some((className) => (objectClasses(condition) ?? []).includes(className)),
+  );
+  if (kind === "warning" && failed !== undefined) {
     throw new REvaluationError(
       "NRE2303",
-      `Got ${actual} in evaluating ${source}; wanted ${classes.join(" or ")}`,
+      wanted.length > 0
+        ? `Got warning in evaluating ${source}, but also an error`
+        : `Got ${objectClasses(failed)?.[0] ?? "error"} in evaluating ${source}; wanted ${classes.join(" or ")}`,
     );
   }
-  if (warnings.length === 0) {
-    throw new REvaluationError("NRE2302", `Failed to get warning in evaluating ${source}`);
+  if (wanted.length === 0) {
+    const label = kind === "error" ? "error" : classes.join(" or ");
+    throw new REvaluationError("NRE2302", `Failed to get ${label} in evaluating ${source}`);
   }
-  const conditions = warnings.map((warning) => {
-    const actualClasses = warning.classes ?? ["simpleWarning", "warning", "condition"];
-    if (!classes.some((name) => actualClasses.includes(name))) {
-      throw new REvaluationError(
-        "NRE2303",
-        `Got ${actualClasses[0] ?? "warning"} in evaluating ${source}; wanted ${classes.join(" or ")}`,
-      );
-    }
-    if (verbose) {
+  if (verbose) {
+    for (const condition of wanted) {
       invocation.context.writeOutput({
         stream: "message",
-        text: `Asserted warning: ${warning.message}\n`,
+        text: `Asserted ${kind}: ${conditionMessageText(condition)}\n`,
       });
     }
-    return (
-      warning.condition ??
-      withClasses(simpleConditionValue(warning.message, "warning"), actualClasses)
-    );
-  });
-  invocation.context.allocate(conditions.length);
-  return listValue(conditions);
+  }
+  invocation.context.allocate(recorded.length);
+  return listValue(recorded);
+}
+
+function conditionMessageText(condition: RValue): string {
+  if (condition.type !== "list") return "";
+  const names = vectorNames(condition);
+  const message = condition.values[names?.indexOf("message") ?? -1];
+  return message?.type === "character" && message.length > 0 && !isMissing(message, 0)
+    ? (message.values[0] ?? "")
+    : "";
 }
 
 async function builtinDeprecated(invocation: BuiltinInvocation): Promise<RValue> {
@@ -25019,7 +24997,16 @@ async function builtinDeprecated(invocation: BuiltinInvocation): Promise<RValue>
     }
   }
   const classes = ["deprecatedWarning", "warning", "condition"] as const;
-  const condition = withClasses(simpleConditionValue(message, "warning"), classes);
+  // The warning names the deprecated function's call, or .Deprecated's own call at top level.
+  const callerCall = invocation.systemCall(0);
+  const condition = withClasses(
+    simpleConditionValue(
+      message,
+      "warning",
+      callerCall.type === "null" ? invocation.currentCall() : callerCall,
+    ),
+    classes,
+  );
   invocation.context.warn({ code: "NRW1160", message, classes, condition });
   invocation.context.allocate(1);
   return characterVector([message]);
@@ -30207,7 +30194,7 @@ function globListElementText(value: RValue): string {
   if (value.type === "list" || value.type === "pairlist") {
     return `${value.type}(${value.values.map(globDeparseListValue).join(", ")})`;
   }
-  if (value.type === "symbol") return value.name;
+  if (value.type === "symbol") return deparseSymbolName(value.name);
   if (value.type === "language") return deparseAst(value.expression);
   if (value.type === "expression") {
     return `expression(${value.values.map(asVectorLanguageCharacterNode).join(", ")})`;
@@ -30236,7 +30223,7 @@ function globDeparseListValue(value: RValue): string {
   if (value.type === "list" || value.type === "pairlist") {
     return `${value.type}(${value.values.map(globDeparseListValue).join(", ")})`;
   }
-  if (value.type === "symbol") return value.name;
+  if (value.type === "symbol") return deparseSymbolName(value.name);
   if (value.type === "language") return deparseAst(value.expression);
   return formatPrintedValue(value, DEFAULT_PRINT_OPTIONS);
 }
@@ -37936,8 +37923,11 @@ function asVectorLanguageCharacter(
   const values =
     input.type === "symbol"
       ? [input.name]
-      : (languageAstEntries(input.expression)?.nodes ?? [input.expression]).map(
-          asVectorLanguageCharacterNode,
+      : (languageAstEntries(input.expression)?.nodes ?? [input.expression]).map((node, index) =>
+          // The function position keeps its bare name; argument symbols deparse with backticks.
+          index === 0 && node.kind === "Identifier"
+            ? node.name
+            : asVectorLanguageCharacterNode(node),
         );
   invocation.context.allocate(values.length);
   return characterVector(values);
@@ -37946,7 +37936,7 @@ function asVectorLanguageCharacter(
 function asVectorLanguageCharacterNode(node: AstNode): string {
   switch (node.kind) {
     case "Identifier":
-      return node.name;
+      return deparseSymbolName(node.name);
     case "StringLiteral":
       return node.value;
     case "IntegerLiteral":
@@ -41107,10 +41097,24 @@ async function asListDefault(value: RValue, invocation: BuiltinInvocation): Prom
     return isDataFrame(value) ? withoutAttribute(withoutClasses(value), "row.names") : value;
   if (value.type === "pairlist") {
     invocation.context.allocate(value.length);
+    // Conversion keeps every pairlist attribute, with names in their usual first position.
     const names = applyNames(value);
-    return names === undefined
-      ? listValue(value.values)
-      : withAttribute(listValue(value.values), "names", names);
+    const output =
+      names === undefined
+        ? listValue(value.values)
+        : withAttribute(listValue(value.values), "names", names);
+    return { ...output, attributes: new Map([...output.attributes, ...value.attributes]) };
+  }
+  if (value.type === "formula" && value.expression !== undefined) {
+    // A formula is a `~` call: its operator and sides become elements; attributes are kept.
+    const { left, right } = value.expression;
+    const values: RValue[] = [
+      { type: "symbol", name: "~" },
+      ...(left === undefined ? [] : [quoteLanguageNode(left)]),
+      quoteLanguageNode(right),
+    ];
+    invocation.context.allocate(values.length);
+    return { ...listValue(values), attributes: new Map(value.attributes ?? []) };
   }
   if (value.type === "language") {
     const entries = asVectorLanguageEntries(value, invocation.context);
@@ -47688,7 +47692,7 @@ function nzcharListElementText(value: RValue): string {
       isMissing(value, index) ? "NA" : stringAt(value, index),
     ).join(", ")})`;
   }
-  if (value.type === "symbol") return value.name;
+  if (value.type === "symbol") return deparseSymbolName(value.name);
   if (value.type === "language") return deparseAst(value.expression);
   if (value.type === "expression") {
     return `expression(${value.values.map(asVectorLanguageCharacterNode).join(", ")})`;
@@ -55329,11 +55333,24 @@ async function builtinRegexExec(invocation: BuiltinInvocation): Promise<RValue> 
     });
   }
   const captureCount = fixed ? 0 : regexCaptureNames(pattern).length;
+  // Index metadata depends on the whole input: every element reports it only when the pattern and
+  // all non-missing texts are ASCII. Missing elements carry it in PCRE mode only.
+  const allAscii =
+    asciiPattern &&
+    input.values.every((text, index) => isMissing(input, index) || isAsciiString(text));
+  const options: RegexLocationOptions = {
+    includeIndexMetadata: allAscii,
+    indexMetadataOrder: perl && !fixed ? "bytes-first" : "index-first",
+  };
   const output = input.values.map((text, index) => {
     invocation.context.checkpoint();
     if (isMissing(input, index)) {
       let missing = integerVector([0], [1]);
       missing = withAttribute(missing, "match.length", integerVector([0], [1]));
+      if (allAscii && perl && !fixed) {
+        missing = withAttribute(missing, "useBytes", logicalVector([1]));
+        missing = withAttribute(missing, "index.type", characterVector(["chars"]));
+      }
       return missing;
     }
     const span = browserMatchSpans(
@@ -55346,10 +55363,6 @@ async function builtinRegexExec(invocation: BuiltinInvocation): Promise<RValue> 
       captureCount > 0,
       perl,
     )[0];
-    const options: RegexLocationOptions = {
-      includeIndexMetadata: asciiPattern && isAsciiString(text),
-      indexMetadataOrder: perl ? "bytes-first" : "index-first",
-    };
     if (span === undefined)
       return regexLocationVector([-1], [-1], undefined, [], [], undefined, options);
     const captures = Array.from(
@@ -58597,6 +58610,9 @@ async function builtinGraphicsPar(invocation: BuiltinInvocation): Promise<RValue
     validateGraphicsParameter(name, normalized, old);
     results.push(old);
     state.set(name, normalized);
+    if (name === "new") {
+      state.set("page", logicalVector([!logicalFlag(normalized, false, "new")]));
+    }
     if (name === "ask") {
       const active = activeGraphicsState(invocation) ?? createBrowserGraphicsState(invocation);
       active.askNewPage = logicalFlag(normalized, false, "ask");
@@ -71912,7 +71928,9 @@ async function builtinPng(invocation: BuiltinInvocation): Promise<RValue> {
   if (matched.get("restoreConsole") !== undefined) {
     logicalFlag(matched.get("restoreConsole"), true, "restoreConsole");
   }
-  pngChoice(matched.get("type"), "windows", ["windows", "cairo", "cairo-png"], "type");
+  const type = pngChoice(matched.get("type"), "windows", ["windows", "cairo", "cairo-png"], "type");
+  // The Windows PNG din observation excludes 0.0001 pixel from each extent.
+  const inset = type === "windows" ? 0.0001 : 0;
   pngChoice(
     matched.get("antialias"),
     "default",
@@ -71925,8 +71943,8 @@ async function builtinPng(invocation: BuiltinInvocation): Promise<RValue> {
   const number = nextGraphicsDeviceNumber(registry);
   const parameters = defaultGraphicsParameters();
   configureBrowserGraphicsParameters(parameters, {
-    width: pixelWidth / (resolution ?? 72),
-    height: pixelHeight / (resolution ?? 72),
+    width: (pixelWidth - inset) / (resolution ?? 72),
+    height: (pixelHeight - inset) / (resolution ?? 72),
     pointsize,
     backgroundSource,
   });
@@ -81657,14 +81675,6 @@ async function builtinRangeDefault(invocation: BuiltinInvocation): Promise<RValu
   if (finiteControls.length > 1) {
     throw new REvaluationError("NRE2102", "Argument 'finite' matched more than once.");
   }
-  const removeMissing =
-    removeControls[0] === undefined
-      ? false
-      : logicalFlag(await invocation.force(removeControls[0].promise), false, "na.rm");
-  const finite =
-    finiteControls[0] === undefined
-      ? false
-      : logicalFlag(await invocation.force(finiteControls[0].promise), false, "finite");
   const inputs: AtomicVector[] = [];
   const collect = (value: RValue): void => {
     if (value.type === "null") return;
@@ -81687,7 +81697,17 @@ async function builtinRangeDefault(invocation: BuiltinInvocation): Promise<RValu
     }
     collect(await invocation.force(argument.promise));
   }
-  return summarizeExtrema(inputs, "range", finite, removeMissing || finite, invocation);
+  // The values are combined before either control is read. A finite range removes missing values
+  // itself, so 'na.rm' is then never forced and may hold any value.
+  const finite =
+    finiteControls[0] === undefined
+      ? false
+      : logicalFlag(await invocation.force(finiteControls[0].promise), false, "finite");
+  const removeMissing =
+    finite ||
+    (removeControls[0] !== undefined &&
+      logicalFlag(await invocation.force(removeControls[0].promise), false, "na.rm"));
+  return summarizeExtrema(inputs, "range", finite, removeMissing, invocation);
 }
 
 async function builtinRequiredS3Generic(
@@ -91548,55 +91568,6 @@ async function builtinReduce(invocation: BuiltinInvocation): Promise<RValue> {
   return accumulate ? listValue(history) : accumulator;
 }
 
-async function builtinFilter(invocation: BuiltinInvocation): Promise<RValue> {
-  const matched = await matchExact(invocation, ["f", "x"]);
-  const callable = required(matched, "f", "Filter");
-  const input = required(matched, "x", "Filter");
-  if (!isVector(input)) {
-    throw new RTypeMismatchError("NRT3181", "Filter() requires a vector or list.");
-  }
-  const selected: number[] = [];
-  for (let index = 0; index < input.length; index += 1) {
-    const predicate = await invocation.invoke(callable, [
-      { value: vectorItem(input, index, invocation) },
-    ]);
-    if (scalarPredicate(predicate, "Filter")) selected.push(index + 1);
-  }
-  return subsetVector(input, integerVector(selected), invocation.context);
-}
-
-async function builtinNegate(invocation: BuiltinInvocation): Promise<RClosure> {
-  const matched = await matchLazyArguments(invocation, ["f"]);
-  const argument = matched.get("f");
-  if (argument === undefined || argument.promise.missing) {
-    throw new REvaluationError("NRE2103", 'Argument "f" is missing in Negate().');
-  }
-  const callable = await resolveFunctionArgument(invocation, argument, true, "Negate", "f");
-  const baseNamespace = createEnvironment(
-    invocation.namespaceEnvironment("base") ?? invocation.baseEnvironment(),
-  );
-  const environment = createEnvironment(baseNamespace);
-  setBinding(environment, "f", callable);
-  const dots: AstNode = { kind: "Identifier", name: "...", span: SYNTHETIC_SPAN };
-  return {
-    type: "closure",
-    parameters: [{ name: "...", span: SYNTHETIC_SPAN }],
-    body: {
-      kind: "UnaryExpression",
-      operator: "!",
-      operand: {
-        kind: "CallExpression",
-        callee: { kind: "Identifier", name: "f", span: SYNTHETIC_SPAN },
-        arguments: [{ value: dots, span: SYNTHETIC_SPAN }],
-        span: SYNTHETIC_SPAN,
-      },
-      span: SYNTHETIC_SPAN,
-    },
-    environment,
-    attributes: new Map(),
-  };
-}
-
 async function builtinVectorize(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchLazyArguments(invocation, [
     "FUN",
@@ -97752,25 +97723,71 @@ async function builtinMatchFunction(invocation: BuiltinInvocation): Promise<RVal
     throw new RTypeMismatchError("NRT3442", `'${source}' is not a function, character or symbol`);
   }
 
-  let environment: REnvironment | null = invocation.parentFrame(1);
-  while (environment !== null) {
-    invocation.context.checkpoint();
-    const binding = environment.bindings.get(name);
-    if (binding !== undefined) {
-      const candidate = binding.type === "dots" ? R_NULL : await invocation.force(binding);
-      if (candidate.type === "closure" || candidate.type === "builtin") return candidate;
-      if (!descend) {
-        throw new RTypeMismatchError("NRT3442", `Found non-function '${name}'.`);
-      }
-    }
-    environment = environment.parent;
+  return lookupFunctionArgument(invocation, name, invocation.parentFrame(1), descend);
+}
+
+// Explicit match.fun looks through its caller's frame. Builtins performing the
+// same operation internally already have the calling environment.
+async function lookupFunctionArgument(
+  invocation: BuiltinInvocation,
+  name: string,
+  start: REnvironment,
+  descend: boolean,
+): Promise<RClosure | RBuiltin> {
+  const mode = descend ? "function" : "any";
+  const found =
+    name === "" ? undefined : await findEnvironmentValue(invocation, start, name, true, mode);
+  if (found) {
+    if (found.value.type === "closure" || found.value.type === "builtin") return found.value;
+    const value = found.value;
+    if (value.type === "null" || (isVector(value) && value.length === 0))
+      throw new RTypeMismatchError("NRT3442", "character(0)");
+    if (!isVector(value) && value.type !== "pairlist")
+      throw new RTypeMismatchError(
+        "NRT3442",
+        `invalid type of argument[1]: '${valueTypeName(value)}'`,
+      );
+    const formatted = await invocation.invoke(
+      (await invocation.namespaceBinding("base", "sprintf"))!,
+      [{ value: characterVector(["found non-function '%s'"]) }, { value }],
+    );
+    const check = () => invocation.context.checkpoint();
+    const message =
+      formatted.type === "character" && formatted.length === 1
+        ? formatted.values[0]!
+        : deparseAst(embeddedValueAst(formatted, check), check);
+    throw new RTypeMismatchError("NRT3442", message);
   }
-  throw new REvaluationError("NRE2001", `Object '${name}' of mode 'function' was not found.`);
+  const error = new REvaluationError(
+    "NRE2001",
+    name === ""
+      ? "invalid first argument"
+      : descend
+        ? `object '${name}' of mode 'function' was not found`
+        : `object '${name}' not found`,
+  );
+  // Preserve the observed lookup call without evaluating a second lookup or forcing FUN again.
+  const span = SYNTHETIC_SPAN;
+  recordErrorConditionCall(
+    error,
+    callAst("get", [
+      {
+        value: callAst("as.character", [
+          { value: { kind: "Identifier", name: "FUN", span }, span },
+        ]),
+        span,
+      },
+      { name: "mode", value: { kind: "StringLiteral", value: mode, span }, span },
+      { name: "envir", value: { kind: "Identifier", name: "envir", span }, span },
+    ]),
+  );
+  throw error;
 }
 
 function matchFunctionArgumentReference(
   invocation: BuiltinInvocation,
   argument: BuiltinCallArgument,
+  allowPromisedName = false,
 ): { readonly name?: string; readonly expression: AstNode | null } {
   let expression = argument.promise.expression;
   let environment = argument.promise.environment;
@@ -97785,7 +97802,10 @@ function matchFunctionArgumentReference(
     expression = binding.expression;
     environment = binding.environment;
   }
-  return { expression };
+  const original = argument.promise.expression;
+  return allowPromisedName && original?.kind === "Identifier"
+    ? { name: original.name, expression }
+    : { expression };
 }
 
 async function resolveFunctionArgument(
@@ -97806,7 +97826,7 @@ async function resolveFunctionArgument(
         ? isMissing(value, 0)
           ? "NA"
           : (value.values[0] ?? "")
-        : matchFunctionArgumentName(invocation, argument);
+        : matchFunctionArgumentReference(invocation, argument, true).name;
   if (name === undefined) {
     throw new RTypeMismatchError(
       "NRT3442",
@@ -97817,40 +97837,7 @@ async function resolveFunctionArgument(
     );
   }
 
-  let environment: REnvironment | null = invocation.parentFrame(1);
-  while (environment !== null) {
-    invocation.context.checkpoint();
-    const binding = environment.bindings.get(name);
-    if (binding !== undefined) {
-      const candidate = binding.type === "dots" ? R_NULL : await invocation.force(binding);
-      if (candidate.type === "closure" || candidate.type === "builtin") return candidate;
-      if (!descend) {
-        throw new RTypeMismatchError("NRT3442", `Found non-function '${name}'.`);
-      }
-    }
-    environment = environment.parent;
-  }
-  throw new REvaluationError("NRE2001", `Object '${name}' of mode 'function' was not found.`);
-}
-
-function matchFunctionArgumentName(
-  invocation: BuiltinInvocation,
-  argument: BuiltinCallArgument,
-): string | undefined {
-  let expression = argument.promise.expression;
-  let environment = argument.promise.environment;
-  const promisedName = expression?.kind === "Identifier" ? expression.name : undefined;
-  const visited = new Set<RBinding>();
-  while (expression?.kind === "Identifier") {
-    const name = expression.name;
-    const binding = environment.bindings.get(name);
-    if (binding === undefined || invocation.isGlobalEnvironment(environment)) return name;
-    if (binding.type !== "promise" || visited.has(binding)) return undefined;
-    visited.add(binding);
-    expression = binding.expression;
-    environment = binding.environment;
-  }
-  return promisedName;
+  return lookupFunctionArgument(invocation, name, invocation.currentEnvironment(), descend);
 }
 
 function matchArgumentSeveralOk(value: RValue): "one" | "some" | "all" {
@@ -101539,13 +101526,15 @@ async function ensureS4GenericFallback(
       promotesInheritedPackageFunction)
   ) {
     if (environment === invocation.globalEnvironment()) {
-      invocation.context.writeOutput({
-        stream: "message",
-        text:
-          localBinding === undefined && packageName !== undefined
-            ? `Creating a generic function for '${generic}' from package '${packageName}' in the global environment\n`
-            : `Creating a generic function from function '${generic}' in the global environment\n`,
-      });
+      const text =
+        localBinding === undefined && packageName !== undefined
+          ? `Creating a generic function for '${generic}' from package '${packageName}' in the global environment\n`
+          : `Creating a generic function from function '${generic}' in the global environment\n`;
+      await signalMessage(
+        invocation,
+        simpleConditionValue(text, "message", invocation.currentCall()),
+        text,
+      );
     }
     await invocation.assignBinding(environment, generic, s4GenericCallable(generic, formals));
   }
@@ -102811,20 +102800,6 @@ function formatRNumber(value: number): string {
     /e([+-])(\d)$/u,
     (_match, sign: string, digit: string) => `e${sign}0${digit}`,
   );
-}
-
-function parseRNumber(input: string): { readonly valid: boolean; readonly value: number } {
-  const text = input.trim();
-  if (text === "") return { valid: false, value: 0 };
-  if (/^[+-]?0[xX][0-9a-fA-F]+$/u.test(text)) {
-    const sign = text.startsWith("-") ? -1 : 1;
-    const unsigned = text.startsWith("+") || text.startsWith("-") ? text.slice(1) : text;
-    return { valid: true, value: sign * Number.parseInt(unsigned.slice(2), 16) };
-  }
-  if (!/^[+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|Inf(?:inity)?|NaN)$/u.test(text)) {
-    return { valid: false, value: 0 };
-  }
-  return { valid: true, value: Number(text.replace(/^([+-]?)Inf$/u, "$1Infinity")) };
 }
 
 function complexAt(

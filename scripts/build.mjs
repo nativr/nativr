@@ -28,3 +28,5 @@ await runNodeWithWindowsLockRetry(
   ],
   { cwd: path.join(root, "apps", "playground") },
 );
+
+await runNode(path.join(root, "scripts", "build-playground-offline.mjs"), [], { cwd: root });

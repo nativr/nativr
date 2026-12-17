@@ -54,3 +54,5 @@ export {
   RTypeMismatchError,
   RUnsupportedFeatureError,
 } from "@nativr/runtime";
+export { openProject, MAX_PROJECT_BYTES } from "./project.js";
+export type { NativRProject, OpenProjectOptions } from "./project.js";

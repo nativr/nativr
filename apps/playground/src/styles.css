@@ -98,17 +98,44 @@ main {
   background: var(--accent);
 }
 
-.notice {
-  margin: 20px 0;
-  padding: 14px 18px;
-  border-left: 4px solid var(--accent);
-  background: #fff4e8;
-  color: #5b483b;
-  font-size: 0.84rem;
+.project-bar,
+.project-actions,
+.project-cache {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
-.notice strong {
-  color: #8d3526;
+.project-bar {
+  margin: 20px 0;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--green);
+  background: var(--paper);
+  font-size: 0.86rem;
+  gap: 18px;
+}
+
+.project-details {
+  flex: 1 1 230px;
+  overflow-wrap: anywhere;
+}
+
+.project-details p,
+#offline-status {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.project-cache {
+  max-width: 260px;
+}
+
+.project-bar [hidden],
+#offline-status:empty {
+  display: none;
 }
 
 .workspace {

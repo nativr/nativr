@@ -1,0 +1,34 @@
+import type { FunctionExpressionNode, ProgramNode } from "@nativr/ast";
+import { REvaluationError } from "@nativr/runtime";
+
+export const BASE_CLOSURE_NAMES = [
+  "identity",
+  "force",
+  "Negate",
+  "Filter",
+  "Find",
+  "Position",
+  "loadNamespace",
+] as const;
+
+// Startup accepts closure literals only. Their bodies run at call time, so there
+// are no initialization dependencies or top-level calls into user code.
+export function compileBaseClosures(parse: (source: string) => ProgramNode, text: string) {
+  const pending = new Set<string>(BASE_CLOSURE_NAMES);
+  const declarations = new Map<string, FunctionExpressionNode>();
+  const invalid = () => new REvaluationError("NRE2254", "Invalid base-functional-v1 declaration.");
+  const { body } = parse(text);
+  if (body.length !== pending.size) throw invalid();
+  for (const node of body) {
+    if (
+      node.kind !== "AssignmentExpression" ||
+      node.operator !== "<-" ||
+      node.value.kind !== "FunctionExpression" ||
+      !pending.delete(node.target.name)
+    ) {
+      throw invalid();
+    }
+    declarations.set(node.target.name, node.value);
+  }
+  return declarations;
+}

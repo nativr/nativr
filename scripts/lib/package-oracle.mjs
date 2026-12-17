@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, open, readFile, rm, writeFile } from "node:fs/promises"
 import os from "node:os";
 import path from "node:path";
 
+import { validatePackageFixtures } from "./package-fixtures.mjs";
 import { alignOrderedOutput } from "./package-output-order.mjs";
 
 const requiredVersion = "4.6.1";
@@ -546,38 +547,13 @@ async function removeTemporaryRoot(temporaryRoot) {
 }
 
 async function mountFiles(root, files) {
-  let totalBytes = 0;
-  const paths = new Set();
-  if (files.length > 10_000) throw new Error("Too many oracle fixture files.");
+  validatePackageFixtures(files);
   for (const file of files) {
-    if (
-      typeof file.path !== "string" ||
-      file.path === "" ||
-      /[\\:\0]/u.test(file.path) ||
-      file.path
-        .split("/")
-        .some(
-          (part) =>
-            part === "" ||
-            part === "." ||
-            part === ".." ||
-            /[<>"|?*]|[. ]$/u.test(part) ||
-            /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(part),
-        ) ||
-      !(file.data instanceof Uint8Array)
-    ) {
-      throw new Error("Oracle fixture files require canonical relative paths and byte data.");
-    }
     const target = path.resolve(root, ...file.path.split("/"));
     const relative = path.relative(root, target);
     if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
       throw new Error("Oracle fixture path escapes its private working directory.");
     }
-    const key = process.platform === "win32" ? target.toLowerCase() : target;
-    if (paths.has(key)) throw new Error(`Duplicate oracle fixture path: ${file.path}`);
-    paths.add(key);
-    totalBytes += file.data.byteLength;
-    if (totalBytes > 256 * 1024 * 1024) throw new Error("Oracle fixture files exceed 256 MiB.");
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, file.data, { flag: "wx" });
   }

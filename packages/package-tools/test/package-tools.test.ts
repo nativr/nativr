@@ -14,6 +14,7 @@ import {
   inspectPackage,
   installPackagesFromRepository,
   packPackage,
+  packProject,
   preflightPackagesFromRepository,
   resolvePackageArtifacts,
   runPackageExamples,
@@ -28,6 +29,67 @@ afterEach(async () => {
 });
 
 describe("pure-R package packager", () => {
+  it("locks repository packages and reuses verified local dependencies in offline projects", async () => {
+    const consumer = await fixturePackage("consumer");
+    const helper = await fixturePackage("helper", "2.1");
+    const project = path.dirname(consumer);
+    await writeFile(path.join(project, "main.R"), "print(consumer::square(3))\n");
+    await writeFile(
+      path.join(consumer, "DESCRIPTION"),
+      "Package: consumer\nVersion: 1.2.3\nLicense: MIT\nImports: stats, helper (>= 2.1)\n",
+    );
+    const archives = new Map([
+      ["consumer_1.2.3.tar.gz", await archivePackage(consumer)],
+      ["helper_2.1.tar.gz", await archivePackage(helper)],
+    ]);
+    const index = gzipSync(
+      "Package: consumer\nVersion: 1.2.3\nImports: stats, helper (>= 2.1)\n\nPackage: helper\nVersion: 2.1\n",
+    );
+    const expectedIndexIntegrity = "sha256-" + createHash("sha256").update(index).digest("hex");
+    const requested: string[] = [];
+    const fetch_: typeof fetch = (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      expect(url.origin).toBe("https://packages.example.test");
+      const file = path.basename(url.pathname);
+      requested.push(file);
+      const bytes = file === "PACKAGES.gz" ? index : archives.get(file);
+      if (!bytes) throw new Error("Unexpected request " + file);
+      return Promise.resolve(new Response(bytes));
+    };
+    const install = {
+      names: ["consumer"],
+      repository: "https://packages.example.test",
+      expectedIndexIntegrity,
+      fetch: fetch_,
+    };
+    const result = await packProject(project, { install });
+    expect(requested).toEqual(["PACKAGES.gz", "consumer_1.2.3.tar.gz", "helper_2.1.tar.gz"]);
+    expect(result.indexIntegrity).toBe(expectedIndexIntegrity);
+    expect(result.lock.packages.map(({ name, dependencies }) => [name, dependencies])).toEqual([
+      ["helper", []],
+      ["consumer", ["helper"]],
+    ]);
+    expect(result.artifacts.every(verifyPackageArtifact)).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(install.repository);
+    requested.length = 0;
+    const mixed = await packProject(project, { packages: [helper], install });
+    expect(requested).toEqual(["PACKAGES.gz", "consumer_1.2.3.tar.gz"]);
+    expect(mixed.lock.packages.map((p) => p.name)).toEqual(["helper", "consumer"]);
+    expect(mixed.lock.providedPackages).not.toHaveProperty("helper");
+    requested.length = 0;
+    await expect(
+      packProject(project, {
+        install: { ...install, expectedIndexIntegrity: "sha256-" + "0".repeat(64) },
+      }),
+    ).rejects.toThrow(/index integrity mismatch/);
+    expect(requested).toEqual(["PACKAGES.gz"]);
+    requested.length = 0;
+    await expect(
+      installPackagesFromRepository(install.names, { ...install, maxArtifactBytes: 1 }),
+    ).rejects.toThrow(/artifact byte limit/);
+    expect(requested).toEqual(["PACKAGES.gz", "consumer_1.2.3.tar.gz"]);
+  });
+
   it("rejects DESCRIPTION identity assembled from separate records", async () => {
     const packageRoot = await fixturePackage();
     await writeFile(
@@ -833,6 +895,58 @@ describe("pure-R package packager", () => {
     await expect(packPackage(packageRoot)).resolves.toMatchObject({
       bundle: { namespace: "export(square)\nexportMethods(print, code)\n" },
     });
+  });
+
+  it("packs S4 class exports and method imports through the resolver and loader", async () => {
+    const provider = await fixturePackage("sensors");
+    const consumer = await fixturePackage("readings");
+    await writeFile(
+      path.join(provider, "NAMESPACE"),
+      "exportClasses(Sample)\nexportMethods(measure)\nexport(sampleValue,measure)\n",
+    );
+    await writeFile(
+      path.join(provider, "R/main.R"),
+      `
+      setClass("Sample", representation(value = "numeric"))
+      setGeneric("measure", function(x) standardGeneric("measure"))
+      setMethod("measure", "Sample", function(x) x@value)
+      sampleValue <- function(x) new("Sample", value = x)
+    `,
+    );
+    await writeFile(
+      path.join(consumer, "DESCRIPTION"),
+      "Package: readings\nVersion: 1.0\nImports: sensors\nLicense: MIT\nNeedsCompilation: no\n",
+    );
+    await writeFile(
+      path.join(consumer, "NAMESPACE"),
+      "importMethodsFrom(sensors, measure)\nexport(readValue)\n",
+    );
+    await writeFile(
+      path.join(consumer, "R/main.R"),
+      "readValue <- function(x) sensors::measure(sensors::sampleValue(x))\n",
+    );
+    const { bundles } = resolvePackageArtifacts(
+      [await packPackage(consumer), await packPackage(provider)],
+      { roots: ["readings"] },
+    );
+    const runtime = await createR({
+      execution: "inline",
+      assets: {
+        treeSitterRuntimeWasm: new URL("../../parser/assets/web-tree-sitter.wasm", import.meta.url),
+        rGrammarWasm: new URL("../../parser/assets/tree-sitter-r.wasm", import.meta.url),
+      },
+      packages: bundles,
+    });
+    try {
+      await expect(runtime.eval("readings::readValue(17)")).resolves.toBe(17);
+      await expect(
+        runtime.eval('exists("measure", getNamespace("readings"), inherits = FALSE)'),
+      ).resolves.toBe(false);
+    } finally {
+      await runtime.dispose();
+    }
+    await writeFile(path.join(consumer, "NAMESPACE"), "importClassesFrom(sensors, Sample)\n");
+    await expect(packPackage(consumer)).rejects.toBeInstanceOf(PackageCompatibilityError);
   });
 
   it("enforces bounded input before constructing an artifact", async () => {

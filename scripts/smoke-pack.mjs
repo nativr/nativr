@@ -1,8 +1,10 @@
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { strict as assert } from "node:assert";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { installBundledWorker } from "./lib/bundled-worker.mjs";
 import { runNode, runPnpm } from "./lib/commands.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -64,7 +66,11 @@ try {
   await writeFile(
     path.join(consumerRoot, "src", "main.ts"),
     [
-      'import { createR } from "@nativr/nativr";',
+      'import { createR, openProject, type NativRProject } from "@nativr/nativr";',
+      "export async function runFile(file: File): Promise<void> {",
+      "  const project: NativRProject = await openProject(new Uint8Array(await file.arrayBuffer()));",
+      "  try { await project.run(); } finally { await project.dispose(); }",
+      "}",
       "async function main() {",
       "  const runtime = await createR();",
       '  const app = document.querySelector("#app");',
@@ -212,6 +218,28 @@ try {
   );
   await runNode(comparatorSmoke, [], { cwd: packageToolConsumerRoot });
   console.log(`Package-tools tarball CLI: passed (${packageToolTarball})`);
+
+  const projectFile = path.join(packageToolConsumerRoot, "analysis.nativr.json");
+  await writeFile(
+    path.join(packageToolConsumerRoot, "main.R"),
+    "print(smokefixture::double(21))\n",
+  );
+  await runNode(
+    packageToolCli,
+    ["project", ".", "--package", artifactPath, "--output", projectFile],
+    { cwd: packageToolConsumerRoot },
+  );
+  const dist = path.join(consumerRoot, "node_modules", "@nativr", "nativr", "dist");
+  const assets = await installBundledWorker(dist);
+  const { openProject } = await import(pathToFileURL(path.join(dist, "index.js")).href);
+  const project = await openProject(await readFile(projectFile), { assets });
+  try {
+    assert.deepEqual(project.packages, ["smokefixture@1.0.0"]);
+    assert.match((await project.run()).output.map((event) => event.text).join(""), /\[1\]\s+42/);
+  } finally {
+    await project.dispose();
+  }
+  console.log("Packed project CLI and Worker: passed");
 } finally {
   await rm(consumerRoot, { recursive: true, force: true });
   await rm(packageToolConsumerRoot, { recursive: true, force: true });

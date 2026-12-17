@@ -28,6 +28,7 @@ import type {
 } from "@nativr/runtime";
 import type { ProgramNode } from "@nativr/ast";
 
+import { compileBaseClosures } from "./base-bootstrap.js";
 import { CAPABILITIES } from "./capabilities.js";
 import { snapshotToValue, valueToSnapshot } from "./conversion.js";
 import { createElementaryMath, loadElementaryModule } from "./elementary.js";
@@ -148,6 +149,10 @@ export class RuntimeHost {
           state.set(SYMMETRIC_EIGEN_BACKEND_STATE_KEY, symmetricEigenBackend);
           state.set(BOX_OPTIMIZATION_BACKEND_STATE_KEY, boxOptimizationBackend);
         },
+        baseClosures: compileBaseClosures(
+          (source) => parseProgram(parser, source),
+          corePackages.baseClosureSource,
+        ),
         initializeBaseEnvironment,
       });
       await evaluator.initialize();

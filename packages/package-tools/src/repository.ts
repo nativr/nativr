@@ -181,6 +181,10 @@ export async function installPackagesFromRepository(
   if (packageNames.length === 0) throw new Error("At least one package name is required.");
   // Resolve after index module initialization, avoiding a static index <-> repository cycle.
   const { packPackage } = await import("./index.js");
+  let remainingBytes =
+    options.maxArtifactBytes === undefined
+      ? undefined
+      : positiveLimit(options.maxArtifactBytes, "maxArtifactBytes");
   const repository = normalizeRepository(options.repository);
   const fetch_ = options.fetch ?? globalThis.fetch;
   const maxPackages = positiveLimit(options.maxPackages ?? DEFAULT_MAX_PACKAGES, "maxPackages");
@@ -244,6 +248,12 @@ export async function installPackagesFromRepository(
         throw new Error(
           `Repository archive identity ${artifact.package.name} ${artifact.package.version} does not match ${name} ${version}.`,
         );
+      }
+      if (remainingBytes !== undefined) {
+        remainingBytes -= Buffer.byteLength(JSON.stringify(artifact));
+        if (remainingBytes < 0) {
+          throw new Error(`Repository artifact byte limit exceeded at '${name}'.`);
+        }
       }
       const dependencies = requiredDependencies(
         artifact.dependencies,

@@ -1,5 +1,13 @@
 # NativR agent guide
 
+Start with [HANDOFF.md](HANDOFF.md) for the active issue, reproduction steps and ordered backlog.
+
+Follow [RFC 0009](docs/rfcs/0009-bootstrapping.md) for language and package development. Aim to run
+existing R programs and install their packages unchanged. Prefer independently authored R for
+higher-level library behavior. Keep the TypeScript/Wasm kernel focused on shared semantics, host
+boundaries and measured hot paths. For each blocker, reproduce the behavior, fix the shared cause,
+then rerun affected workloads. Avoid package-specific rewrites and dispatch shortcuts.
+
 NativR is an independent browser-native runtime targeting versioned, browser-admissible behavioral
 compatibility with GNU R 4.6.1. Preserve the vertical path from Tree-sitter R parsing through the
 normalized AST and TypeScript runtime to the Worker-first `@nativr/nativr` API.

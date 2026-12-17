@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.526.0",
+  "semanticProfileVersion": "0.534.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24 ucrt)",
     "platform": "x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "f6e6db09c7133490b7cfea4396982a5956572f0d7f920131fb9ccf8c24105cd6",
+    "capabilities": "74ca9100bd29f92adf70ddc02868923225d238f5f99dc3cd63682680d6536a4e",
     "surface": "3a2af094ee0274c49ca7bb2c90ce12a2e179ea986b01ee9c69b2c60e89ef7c8e",
-    "foundation": "9a1c725dd2d267878861cc6d9df7a3fe1f28e95e8f07d1578bc2b0b71b61053c",
-    "oracleV2": "70233527b1fe81fd8a07eb55183471039f2147c25b98cf5f540c2f624bf28f59",
+    "foundation": "03035e488eab0814d4cd7a866573c295bda2b24b34100e984f54f37fe15937a8",
+    "oracleV2": "f671d738ab52d9e8db409df9e77194cf3f13621e9e27776acc58ef32cd1ec2ac",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "bc3236e3d4e30eafca12d1cddea86c9c2a2cf543463b7f25549451a8053f3c1a"
+    "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -41,17 +41,17 @@
     "Causal case links never complete a callable or a domain. Unannotated dimensions remain pending; explicit matrix references remain partial declarations.",
     "Registrations absent from the exported reference snapshot may be internal core methods or extensions; this inventory does not decide which.",
     "Domain membership can overlap. Domain assignment counts are not additive and are not completion percentages.",
-    "Platform exclusions are not accepted by schema v1. Adaptation prose alone cannot exclude browser-meaningful behavior."
+    "Completion is projected from reviewed candidate reports. Adaptation prose alone cannot exclude browser-meaningful behavior."
   ],
   "totals": {
     "callableBindings": 2661,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
-    "registeredBindings": 1373,
-    "qualifiedOverlaps": 1237,
+    "registeredBindings": 1376,
+    "qualifiedOverlaps": 1240,
     "registeredOutsideExportSnapshot": 136,
-    "classifiedBindings": 1355,
-    "classificationPendingBindings": 1306,
+    "classifiedBindings": 1358,
+    "classificationPendingBindings": 1303,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
     "incompleteBindings": 2661,
@@ -153,42 +153,42 @@
       "label": "Calls and promises",
       "requirement": "Exact/partial/positional matching, missing arguments, dots, defaults, lazy forcing, quote/eval, substitute/match.call, and visibility.",
       "completion": "incomplete",
-      "assignedBindings": 164,
+      "assignedBindings": 166,
       "recursiveLinkedBindings": 57,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 144,
+          "pendingBindings": 146,
           "partialDeclaredBindings": 20
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 150,
+          "pendingBindings": 152,
           "partialDeclaredBindings": 14
         },
         {
           "dimension": "errors",
-          "pendingBindings": 152,
+          "pendingBindings": 154,
           "partialDeclaredBindings": 12
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 147,
+          "pendingBindings": 149,
           "partialDeclaredBindings": 17
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 155,
+          "pendingBindings": 157,
           "partialDeclaredBindings": 9
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 149,
+          "pendingBindings": 151,
           "partialDeclaredBindings": 15
         },
         {
           "dimension": "identity",
-          "pendingBindings": 154,
+          "pendingBindings": 156,
           "partialDeclaredBindings": 10
         }
       ]
@@ -198,42 +198,42 @@
       "label": "Environments",
       "requirement": "Lexical lookup, superassignment, locks, active bindings, namespaces, search path, and parent manipulation.",
       "completion": "incomplete",
-      "assignedBindings": 203,
+      "assignedBindings": 204,
       "recursiveLinkedBindings": 20,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 201,
+          "pendingBindings": 202,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 202,
+          "pendingBindings": 203,
           "partialDeclaredBindings": 1
         },
         {
           "dimension": "errors",
-          "pendingBindings": 201,
+          "pendingBindings": 202,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 201,
+          "pendingBindings": 202,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 202,
+          "pendingBindings": 203,
           "partialDeclaredBindings": 1
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 201,
+          "pendingBindings": 202,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "identity",
-          "pendingBindings": 202,
+          "pendingBindings": 203,
           "partialDeclaredBindings": 1
         }
       ]
@@ -243,42 +243,42 @@
       "label": "Vector semantics",
       "requirement": "Coercion, recycling, names/attributes, NA/NaN/Inf, indexing, replacement, and dispatch across every atomic/list type.",
       "completion": "incomplete",
-      "assignedBindings": 421,
+      "assignedBindings": 423,
       "recursiveLinkedBindings": 68,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 405,
+          "pendingBindings": 407,
           "partialDeclaredBindings": 16
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 408,
+          "pendingBindings": 410,
           "partialDeclaredBindings": 13
         },
         {
           "dimension": "errors",
-          "pendingBindings": 411,
+          "pendingBindings": 413,
           "partialDeclaredBindings": 10
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 406,
+          "pendingBindings": 408,
           "partialDeclaredBindings": 15
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 413,
+          "pendingBindings": 415,
           "partialDeclaredBindings": 8
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 412,
+          "pendingBindings": 414,
           "partialDeclaredBindings": 9
         },
         {
           "dimension": "identity",
-          "pendingBindings": 411,
+          "pendingBindings": 413,
           "partialDeclaredBindings": 10
         }
       ]
@@ -378,42 +378,42 @@
       "label": "Core namespaces",
       "requirement": "Behavioral coverage for base, stats, methods, utils, grDevices, graphics, and datasets.",
       "completion": "incomplete",
-      "assignedBindings": 452,
+      "assignedBindings": 453,
       "recursiveLinkedBindings": 3,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 452,
+          "pendingBindings": 453,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 452,
+          "pendingBindings": 453,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "errors",
-          "pendingBindings": 452,
+          "pendingBindings": 453,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 452,
+          "pendingBindings": 453,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 452,
+          "pendingBindings": 453,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 452,
+          "pendingBindings": 453,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "identity",
-          "pendingBindings": 452,
+          "pendingBindings": 453,
           "partialDeclaredBindings": 0
         }
       ]
@@ -558,42 +558,42 @@
       "label": "Package execution",
       "requirement": "Namespace loading, lazy data, S3/S4 registration, bytecode-equivalent semantics, package resources, and R CMD check behavior.",
       "completion": "incomplete",
-      "assignedBindings": 67,
+      "assignedBindings": 68,
       "recursiveLinkedBindings": 6,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 67,
+          "pendingBindings": 68,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 67,
+          "pendingBindings": 68,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "errors",
-          "pendingBindings": 67,
+          "pendingBindings": 68,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 67,
+          "pendingBindings": 68,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 67,
+          "pendingBindings": 68,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 67,
+          "pendingBindings": 68,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "identity",
-          "pendingBindings": 67,
+          "pendingBindings": 68,
           "partialDeclaredBindings": 0
         }
       ]
@@ -2727,11 +2727,18 @@
         "type": "closure",
         "formals": ["f", "x", "right", "nomatch"]
       },
-      "runtime": null,
-      "classification": {
-        "status": "pending"
+      "runtime": {
+        "compatibility": "behavioral"
       },
-      "completion": "incomplete"
+      "classification": {
+        "status": "assigned",
+        "domains": ["calls-promises", "vector-semantics"]
+      },
+      "completion": "incomplete",
+      "remainingGaps": [
+        "Callback forcing/order, lazy branches, recycling/simplification, dispatch and result shape/attribute boundaries remain unfinished.",
+        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+      ]
     },
     {
       "binding": "base::I",
@@ -3301,11 +3308,18 @@
         "type": "closure",
         "formals": ["f", "x", "right", "nomatch"]
       },
-      "runtime": null,
-      "classification": {
-        "status": "pending"
+      "runtime": {
+        "compatibility": "behavioral"
       },
-      "completion": "incomplete"
+      "classification": {
+        "status": "assigned",
+        "domains": ["calls-promises", "vector-semantics"]
+      },
+      "completion": "incomplete",
+      "remainingGaps": [
+        "Callback forcing/order, lazy branches, recycling/simplification, dispatch and result shape/attribute boundaries remain unfinished.",
+        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+      ]
     },
     {
       "binding": "base::R.Version",
@@ -16488,11 +16502,17 @@
           "keep.parse.data"
         ]
       },
-      "runtime": null,
-      "classification": {
-        "status": "pending"
+      "runtime": {
+        "compatibility": "behavioral"
       },
-      "completion": "incomplete"
+      "classification": {
+        "status": "assigned",
+        "domains": ["core-namespaces", "environments", "package-execution"]
+      },
+      "completion": "incomplete",
+      "remainingGaps": [
+        "Partial loading, retained source metadata, explicit versionCheck requests and exact package error conditions remain incomplete."
+      ]
     },
     {
       "binding": "base::loadedNamespaces",

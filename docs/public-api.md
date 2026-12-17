@@ -25,12 +25,52 @@ closing Worker host sessions, or releasing parser resources.
 
 `createR({ packages, limits })` snapshots immutable package bundles before inline or Worker startup.
 `limits.maxPackageResourceBytes` controls their aggregate decoded resource budget independently from
-R source, returned output, and graphics. The default 192 MiB ceiling admits large header/data-only
-packages such as BH while remaining finite; package count remains bounded by `maxVectorLength`.
-`limits.maxAllocatedElements` independently bounds cumulative evaluator-owned element allocation
-within one evaluation. If callers override `maxVectorLength` without setting the cumulative limit,
-NativR derives `maxAllocatedElements` as ten times that override; an explicit cumulative value
-decouples total workload from the largest permitted single vector.
+R source, returned output, and graphics. Overrides must be positive safe integers in bytes. Invalid
+overrides reject session creation with `NRS5015`. The default 192 MiB ceiling admits large
+header/data-only packages such as BH while remaining finite; package count remains bounded by
+`maxVectorLength`. `limits.maxAllocatedElements` independently bounds cumulative evaluator-owned
+element allocation within one evaluation. If callers override `maxVectorLength` without setting the
+cumulative limit, NativR derives `maxAllocatedElements` as ten times that override; an explicit
+cumulative value decouples total workload from the largest permitted single vector.
+
+## Local projects
+
+```ts
+import { MAX_PROJECT_BYTES, openProject } from "@nativr/nativr";
+
+async function runLocal(file: File, trustedIntegrity: string) {
+  if (file.size > MAX_PROJECT_BYTES) throw new Error("Project too large");
+  const project = await openProject(new Uint8Array(await file.arrayBuffer()), {
+    expectedIntegrity: trustedIntegrity,
+  });
+  try {
+    const result = await project.run();
+    return result.output.map((event) => event.text).join("");
+  } finally {
+    await project.dispose();
+  }
+}
+```
+
+`openProject(input, options?)` accepts JSON text or UTF-8 bytes produced by
+[`packProject`](../packages/package-tools/README.md#local-projects). It requires Web Crypto in a
+secure context. It checks the 16 MiB limit, project digest, file paths, package identities, lock,
+dependency versions and artifact digests before creating the session. Opening mounts the selected
+files in the virtual filesystem and leaves the entry script unexecuted. Only load trusted projects.
+The optional `expectedIntegrity` pin should come from a trusted channel separate from the file.
+
+`OpenProjectOptions` also accepts `assets`, `timeoutMs` and `execution` (Worker by default).
+Projects use the interactive limits and grant no host adapters. The frozen `NativRProject` exposes
+`entry`, `source`, `files`, `packages` (name and version strings) and `integrity`. Each `run()`
+starts with the original files and fresh R bindings. It prints visible top-level results and returns
+a `PublicEvaluationResult` with console output, warnings and graphics. A final invisible `NULL`
+keeps non-transferable objects such as closures in R. `reset()` immediately restores the initial
+state. Concurrent runs or resets reject. Use `interrupt()` to stop pending work and `dispose()` to
+release the session.
+
+Worker startup uses `timeoutMs` when supplied and defaults to 10 seconds. A stalled startup rejects
+with `NRL4006`. A failed restart after interruption or an evaluation timeout closes the session.
+Open the project again to create a new Worker.
 
 ## Assets
 

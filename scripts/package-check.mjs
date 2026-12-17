@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { createPackageOracle } from "./lib/package-oracle.mjs";
+import { preparePackageDirectory, selectTestFixtures } from "./lib/package-fixtures.mjs";
 import { findRscript } from "./lib/rscript-discovery.mjs";
 import { observePackageDependencies } from "./lib/package-dependency-observer.mjs";
 import { observePackageLifecycle } from "./lib/package-lifecycle-observer.mjs";
@@ -105,9 +106,7 @@ try {
     ),
   );
   const licenseFailed = licenseAssessment.checks.some((check) => check.status === "failed");
-  const testFiles = files
-    .filter((file) => file.path.startsWith("tests/") && !/\.Rout\.save$/iu.test(file.path))
-    .map((file) => ({ path: file.path.slice(6), data: file.data }));
+  const testFiles = selectTestFixtures(files);
   const runtimeLimits = {
     maxSteps: args.maxSteps,
     maxCallDepth: 200,
@@ -254,33 +253,7 @@ try {
         limits: runtimeLimits,
         packages: [artifact.bundle],
       });
-      await runtime.eval(
-        'dir.create(file.path(tempdir(), "package-check"), recursive = TRUE); setwd(file.path(tempdir(), "package-check")); invisible(NULL)',
-      );
-      for (const fixture of fixtures) {
-        const parent = path.posix.dirname(fixture.path);
-        if (parent !== ".")
-          await runtime.eval(`dir.create(${rString(parent)}, recursive=TRUE); invisible(NULL)`);
-        // Preserve fixture bytes through the existing virtual text-file API. Binary fixtures
-        // remain an explicit preparation failure until a byte-write API is available.
-        const fixtureText = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-          fixture.data,
-        );
-        if (!Buffer.from(fixtureText, "utf8").equals(Buffer.from(fixture.data)))
-          throw new Error(`Fixture '${fixture.path}' cannot be mounted byte-for-byte as UTF-8.`);
-        await runtime.assign(".nativr_check_fixture", fixtureText);
-        await runtime.eval(
-          `writeLines(.nativr_check_fixture, ${rString(fixture.path)}, sep = "", useBytes = TRUE); rm(.nativr_check_fixture); invisible(NULL)`,
-        );
-        const copied = await runtime.eval(
-          `readBin(${rString(fixture.path)}, "raw", n = ${fixture.data.length + 1}L)`,
-        );
-        if (
-          copied?.__nativr__ !== "raw" ||
-          !Buffer.from(copied.bytes).equals(Buffer.from(fixture.data))
-        )
-          throw new Error(`Fixture '${fixture.path}' failed byte verification.`);
-      }
+      await preparePackageDirectory(runtime, fixtures);
       await runtime.eval(packageConditionObserverSetup);
       const result = await runtime.evalDetailed(source, {
         topLevelErrorHandling: "option",
@@ -966,7 +939,7 @@ try {
         "Condition observation covers only conditions that reach global calling handlers after source handlers.",
         "Native output order is observed in a separate fresh session; an ambiguous, inconsistent or incomplete alignment leaves output-order unexecuted for that script.",
         "NativR failed evaluations do not expose partial output through the public inline API.",
-        "Fixture preparation currently admits only UTF-8 files whose bytes round-trip exactly through virtual writeLines/readBin.",
+        "Test fixtures must fit the virtual file and vector budgets and round-trip byte-for-byte.",
       ],
     },
     inventory: {

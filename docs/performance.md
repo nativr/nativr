@@ -2090,3 +2090,15 @@ A clean production build measures initial Worker JavaScript at 694,510 bytes (67
 57,106 bytes below the unchanged 734 KiB ceiling. The statically loaded public client remains 19.6
 KiB gzip, combined parser Wasm remains 671.9 KiB raw, and the browser audit still covers 40
 JavaScript files.
+
+## Profile 0.527 Worker support modules
+
+Clustering and ARIMA fitting load as separate modules before the runtime reports ready. The
+clustering factory receives the existing runtime helpers from the host. Its generated module can
+therefore load without importing the Worker entry. The ARIMA module uses type-only runtime imports
+and retains the evaluation checkpoints inside the numerical loops.
+
+The Linux Node 20.20.2 Vite build measured 751,489 bytes of Worker JavaScript at gzip level 9, 127
+bytes under the unchanged 734 KiB ceiling. The public client measured 22.4 KiB gzip. The size check
+measures the entry separately from support modules. Repeat it on the pinned Node 24 toolchain before
+release.

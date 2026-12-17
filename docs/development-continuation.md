@@ -1,25 +1,15 @@
 # Development continuation
 
-See the [current development status and completion plan](../HANDOFF.md) for the 0.526 baseline.
+See the [completion dashboard](../PROJECT_PLAN.md) and [current handoff](../HANDOFF.md).
 
 Approved 2026-10-19. The target remains all five completion criteria in
 [gnu-r-compatibility.md](gnu-r-compatibility.md), including all thirteen semantic domains. This is
 an execution queue, not a claim of completion. Canonical counts live in `compatibility/status.json`.
 
-## Continuing from the integrated 0.526 checkout
+## Current execution order
 
-Use the repository root README's source-build instructions on a new machine. Use Node 24 and
-pnpm 11.17.0, install with the frozen lockfile, and build the pinned Wasm assets. Generated
-build outputs and developer caches are local. Run the foundation suite with `pnpm conformance`
-after the build, then use the native oracle instructions for differential testing.
-
-At the integration checkpoint, the last full Windows foundation run passed 2,223 of 2,237
-cases. Subsequent focused repairs covered nine of the fourteen cases. Prioritize the two
-graphics device geometry cases, direct S4 slot replacement and aliasing, S3 group dispatch
-with NextMethod, and the S4 vector Math and generic fallback case. Re-run the full suite
-to establish the new baseline. The last measured Worker entry was 740.8 KiB against its
-734 KiB budget. The Windows browser suite passed all twelve cases before the latest repairs.
-The Linux oracle remains outstanding.
+Use `pnpm completion:next` and the [tracking rules](completion.md). Older checkpoint queues below
+are historical. The current handoff takes precedence for reproduction and known failures.
 
 ## Active completion goal (2026-10-22)
 
@@ -41,13 +31,13 @@ executable evidence and explicit remaining work; callable overlap is not a compl
 
 Each semantic increment must pass pnpm check and checked-in/live/recursive conformance, refresh
 affected cached-package repeatability, and add independent tests, contract and capability evidence.
-Run browser/packaging gates when applicable. Commit verified increments locally. A single increment
-or a clean test run cannot satisfy the overall goal while required gaps remain. Request user input
-only for concrete dependencies or decisions outside the boundaries below.
+Run browser/packaging gates when applicable. A single increment or a clean test run cannot satisfy
+the overall goal while required gaps remain. Request user input only for concrete dependencies or
+decisions outside the boundaries below.
 
 ## Decisions
 
-- Commit verified increments locally; never push, publish or alter remotes.
+- Do not commit, push, publish or alter remotes without an explicit request.
 - Reuse the 24 digest-pinned development/regression archives. New downloads need approval.
 - Leave the Formula holdout untouched until separately authorized.
 - Linux oracle execution (RFC-0007 step 5) remains deferred and blocks normative completion.

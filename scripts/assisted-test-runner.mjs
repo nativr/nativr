@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -273,22 +274,24 @@ export async function runAssistedSuite(
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
     const report = await runAssistedSuite(parseAssistedArguments(process.argv.slice(2)));
-    console.log(
+    writeFileSync(
+      1,
       JSON.stringify({
         kind: report.kind,
         ok: report.ok,
         suite: report.suite,
         fixtures: report.results.length,
         normativeTierCredit: false,
-      }),
+      }) + "\n",
     );
   } catch (error) {
-    console.error(
+    writeFileSync(
+      2,
       JSON.stringify({
         ok: false,
         code: error instanceof AssistedSuiteError ? error.code : "ASSISTED_OPERATION_FAILED",
         redacted: true,
-      }),
+      }) + "\n",
     );
     process.exitCode = 1;
   }

@@ -442,6 +442,14 @@ export interface BuiltinInvocation {
     classes: readonly string[],
     evaluate: () => Promise<T>,
   ): Promise<T>;
+  /**
+   * Evaluate with a calling-handler frame that sees every condition reaching it, in signal order.
+   * `observe` returns true to muffle the condition there; otherwise it continues outward.
+   */
+  observeConditions<T>(
+    observe: (classes: readonly string[], condition: RValue) => boolean,
+    evaluate: () => Promise<T>,
+  ): Promise<T>;
   /** Capture one exiting condition while evaluating with ordered, dynamically scoped handlers. */
   captureCondition<T>(
     classes: readonly string[],

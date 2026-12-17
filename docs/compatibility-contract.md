@@ -9,6 +9,142 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Shared coercion, condition and dispatch corrections in profile 0.534.0
+
+The external GNU R 4.6.1 comparison of profile 0.533.0 failed 17 recursive cases. This profile fixes
+the shared causes of 13 of them. The foundation cases named below were checked against the same
+oracle.
+
+- `seq()` coerces character endpoints with the ordinary R number parser. An unparseable endpoint
+  signals `NAs introduced by coercion` from `seq.default` before validation fails
+  (`seq-character-endpoint-coercion-warning`).
+- `range()` reads its controls after combining the values. A finite range removes missing values
+  itself and never forces `na.rm` (`range-finite-leaves-na-rm-unforced`).
+- `as.character()` of a call, list, pairlist or expression deparses a symbol element with backticks
+  when it is not syntactic. The function position of a call keeps its bare name
+  (`as-character-language-argument-backticks`).
+- `regexec()` reports index metadata only when the pattern and every non-missing text are ASCII. In
+  PCRE mode missing elements carry it too (`regexec-index-metadata-whole-input`).
+- Warnings that a builtin records for an internal R expression report that expression as the
+  condition call, for example `x | y` in `xor()` and `unclass(e1) + unclass(e2)` in `as.POSIXct()`
+  (`builtin-internal-expression-warning-call`). Deferred warnings keep their own classes and
+  condition objects. `.Deprecated` now signals a `deprecatedWarning` naming the calling function
+  (`deferred-warning-condition-classes-and-call`).
+- `tools::assertError()` and `tools::assertWarning()` record every condition in order. They muffle
+  warnings, let messages continue and end on an error. Outer handlers see neither the recorded
+  warnings nor the error (`tools-assert-condition-handler-order`).
+- `as.list()` keeps every attribute of a pairlist and converts a formula into its operator and sides
+  with the formula attributes (`as-list-pairlist-and-formula-attributes`).
+- `NextMethod()` reaching an internal default passes the classed object without dispatching on it
+  again, so attribute-preserving defaults keep the class. Binary Ops methods see one `.Method` entry
+  per operand (`nextmethod-internal-default-keeps-class-and-ops-method`).
+- Data frame `[<-`, `[[<-` and `$<-` restore the class after the row names
+  (`data-frame-replacement-restores-class-last`).
+- A closure that a builtin invokes without call syntax observes a `do.call`-style call: the function
+  followed by the argument values. `match.call()` and `sys.call()` therefore work in callbacks such
+  as the `factanal()` rotation (`factanal-rotation-callback-call`). GNU R reports `FUN(X[[i]], ...)`
+  for `lapply()`-family callbacks. NativR reports the function value there and does not claim that
+  form.
+- The `mclapply()` signature reports the default `getOption("mc.cores", 2L)`. The single browser
+  lane does not evaluate it (`mclapply-cores-formal-default`).
+
+Four comparisons still differ because of how the local oracle was installed. They are not treated as
+semantic gaps until the reference host is run. The local Debian build links the system OpenBLAS for
+`La_library()` and `La_version()` and enables the PCRE2 JIT. It also lacks the recommended
+`codetools` package, so reference classes print an extra message. Its Unix `tiff()` signature
+differs from the Windows-shaped device signatures NativR exposes. Moving all bitmap device
+signatures to the Linux shape remains an open decision.
+
+## S4 generic promotion in profile 0.533.0
+
+When `setMethod` creates a generic from an ordinary global function, its announcement now passes
+through the message condition handlers. A handler can observe the `simpleMessage`, `message` and
+`condition` classes and invoke `muffleMessage`. `suppressMessages` also suppresses the text while
+leaving the method usable. `s4-generic-promotion-message-handler` and
+`recursive-methods-implicit-generic-and-extends-contract` cover those paths. The condition call
+identifies the public operation. Exact internal call expressions and locale-specific quotation are
+outside this evidence.
+
+## Namespace loading and local projects in profile 0.532.0
+
+An empty `drop` argument uses the usual dimensional selection default. This includes a trailing
+empty third slot in `frame[rows, , ]` and named `drop =` in data frame and matrix indexing. Explicit
+`FALSE` still retains the column dimension. The foundation case
+`missing-drop-defaults-for-data-frame-and-matrix` and the recursive
+`recursive-missing-drop-defaults` compare independently chosen rows, columns and cells.
+
+The R closure `loadNamespace` loads a registered package without attaching it and returns the cached
+namespace on subsequent calls. It evaluates the package expression once and leaves `lib.loc`
+unforced on a cache hit. An uncached lookup can select a virtual library. Missing names now fail
+through `loadNamespace`, `getNamespace` and `asNamespace`. Explicit `versionCheck` is unsupported.
+So are requests for partial loading or source or parse-data retention on a new load. Dependency
+versions in package metadata are still checked. The foundation and package-loader cases cover
+visibility, identity, load hooks, library selection and failure paths. The recursive
+`recursive-load-namespace-cached` case provides a black-box comparison for cached lookup.
+
+`syntax.localProjectBundlesV1` covers the [bounded project format](public-api.md#local-projects).
+The Node packer selects local files and resolves pure-R artifacts. An explicit `--install` requests
+repository packages at build time. The optional index pin is checked before archive downloads. The
+browser verifies and mounts the embedded packages and files in an isolated session, then executes
+the unchanged entry through the normal parser and evaluator on request. `pnpm project:test` checks
+artifact and file integrity, dependency resolution, fresh reruns and offline cache behavior. This
+capability does not grant R access to the host filesystem, network or compiler. Package
+compatibility still requires independent P0–P7 evidence.
+
+### Package tooling and distribution checks
+
+The source packer accepts the loader's existing `exportClasses` and `importMethodsFrom` directives.
+The package-tools test resolves a provider and a consumer, checks S4 dispatch and verifies that
+importing a method leaves ordinary bindings private. `importClassesFrom` remains blocked. The
+optional DBI 1.4.0 project in `pnpm project:test` checks ANSI quoting after a reset. These are
+packaging and delivery fixes within profile 0.532.0. The R evaluator, namespace semantics and
+capability set are unchanged.
+
+`pnpm bootstrap:check` checks four public failures against both shipped bundles. The fields
+`package`, `libraryPaths`, `expression` and `resultLength` retain their names in error details. The
+offline playground serves the integrity-pinned static files across differences in the request's
+Origin header. The browser test shuts down a private origin before reopening the project in a new
+page.
+
+## Predicate selection in profile 0.531.0
+
+The base library now implements `Filter`, `Find` and `Position` in R. All three resolve a predicate
+by name in the caller or accept a function. `Filter` evaluates all elements and drops missing
+decisions. Single-subscript column selection preserves automatic integer and explicit character row
+names and orders the attributes as names, row.names and class. The checked inputs include named
+atomic vectors, lists, data frames and `NULL`. `Position` and `Find` search from either end, stop at
+the first match and evaluate `nomatch` only when needed. Their default fallbacks are `NA_integer_`
+and `NULL`, respectively. Predicate results with unusual classes, custom subsetting methods and
+recursive inputs need further coverage.
+
+For a non-callable binding, `match.fun(..., descend = FALSE)` reports the value it found. The
+recursive comparison covers scalars, missing values, vectors, empty values, lists, a factor, a
+classed number and a symbol. Custom formatting methods and long diagnostic wrapping remain open.
+
+## Function lookup in profile 0.529.0
+
+Both builds resolve named predicates in the caller of `Negate` and retain the resolved function when
+the caller reassigns its binding. Lookup in function mode skips non-callable bindings. A missing
+function name in `Negate` or `match.fun` reports the failing `get` call, including the mode and
+environment arguments. With `descend = FALSE`, `match.fun` searches in mode `"any"` and stops at the
+first binding. The checked cases cover unknown strings and symbols, empty names, and lexical
+capture. The recursive case compares condition classes, messages and call structure. These checks do
+not establish every error path for non-callable values.
+
+## R base closures in profile 0.530.0
+
+All sessions now load `identity`, `force` and `Negate` as R closures in the base namespace. Their
+names remain available via ordinary and qualified lookup, namespace enumeration, package imports and
+the capability manifest. No runtime flag or additional asset is needed.
+
+Both `identity` and `force` preserve an invisible argument's return visibility. Calling either
+without `x` now produces the closure missing-argument diagnostic `NRE2006` instead of `NRE2103`.
+`force` exposes its closure type and formal `x`. `Negate` resolves the predicate once with
+`match.fun` and forwards named and lazy arguments. For `Negate(1)`, the condition identifies
+`match.fun(f)` and describes the invalid predicate. These observations cover the `base-closure-`
+cases in [foundation.json](../conformance/cases/foundation.json). Exact printed source equivalence
+with GNU R is outside the contract.
+
 ## Measured feature surface
 
 All 25 feature groups in the package-usage study have a supported executable surface. Here,
@@ -3302,15 +3438,15 @@ primitive-binding failures under an `emptyenv()`-terminated evaluation chain, fu
 attributes/indexing, and numeric call-frame evaluation selectors remain outside this increment.
 
 The apply/map surface comprises `apply`, `lapply`, `sapply`, `vapply`, `mapply`, `Map`, `Reduce`,
-`Filter`, `by`, `aggregate`, `ave`, and `tapply`. Current implementations target atomic vectors,
-lists, matrices, and the documented grouping shapes. `mapply(..., SIMPLIFY = FALSE)` and `Map()`
-retain explicit first-input names or derive names from first-input character values, including
-missing and empty names; scalar simplification retains names and matrix simplification retains the
-outer dimension names. The primitive `[[` is a first-class special builtin, so package code may pass
-it to higher-order functions without a wrapper. `ave` partitions an atomic input by zero or more
-same-length atomic grouping vectors, leaves missing-group positions unchanged, resolves a direct
-callable or one function name, and replaces each group with a nonempty atomic scalar or vector
-result using ordinary recycling and promotion. Forwarding extra arguments to its function,
+`Filter`, `Find`, `Position`, `by`, `aggregate`, `ave`, and `tapply`. Current implementations target
+atomic vectors, lists, matrices, and the documented grouping shapes. `mapply(..., SIMPLIFY = FALSE)`
+and `Map()` retain explicit first-input names or derive names from first-input character values,
+including missing and empty names; scalar simplification retains names and matrix simplification
+retains the outer dimension names. The primitive `[[` is a first-class special builtin, so package
+code may pass it to higher-order functions without a wrapper. `ave` partitions an atomic input by
+zero or more same-length atomic grouping vectors, leaves missing-group positions unchanged, resolves
+a direct callable or one function name, and replaces each group with a nonempty atomic scalar or
+vector result using ordinary recycling and promotion. Forwarding extra arguments to its function,
 class-specific method dispatch, and all simplification or grouping corner cases are not claimed.
 
 `vapply` uses the shared exact/partial/positional argument matcher: `X`, `FUN`, and `FUN.VALUE` may
@@ -7290,3 +7426,27 @@ Numeric `formatC` removes trailing fractional zeros without repadding the shorte
 original field width. The default zero replacement applies to a value that rounds to zero in the
 chosen format. Width, signs, marks, missing tokens and zero replacement are observed exactly in the
 extended formatting conformance cases.
+
+## Profile 0.527 graphics and object dispatch
+
+On a single-panel device after `plot.new()`, setting `par(new = TRUE)` immediately makes
+`par("page")` false. Clearing the overlay restores the page flag before the next plot. The Windows
+PNG geometry fixture measures a 0.0001 pixel adjustment to each extent before conversion to inches.
+Cairo uses the full pixel dimensions. The raster size stays unchanged.
+
+For callable arithmetic operators, an S3 `Ops` method receives the concrete operator in `.Generic`.
+The foundation case exercises `NextMethod(.Generic)` after both operands are rebound. Direct
+`slot<-` calls update aliases of the S4 wrapper. Assignment through `slot(x, name) <- value`
+replaces the wrapper bound to x and preserves the previous slots on aliases. The vector Math case
+checks the character conversion of exponential results separately from numerical accuracy.
+
+These observations use the existing foundation inputs and their recorded expectations. Local
+black-box R 4.5.3 checks for the overlay, callable Ops and character precision are advisory. A fresh
+comparison with the target R 4.6.1 remains pending.
+
+## Profile 0.528 package resource limits
+
+Inline and Worker-first session creation reject a supplied `limits.maxPackageResourceBytes` unless
+it is a positive safe integer. Rejection uses `NRS5015` before package snapshots or Worker startup.
+An omitted value uses the selected runtime profile. The package-loader conformance case checks
+fractional bytes and the integration case checks both execution modes.

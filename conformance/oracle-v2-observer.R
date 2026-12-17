@@ -136,6 +136,10 @@ nativr_oracle_observe_graph <- function(value, max_depth = 64L, max_bindings = 1
         node$length <- length(binding_names)
         node$parent <- walk(parent.env(x), depth + 1L)
         node$bindings <- lapply(binding_names, function(name) {
+          # Reading an active binding would execute user code during observation.
+          if (bindingIsActive(name, x)) {
+            return(list(name = name, active = TRUE, node = NULL))
+          }
           binding_value <- get(name, envir = x, inherits = FALSE)
           list(name = name, node = walk(binding_value, depth + 1L))
         })

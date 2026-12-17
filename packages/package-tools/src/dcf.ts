@@ -52,8 +52,12 @@ export function requiredDcfField(fields: ReadonlyMap<string, string>, name: stri
   return value;
 }
 
-export function validatePackageIdentity(name: string, version: string): void {
+export function validatePackageName(name: string): void {
   if (!PACKAGE_NAME.test(name)) throw new Error(`Invalid package name '${name}'.`);
+}
+
+export function validatePackageIdentity(name: string, version: string): void {
+  validatePackageName(name);
   if (!VERSION.test(version)) throw new Error(`Invalid package version '${version}'.`);
 }
 

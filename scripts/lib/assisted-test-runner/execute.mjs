@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createR } from "../../../packages/nativr/dist/index.js";
 import { readOwnedRunnerBundle, readOwnedRunnerSuite } from "./bundle.mjs";
@@ -38,11 +39,13 @@ try {
         : { id: fixture.id, rejectionCode: result.code },
     );
   }
-  console.log(
-    JSON.stringify({ kind: "nativr-owned-assisted-suite-result", schemaVersion: 1, results }),
+  writeFileSync(
+    1,
+    JSON.stringify({ kind: "nativr-owned-assisted-suite-result", schemaVersion: 1, results }) +
+      "\n",
   );
 } catch {
   // No raw exception or stack is a child protocol value.
-  process.stderr.write("ASSISTED_CHILD_FAILED\n");
+  writeFileSync(2, "ASSISTED_CHILD_FAILED\n");
   process.exitCode = 1;
 }

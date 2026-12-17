@@ -1,3 +1,4 @@
+export { baseClosureSource } from "./base-closures.js";
 import type { RuntimePackageTextResource, RuntimeStaticPackageDefinition } from "@nativr/runtime";
 
 const airqualityCsv =

@@ -7,9 +7,8 @@ import { format } from "prettier";
 
 import prettierOptions from "../prettier.config.mjs";
 import { collectOracleV2BindingEvidence } from "./lib/oracle-v2-binding-evidence.mjs";
-import { readCallableDomainSources } from "./lib/callable-domain-inputs.mjs";
+import { loadCompletion } from "./lib/completion-inputs.mjs";
 import {
-  buildCallableDomainInventory,
   checkCallableDomainInventory,
   serializeCallableDomainInventory,
 } from "./lib/callable-domain-inventory.mjs";
@@ -43,7 +42,7 @@ const oracleV2 = JSON.parse(
 const recursiveBindingEvidence = collectOracleV2BindingEvidence(oracleV2, capabilities, surface);
 const inventoryPath = "compatibility/callable-domain-inventory.json";
 const inventoryText = await readFile(path.join(root, inventoryPath), "utf8");
-const inventory = buildCallableDomainInventory(await readCallableDomainSources(root));
+const inventory = (await loadCompletion(root)).inventory;
 checkCallableDomainInventory(
   inventoryText,
   await format(serializeCallableDomainInventory(inventory), {
@@ -114,7 +113,7 @@ const status = {
     report: inventoryPath,
     sha256: createHash("sha256").update(inventoryText, "utf8").digest("hex"),
     ...inventory.totals,
-    note: "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. All thirteen domain matrices remain incomplete.",
+    note: "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions.",
   },
   packageCorpus: {
     total: corpus.packages.length,
@@ -138,7 +137,7 @@ const expected = await format(JSON.stringify(status), {
   filepath: statusPath,
 });
 
-if (process.argv.includes("--check")) {
+if (process.argv.includes("--check") || new URL(import.meta.url).search === "?completion") {
   const actual = await readFile(statusPath, "utf8");
   if (actual !== expected) {
     throw new Error('Compatibility status is stale. Run "pnpm status:render".');
