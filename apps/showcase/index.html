@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="NativR runs R in the browser: a Tree-sitter parser and a TypeScript runtime in a Web Worker, with no server and no network access while it evaluates."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>NativR: R, running in your browser</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#workbench">Skip to the examples</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="wordmark" href="./" aria-label="NativR home">Nativ<span>R</span></a>
+        <nav aria-label="Site">
+          <a href="#workbench">Examples</a>
+          <a href="#embed">Use it</a>
+          <a href="#status">Status</a>
+          <a href="./playground/">Playground</a>
+          <a href="https://github.com/nativr/nativr" rel="noopener">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">Open source · MIT · <span id="hero-version">npm</span></p>
+          <h1 id="hero-title">R, running entirely in your browser.</h1>
+          <p class="lede">
+            NativR is an independent R runtime written for the web. Your code is parsed with
+            Tree-sitter and evaluated by a TypeScript runtime in a Web Worker. Nothing is installed,
+            nothing is sent to a server, and the output aims to match GNU R
+            <span data-status="rVersion">4.6.1</span> exactly.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#workbench">Run the examples</a>
+            <a class="button" href="#embed">Add it to a page</a>
+          </div>
+        </div>
+        <ul class="hero-facts" aria-label="At a glance">
+          <li>
+            <strong>0</strong>
+            <span>servers. Evaluation runs on this device, with no network access.</span>
+          </li>
+          <li>
+            <strong data-status="cases">2,308</strong>
+            <span>checked-in conformance cases compared against GNU R.</span>
+          </li>
+          <li>
+            <strong data-status="names">1,267</strong>
+            <span>
+              of <span data-status="referenceNames">2,522</span> reference R function names
+              implemented so far.
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <section id="workbench" class="workbench" aria-labelledby="workbench-title">
+        <div class="section-head">
+          <div>
+            <h2 id="workbench-title">Try it</h2>
+            <p>
+              Pick an example or write your own R. Every example's text output is checked against
+              GNU R before the site is published.
+            </p>
+          </div>
+          <p id="runtime-status" class="runtime-status" data-state="loading" role="status">
+            <span class="dot" aria-hidden="true"></span><span class="label">Starting R…</span>
+          </p>
+        </div>
+
+        <div class="bench">
+          <aside class="gallery" aria-label="Examples">
+            <div
+              id="category-tabs"
+              class="category-tabs"
+              role="tablist"
+              aria-label="Categories"
+            ></div>
+            <ul id="example-list" class="example-list"></ul>
+          </aside>
+
+          <div class="work">
+            <div class="editor-pane">
+              <div class="pane-head">
+                <div>
+                  <h3 id="example-title">Example</h3>
+                  <p id="example-blurb" class="blurb"></p>
+                </div>
+              </div>
+              <label class="visually-hidden" for="source">R code</label>
+              <textarea
+                id="source"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                wrap="off"
+              ></textarea>
+              <div class="toolbar">
+                <button id="run" class="button primary" type="button" disabled>
+                  Run <kbd>Ctrl</kbd><kbd>Enter</kbd>
+                </button>
+                <button id="reset" class="button" type="button" disabled>New session</button>
+                <span class="toolbar-spacer"></span>
+                <button id="copy" class="button quiet" type="button">Copy code</button>
+                <button id="share" class="button quiet" type="button">Copy link</button>
+              </div>
+            </div>
+
+            <div class="output-pane" aria-labelledby="output-title">
+              <div class="pane-head">
+                <h3 id="output-title">Output</h3>
+                <span id="timing" class="timing"></span>
+              </div>
+              <pre id="console" class="console" aria-live="polite" tabindex="0"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="how" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="steps">
+          <li>
+            <span class="step-number">1</span>
+            <h3>Parse</h3>
+            <p>
+              A Tree-sitter grammar for R, compiled to WebAssembly, turns source into a normalized
+              syntax tree.
+            </p>
+          </li>
+          <li>
+            <span class="step-number">2</span>
+            <h3>Evaluate</h3>
+            <p>
+              A TypeScript runtime implements R semantics: lazy promises, environments, S3 and S4
+              dispatch, conditions and restarts, vectors, data frames and models.
+            </p>
+          </li>
+          <li>
+            <span class="step-number">3</span>
+            <h3>Isolate</h3>
+            <p>
+              Each session runs in a Web Worker with resource limits. The page stays responsive, and
+              a runaway loop can be stopped without reloading.
+            </p>
+          </li>
+          <li>
+            <span class="step-number">4</span>
+            <h3>Verify</h3>
+            <p>
+              A conformance suite runs the same programs through GNU R and NativR and compares the
+              output. No GNU R code is used: R serves only as a black-box oracle.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="embed" class="embed" aria-labelledby="embed-title">
+        <div class="section-head">
+          <div>
+            <h2 id="embed-title">Use it in your own page</h2>
+            <p>Install from npm, or load it from a CDN with no build step at all.</p>
+          </div>
+        </div>
+        <div class="snippets">
+          <figure class="snippet">
+            <figcaption>
+              <span>With a bundler</span>
+              <button class="button quiet small" type="button" data-copy="npm-snippet">Copy</button>
+            </figcaption>
+            <pre id="npm-snippet"><code>npm install @nativr/nativr
+
+import { createR } from "@nativr/nativr";
+
+const r = await createR();
+const result = await r.evalDetailed("summary(lm(mpg ~ wt, mtcars))", {
+  printVisibleTopLevel: true,
+});
+console.log(result.output.map((event) =&gt; event.text).join(""));</code></pre>
+          </figure>
+          <figure class="snippet">
+            <figcaption>
+              <span>In a plain HTML file</span>
+              <button class="button quiet small" type="button" data-copy="cdn-snippet">Copy</button>
+            </figcaption>
+            <pre id="cdn-snippet"><code></code></pre>
+          </figure>
+        </div>
+      </section>
+
+      <section id="status" class="status" aria-labelledby="status-title">
+        <div class="section-head">
+          <div>
+            <h2 id="status-title">Where it stands</h2>
+            <p>
+              NativR is young. These figures come from the repository's compatibility ledger, and
+              every claim is backed by an executable test.
+            </p>
+          </div>
+        </div>
+        <dl class="status-grid">
+          <div>
+            <dt>Release</dt>
+            <dd><span data-status="version">0.2.0</span></dd>
+          </div>
+          <div>
+            <dt>Target</dt>
+            <dd>GNU R <span data-status="rVersion">4.6.1</span></dd>
+          </div>
+          <div>
+            <dt>Semantic profile</dt>
+            <dd><span data-status="profile">0.536.0</span></dd>
+          </div>
+          <div>
+            <dt>Conformance cases</dt>
+            <dd><span data-status="cases">2,308</span></dd>
+          </div>
+          <div>
+            <dt>Recursive oracle cases</dt>
+            <dd><span data-status="oracleCases">889</span></dd>
+          </div>
+          <div>
+            <dt>Reference names covered</dt>
+            <dd>
+              <span data-status="names">1,267</span> /
+              <span data-status="referenceNames">2,522</span>
+            </dd>
+          </div>
+        </dl>
+        <p class="status-note">
+          Not everything in R works yet. Read the
+          <a href="https://github.com/nativr/nativr/blob/main/docs/compatibility-contract.md"
+            >compatibility contract</a
+          >
+          for what is covered, or open the <a href="./playground/">developer playground</a> to try
+          packages, files and the data viewer.
+        </p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        NativR is independent software and is not affiliated with the R Foundation.
+        <a href="https://github.com/nativr/nativr" rel="noopener">Source on GitHub</a> ·
+        <a href="https://www.npmjs.com/package/@nativr/nativr" rel="noopener"
+          >@nativr/nativr on npm</a
+        >
+      </p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

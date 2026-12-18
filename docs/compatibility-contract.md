@@ -9,6 +9,31 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Model printing, tables, ordered factors and S4 messages in profile 0.537.0
+
+Every rule below was checked against GNU R 4.6.1 through the named foundation cases.
+
+- Comparison operators on ordered factors use level order. A character operand is matched against
+  the levels, and an unknown level compares as `NA`. Arithmetic and unary operators warn that they
+  are not meaningful and return `NA`. Comparing ordered factors with different level sets is an
+  error (`ordered-factor-comparisons-use-level-order`). Unlike R, `Ops.ordered` is visible in base.
+- An S3 `Ops` group or operator method sees the operator as its call: `sys.call()`, `match.call()`,
+  `substitute()` and `conditionCall()` report forms such as `Ops.zz(x, y)` with the operands as
+  written (`ops-group-methods-see-the-operator-call`).
+- `print()` of a table formats every cell together, so all columns share one width and doubles share
+  their decimals. Plain matrices keep per-column widths (`print-table-formats-all-cells-together`).
+- `stats::printCoefmat()` rounds estimates and standard errors together, rounds test statistics to
+  `dig.tst`, formats p-values with `format.pval()`, adds significance stars and the legend when a
+  p-value is below 0.1, and handles `NA` rows, `na.print`, `signif.stars` and `P.values = FALSE`
+  (`printcoefmat-formats-estimates-tests-and-p-values`).
+- `print.lm()`, `print.summary.lm()` and `print.logLik()` print as R does, including small-sample
+  residuals, coefficients not defined because of singularities, and observations deleted due to
+  missingness (`lm-print-and-summary-print-match-r`). These are R closures; unlike R, they are
+  visible in base. `logLik()` for `lm` fits and `AIC()` are not implemented yet.
+- `setClass()` returns its generator invisibly (`setclass-returns-its-generator-invisibly`).
+- `validObject()` and `new()` report `invalid class "C" object: <message>`, numbering the messages
+  when a validity method returns several (`validobject-messages-follow-r-wording`).
+
 ## Error text, test printing and numeric display in profile 0.536.0
 
 Every rule below was checked against GNU R 4.6.1 through the named foundation cases.

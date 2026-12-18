@@ -74,6 +74,25 @@ Ops.Date <- function(e1, e2) {
   if (is.character(e2)) e2 <- as.Date(e2)
   get(.Generic, envir = baseenv())(unclass(e1), unclass(e2))
 }
+Ops.ordered <- function(e1, e2) {
+  unary <- nargs() == 1L
+  if (unary || !(.Generic %in% c("==", "!=", "<", ">", "<=", ">="))) {
+    warning(sprintf("'%s' is not meaningful for ordered factors", .Generic))
+    return(rep.int(NA, if (unary) length(e1) else max(length(e1), length(e2))))
+  }
+  # Level sets are compared with ==, so an NA level makes the check itself fail, as in R.
+  if (is.factor(e1) && is.factor(e2) &&
+      (length(levels(e1)) != length(levels(e2)) || !all(levels(e1) == levels(e2))))
+    stop("level sets of factors are different")
+  shared <- if (is.ordered(e1)) levels(e1) else levels(e2)
+  # Ordered values compare by level position; other operands are matched against the levels.
+  rank <- function(x) if (is.factor(x)) as.integer(x) else match(as.character(x), shared)
+  if (.Generic %in% c("==", "!=")) {
+    label <- function(x) if (is.factor(x)) as.character(x) else x
+    return(get(.Generic, envir = baseenv())(label(e1), label(e2)))
+  }
+  get(.Generic, envir = baseenv())(rank(e1), rank(e2))
+}
 Math.Date <- function(x, ...) stop(sprintf("%s not defined for \\"Date\\" objects", .Generic))
 Summary.Date <- function(..., na.rm) {
   if (!(.Generic %in% c("max", "min", "range")))
@@ -349,6 +368,72 @@ print.htest <- function(x, digits = getOption("digits"), prefix = "\\t", ...) {
     print(x$estimate, digits = digits, ...)
   }
   cat("\\n")
+  invisible(x)
+}
+print.lm <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
+  cat("\\nCall:\\n", paste(deparse(x$call), collapse = "\\n"), "\\n\\n", sep = "")
+  estimates <- x$coefficients
+  if (length(estimates)) {
+    cat("Coefficients:\\n")
+    print.default(format(estimates, digits = digits), print.gap = 2L, quote = FALSE)
+  } else cat("No coefficients\\n")
+  cat("\\n")
+  invisible(x)
+}
+print.summary.lm <- function(x, digits = max(3L, getOption("digits") - 3L),
+                             signif.stars = getOption("show.signif.stars"), ...) {
+  if (is.null(signif.stars)) signif.stars <- TRUE
+  cat("\\nCall:\\n", paste(deparse(x$call), collapse = "\\n"), "\\n\\n", sep = "")
+  residuals <- x$residuals
+  residual.df <- x$df[2L]
+  cat(if (!is.null(x$weights) && length(unique(x$weights)) > 1L) "Weighted ", "Residuals:\\n", sep = "")
+  if (residual.df > 5L) {
+    spread <- quantile(residuals)
+    spread <- structure(zapsmall(spread, digits + 1L), names = c("Min", "1Q", "Median", "3Q", "Max"))
+    print(spread, digits = digits, ...)
+  } else if (residual.df > 0L) {
+    print(residuals, digits = digits, ...)
+  } else {
+    cat("ALL", x$df[1L], "residuals are 0: no residual degrees of freedom!")
+    cat("\\n")
+  }
+  if (length(x$aliased) == 0L) {
+    cat("\\nNo Coefficients\\n")
+  } else {
+    undefined <- sum(x$aliased)
+    if (undefined > 0L)
+      cat("\\nCoefficients: (", undefined, " not defined because of singularities)\\n", sep = "")
+    else cat("\\nCoefficients:\\n")
+    estimates <- x$coefficients
+    if (undefined > 0L) {
+      full <- matrix(NA_real_, length(x$aliased), 4L,
+                     dimnames = list(names(x$aliased), colnames(estimates)))
+      full[!x$aliased, ] <- estimates
+      estimates <- full
+    }
+    printCoefmat(estimates, digits = digits, signif.stars = signif.stars, na.print = "NA", ...)
+  }
+  cat("\\nResidual standard error:", format(signif(x$sigma, digits)), "on", residual.df,
+      "degrees of freedom")
+  cat("\\n")
+  if (!is.null(x$na.action) && length(x$na.action))
+    cat("  (", length(x$na.action), " observation", if (length(x$na.action) > 1L) "s",
+        " deleted due to missingness)\\n", sep = "")
+  if (!is.null(x$fstatistic)) {
+    f <- x$fstatistic
+    cat("Multiple R-squared: ", formatC(x$r.squared, digits = digits))
+    cat(",\\tAdjusted R-squared: ", formatC(x$adj.r.squared, digits = digits),
+        "\\nF-statistic:", formatC(f[1L], digits = digits), "on", f[2L], "and", f[3L],
+        "DF,  p-value:",
+        format.pval(pf(f[1L], f[2L], f[3L], lower.tail = FALSE), digits = digits))
+    cat("\\n")
+  }
+  cat("\\n")
+  invisible(x)
+}
+print.logLik <- function(x, digits = getOption("digits"), ...) {
+  cat("'log Lik.' ", paste(format(c(x), digits = digits), collapse = ", "),
+      " (df=", format(attr(x, "df")), ")\\n", sep = "")
   invisible(x)
 }
 `;

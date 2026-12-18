@@ -22,6 +22,9 @@ const targets = [
   "packages/nativr/README.md",
   "apps/playground/dist",
   "apps/playground/public/assets",
+  "apps/showcase/dist",
+  "apps/showcase/public/assets",
+  "site",
 ];
 
 for (const relative of targets) {

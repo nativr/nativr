@@ -18,6 +18,8 @@ packages/nativr/NOTICE
 packages/nativr/README.md
 packages/package-tools/LICENSE
 apps/playground/public/assets/
+apps/showcase/public/assets/
+/site/
 *.tgz
 .tmp/
 bundle-build.log

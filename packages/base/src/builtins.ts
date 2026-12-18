@@ -28594,24 +28594,115 @@ function restoreNaPredictNames(
   return value;
 }
 
+// Independently authored R body for stats::printCoefmat. Missing arguments arrive as NULL and
+// take their documented defaults inside the body.
+const PRINT_COEFMAT_SOURCE = `{
+  columns <- ncol(x)
+  labels <- colnames(x)
+  if (is.null(digits)) digits <- max(3L, getOption("digits") - 2L)
+  if (is.null(has.Pvalue))
+    has.Pvalue <- columns >= 4L && !is.null(labels) &&
+      substr(labels[columns], 1L, 3L) %in% c("Pr(", "p-v")
+  if (is.null(P.values)) {
+    shown <- getOption("show.coef.Pvalues")
+    P.values <- has.Pvalue && (!is.logical(shown) || is.na(shown) || shown)
+  }
+  if (is.null(signif.stars)) {
+    signif.stars <- getOption("show.signif.stars")
+    if (is.null(signif.stars)) signif.stars <- TRUE
+  }
+  if (is.null(signif.legend)) signif.legend <- signif.stars
+  if (is.null(dig.tst)) dig.tst <- max(1L, min(5L, digits - 1L))
+  if (is.null(tst.ind)) {
+    estimates <- columns - has.Pvalue - 1L
+    tst.ind <- estimates + 1L
+  } else estimates <- columns - has.Pvalue - length(tst.ind)
+  if (is.null(cs.ind)) cs.ind <- seq_len(estimates)
+  if (is.null(zap.ind)) zap.ind <- integer()
+  if (is.null(eps.Pvalue)) eps.Pvalue <- .Machine$double.eps
+  if (is.null(na.print)) na.print <- "NA"
+  values <- x
+  storage.mode(values) <- "double"
+  text <- array("", dim = dim(values), dimnames = dimnames(values))
+  absent <- is.na(values)
+  for (column in zap.ind) values[, column] <- zapsmall(values[, column], digits)
+  if (length(cs.ind)) {
+    block <- values[, cs.ind, drop = FALSE]
+    size <- abs(block)
+    size <- size[is.finite(size) & size != 0]
+    places <- if (length(size)) max(1L, digits - (1L + floor(log10(min(size))))) else digits
+    text[, cs.ind] <- format(round(block, places), digits = digits)
+  }
+  if (length(tst.ind))
+    text[, tst.ind] <- format(round(values[, tst.ind], digits = dig.tst), digits = digits)
+  others <- setdiff(seq_len(columns), c(cs.ind, tst.ind, if (has.Pvalue) columns))
+  for (column in others) text[, column] <- format(values[, column], digits = digits)
+  plain <- !absent
+  plain[, tst.ind] <- FALSE
+  if (has.Pvalue) plain[, columns] <- FALSE
+  # A value shown as zero that is not zero, or the reverse, gets one digit less of rounding.
+  if (any(plain)) {
+    printed <- suppressWarnings(as.numeric(chartr(getOption("OutDec", "."), ".", text[plain])))
+    differs <- (values[plain] == 0) != (printed == 0)
+    differs <- which(differs & !is.na(differs))
+    if (length(differs)) {
+      cells <- which(plain)[differs]
+      text[cells] <- format(values[cells], digits = max(1L, digits - 1L))
+    }
+  }
+  if (any(absent)) text[absent] <- na.print
+  text[is.nan(values)] <- "NaN"
+  stars <- FALSE
+  if (P.values) {
+    if (!is.logical(signif.stars) || is.na(signif.stars)) {
+      warning("option \\"show.signif.stars\\" is invalid: assuming TRUE")
+      signif.stars <- TRUE
+    }
+    usable <- !absent[, columns]
+    if (any(usable)) {
+      p <- as.vector(values[, columns])
+      text[usable, columns] <- format.pval(p[usable], digits = dig.tst, eps = eps.Pvalue)
+      stars <- signif.stars && any(p[usable] < 0.1)
+      if (stars) {
+        marks <- c("***", "**", "*", ".", " ")
+        level <- findInterval(p, c(0, 0.001, 0.01, 0.05, 0.1, 1), rightmost.closed = TRUE,
+                              left.open = TRUE)
+        level[!is.na(p) & p == 0] <- 1L
+        code <- ifelse(is.na(p), "", marks[pmax(1L, level)])
+        text <- cbind(text, format(code))
+      }
+    }
+  }
+  if (has.Pvalue && !P.values) text <- text[, -columns, drop = FALSE]
+  print.default(text, quote = quote, right = right, na.print = na.print)
+  if (stars && signif.legend) {
+    legend <- "0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1"
+    width <- getOption("width")
+    if (width < nchar(legend)) legend <- strwrap(legend, width = width - 2, prefix = "  ")
+    cat("---\\nSignif. codes:  ", paste(legend, collapse = "\\n"), "\\n", sep = "")
+  }
+  invisible(x)
+}`;
+
+const PRINT_COEFMAT_ARGUMENTS = [
+  "x",
+  "digits",
+  "signif.stars",
+  "signif.legend",
+  "dig.tst",
+  "cs.ind",
+  "tst.ind",
+  "zap.ind",
+  "P.values",
+  "has.Pvalue",
+  "eps.Pvalue",
+  "na.print",
+  "quote",
+  "right",
+] as const;
+
 async function builtinPrintCoefficientMatrix(invocation: BuiltinInvocation): Promise<RValue> {
-  const parsed = await matchBuiltinArguments(invocation, [
-    "x",
-    "digits",
-    "signif.stars",
-    "signif.legend",
-    "dig.tst",
-    "cs.ind",
-    "tst.ind",
-    "zap.ind",
-    "P.values",
-    "has.Pvalue",
-    "eps.Pvalue",
-    "na.print",
-    "quote",
-    "right",
-    "...",
-  ]);
+  const parsed = await matchBuiltinArguments(invocation, [...PRINT_COEFMAT_ARGUMENTS, "..."]);
   const xArgument = parsed.matched.get("x");
   if (xArgument === undefined || xArgument.promise.missing) {
     throw new REvaluationError("NRE2103", "Argument 'x' is missing in printCoefmat().");
@@ -28625,25 +28716,24 @@ async function builtinPrintCoefficientMatrix(invocation: BuiltinInvocation): Pro
   ) {
     throw new RTypeMismatchError("NRT3265", "'x' must be a numeric coefficient matrix");
   }
-  const digitsArgument = parsed.matched.get("digits");
-  const digits =
-    digitsArgument === undefined || digitsArgument.promise.missing
-      ? Math.max(3, optionInteger(invocation, "digits", 7) - 2)
-      : nonNegativeInteger(await invocation.force(digitsArgument.promise), "digits");
-  const naPrintArgument = parsed.matched.get("na.print");
-  const naPrint =
-    naPrintArgument === undefined || naPrintArgument.promise.missing
-      ? "NA"
-      : characterScalar(await invocation.force(naPrintArgument.promise), "na.print");
+  const parent = invocation.namespaceEnvironment("stats") ?? invocation.baseEnvironment();
+  const frame = createEnvironment(parent, false);
+  for (const name of PRINT_COEFMAT_ARGUMENTS) {
+    const argument = parsed.matched.get(name);
+    const value =
+      argument === undefined || argument.promise.missing
+        ? name === "quote"
+          ? logicalVector([false])
+          : name === "right"
+            ? logicalVector([true])
+            : R_NULL
+        : await invocation.force(argument.promise);
+    setBinding(frame, name, value);
+  }
   for (const argument of parsed.dots) await invocation.force(argument.promise);
-  const text = formatPrintedValue(x, {
-    digits,
-    gap: 1,
-    maxItems: optionInteger(invocation, "max.print", 99_999),
-    naPrint,
-    quote: false,
-  });
-  invocation.context.writeOutput({ stream: "stdout", text: `${text}\n` });
+  for (const node of invocation.parse(PRINT_COEFMAT_SOURCE).body) {
+    await invocation.evaluate(languageValue(node), frame);
+  }
   invocation.setResultVisibility("invisible");
   return x;
 }
@@ -50293,6 +50383,8 @@ async function builtinPrintTable(invocation: BuiltinInvocation): Promise<RValue>
     naPrint,
     quote,
     zeroPrint,
+    jointCells: true,
+    decimalMark: printDecimalMark(invocation),
   });
   invocation.context.writeOutput({
     stream: "stdout",
@@ -54368,6 +54460,8 @@ interface PrintOptions {
   readonly depth?: number;
   readonly context?: BuiltinInvocation["context"];
   readonly zeroPrint?: string;
+  /** Format all cells of a matrix or array together, as print.table() does. */
+  readonly jointCells?: boolean;
   /** The decimal mark from options(OutDec), used for printed doubles. */
   readonly decimalMark?: string | undefined;
 }
@@ -54855,21 +54949,39 @@ function formatPrintedMatrix(
   const leftAligned = value.type === "character" && !options.right;
   const align = (text: string, width: number): string =>
     leftAligned ? padDisplayEnd(text, width) : padDisplayStart(text, width);
-  const cells = Array.from({ length: columns }, (_, column) =>
-    value.type === "double" && !empty
-      ? printedNumericColumn(value, offset + column * totalRows, totalRows, options)
-      : value.type === "complex" && !empty
-        ? printedComplexColumn(value, offset + column * totalRows, totalRows, options)
-        : Array.from({ length: empty ? 0 : totalRows }, (_, row) => {
-            const index = offset + row + column * totalRows;
-            return value.type === "character" &&
-              isMissing(value, index) &&
-              !options.quote &&
-              !options.explicitNaPrint
-              ? "<NA>"
-              : printedAtom(value, index, options, true);
-          }),
+  // Tables format every cell together, as format() does, so all cells share one width.
+  const joint = options.jointCells === true && !empty;
+  const jointDoubles =
+    joint && value.type === "double"
+      ? printedNumericColumn(value, offset, columns * totalRows, options)
+      : undefined;
+  const separateCells = Array.from({ length: columns }, (_, column) =>
+    jointDoubles !== undefined
+      ? jointDoubles.slice(column * totalRows, (column + 1) * totalRows)
+      : value.type === "double" && !empty
+        ? printedNumericColumn(value, offset + column * totalRows, totalRows, options)
+        : value.type === "complex" && !empty
+          ? printedComplexColumn(value, offset + column * totalRows, totalRows, options)
+          : Array.from({ length: empty ? 0 : totalRows }, (_, row) => {
+              const index = offset + row + column * totalRows;
+              return value.type === "character" &&
+                isMissing(value, index) &&
+                !options.quote &&
+                !options.explicitNaPrint
+                ? "<NA>"
+                : printedAtom(value, index, options, true);
+            }),
   );
+  const jointWidth = joint
+    ? separateCells.reduce(
+        (width, column) =>
+          column.reduce((inner, cell) => Math.max(inner, ncharDisplayWidth(cell)), width),
+        0,
+      )
+    : 0;
+  const cells = joint
+    ? separateCells.map((column) => column.map((cell) => align(cell, jointWidth)))
+    : separateCells;
   const widths = cells.map((column, index) =>
     column.reduce(
       (width, cell) => Math.max(width, ncharDisplayWidth(cell)),
@@ -100433,6 +100545,8 @@ async function builtinSetClass(invocation: BuiltinInvocation): Promise<RValue> {
   );
   await invocation.assignBinding(environment, `.__C__${className}`, result);
   ensureS4ClassNamespaceTables(environment, invocation);
+  // GNU R returns the class generator invisibly.
+  invocation.setResultVisibility("invisible");
   return result;
 }
 
@@ -100627,9 +100741,13 @@ async function validateS4Object(
   }
   if (messages.length === 0) return logicalVector([1]);
   if (test) return characterVector(messages);
+  // GNU R numbers several problems and repeats the prefix on each line.
+  const prefix = `invalid class "${primaryClass}" object: `;
   throw new REvaluationError(
     "NRE2262",
-    `Invalid class '${primaryClass}' object: ${messages.join("; ")}`,
+    messages.length === 1
+      ? `${prefix}${messages[0]}`
+      : messages.map((message, index) => `${prefix}${index + 1}: ${message}`).join("\n"),
   );
 }
 

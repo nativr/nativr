@@ -33,9 +33,13 @@ const ignoredDirectoryNames = new Set([
   "test-results",
 ]);
 const ignoredDirectories = new Set(
-  ["apps/playground/public/assets", "packages/nativr/src/assets", "packages/parser/assets"].map(
-    normalizeRelativePath,
-  ),
+  [
+    "apps/playground/public/assets",
+    "apps/showcase/public/assets",
+    "packages/nativr/src/assets",
+    "packages/parser/assets",
+    "site",
+  ].map(normalizeRelativePath),
 );
 const ignoredFiles = new Set(["pnpm-lock.yaml"]);
 const sourceFiles = [];

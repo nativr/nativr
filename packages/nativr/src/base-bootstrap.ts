@@ -35,6 +35,10 @@ export const BASE_CLOSURE_NAMES = [
   "print.noquote",
   "format.pval",
   "print.htest",
+  "Ops.ordered",
+  "print.lm",
+  "print.summary.lm",
+  "print.logLik",
 ] as const;
 
 // Startup accepts closure literals only. Their bodies run at call time, so there

@@ -13,6 +13,8 @@ export default tseslint.config(
       "packages/parser/assets/**",
       "packages/nativr/assets/**",
       "apps/playground/public/assets/**",
+      "apps/showcase/public/assets/**",
+      "site/**",
     ],
   },
   eslint.configs.recommended,

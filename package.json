@@ -42,6 +42,8 @@
     "run:r:test": "node --test scripts/test/run-r.test.mjs",
     "project:test": "node --test scripts/test/project.test.mjs scripts/test/offline.test.mjs scripts/test/package-fixtures.test.mjs",
     "conformance:r": "node scripts/run-r-conformance.mjs",
+    "showcase:check": "node scripts/check-showcase-examples.mjs",
+    "site:build": "node scripts/build-site.mjs",
     "conformance:r:v2": "node scripts/run-r-conformance-v2.mjs",
     "conformance:r:v2:test": "node --test scripts/test/oracle-v2-snapshot.test.mjs",
     "oracle:discovery:test": "node --test scripts/test/rscript-discovery.test.mjs scripts/test/rscript-discovery-cli.test.mjs",
