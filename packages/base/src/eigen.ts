@@ -95,11 +95,16 @@ async function builtinEigen(invocation: BuiltinInvocation): Promise<RValue> {
       input.type !== "complex") ||
     isFactor(input)
   ) {
-    throw new RTypeMismatchError("NRT3282", "eigen() requires a square numeric matrix.");
+    throw new RTypeMismatchError(
+      "NRT3282",
+      input.type === "character"
+        ? "infinite or missing values in 'x'"
+        : "non-square matrix in 'eigen'",
+    );
   }
   const dimensions = vectorDimensions(input);
   if (dimensions === undefined || dimensions.length !== 2 || dimensions[0] !== dimensions[1]) {
-    throw new RTypeMismatchError("NRT3282", "eigen() requires a square numeric matrix.");
+    throw new RTypeMismatchError("NRT3282", "non-square matrix in 'eigen'");
   }
   const order = dimensions[0] ?? 0;
   if (order === 0) {
@@ -117,7 +122,7 @@ async function builtinEigen(invocation: BuiltinInvocation): Promise<RValue> {
         : (input.values[index] ?? Number.NaN);
     const imaginary = input.type === "complex" ? (input.imaginary[index] ?? Number.NaN) : 0;
     if (isMissing(input, index) || !Number.isFinite(real) || !Number.isFinite(imaginary)) {
-      throw new RTypeMismatchError("NRT3282", "infinite or missing values in 'x' are not allowed");
+      throw new RTypeMismatchError("NRT3282", "infinite or missing values in 'x'");
     }
     matrix[index] = real;
     if (complexMatrix !== undefined) complexMatrix[index] = complex(real, imaginary);

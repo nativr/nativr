@@ -229,7 +229,7 @@ import type { RColour } from "./colours.js";
 import { CONDITION_NUMBER_BUILTIN_SPECS } from "./condition-number.js";
 import { CONVOLUTION_BUILTIN_SPECS } from "./convolution.js";
 import { COR_TEST_BUILTIN_SPECS } from "./cor-test.js";
-import { builtinChiSquareTest } from "./chisq-test.js";
+import { builtinChiSquareTest, chiSquareTestAsset } from "./chisq-test-specs.js";
 import { DENSITY_BUILTIN_SPECS } from "./density.js";
 import { EIGEN_BUILTIN_SPECS, symmetricEigenDecomposition } from "./eigen.js";
 import { FACTOR_ANALYSIS_BUILTIN_SPECS, factorAnalysisAsset } from "./factor-analysis-specs.js";
@@ -312,6 +312,7 @@ export async function preloadBaseRuntimeAssets(): Promise<void> {
     arimaFitAsset,
     clusteringAsset,
     factorAnalysisAsset,
+    chiSquareTestAsset,
     filledContourAsset,
     noncentralStudentTAsset,
     md5Asset,
@@ -6096,53 +6097,6 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     { name: "x" },
     { name: "..." },
   ]),
-  withBuiltinFormals(
-    defineBuiltin(
-      "format.pval",
-      ["pv", "digits", "eps", "na.form", "..."],
-      "behavioral",
-      builtinFormatPval,
-    ),
-    [
-      { name: "pv" },
-      {
-        name: "digits",
-        defaultValue: callAst("max", [
-          { value: integerAst(1), span: SYNTHETIC_SPAN },
-          {
-            value: {
-              kind: "BinaryExpression",
-              operator: "-",
-              left: getOptionDefaultAst("digits"),
-              right: integerAst(2),
-              span: SYNTHETIC_SPAN,
-            },
-            span: SYNTHETIC_SPAN,
-          },
-        ]),
-      },
-      {
-        name: "eps",
-        defaultValue: {
-          kind: "SubsetExpression",
-          operator: "$",
-          target: { kind: "Identifier", name: ".Machine", span: SYNTHETIC_SPAN },
-          arguments: [
-            {
-              value: { kind: "Identifier", name: "double.eps", span: SYNTHETIC_SPAN },
-              span: SYNTHETIC_SPAN,
-            },
-          ],
-          span: SYNTHETIC_SPAN,
-        },
-      },
-      {
-        name: "na.form",
-        defaultValue: { kind: "StringLiteral", value: "NA", span: SYNTHETIC_SPAN },
-      },
-      { name: "..." },
-    ],
-  ),
   withBuiltinFormals(
     defineBuiltin("format.info", ["x", "digits", "nsmall"], "behavioral", builtinFormatInfo),
     [
@@ -27023,11 +26977,15 @@ async function builtinTry(invocation: BuiltinInvocation): Promise<RValue> {
     );
   }
   try {
-    return await invocation.errorBarrier(async () => invocation.force(expression.promise));
+    const result = await invocation.errorBarrier(async () =>
+      invocation.forceDetailed(expression.promise),
+    );
+    invocation.setResultVisibility(result.visible ? "visible" : "invisible");
+    return result.value;
   } catch (error) {
     if (!isCatchableCondition(error)) throw error;
     const condition = conditionValue(error);
-    const text = `Error : ${error.message}\n`;
+    const text = tryErrorText(condition, error.message, invocation);
     if (!silent) invocation.context.writeOutput({ stream: "stderr", text });
     invocation.setResultVisibility("invisible");
     return withAttribute(
@@ -27036,6 +26994,36 @@ async function builtinTry(invocation: BuiltinInvocation): Promise<RValue> {
       condition,
     );
   }
+}
+
+function signalledDirectlyInTry(call: RLanguage, invocation: BuiltinInvocation): boolean {
+  const callee = call.expression.kind === "CallExpression" ? call.expression.callee : undefined;
+  if (callee?.kind === "Identifier" && ["stop", "warning", "signalCondition"].includes(callee.name))
+    return true;
+  const enclosing = invocation.systemCall(0);
+  return (
+    enclosing.type === "language" &&
+    (enclosing.expression === call.expression ||
+      deparseAst(enclosing.expression) === deparseAst(call.expression))
+  );
+}
+
+/** try() reports "Error in <call> : ", moving long messages to an indented second line. */
+function tryErrorText(condition: RList, message: string, invocation: BuiltinInvocation): string {
+  const names = vectorNames(condition);
+  let call = condition.values[names?.indexOf("call") ?? -1];
+  // GNU R's try() is a closure, so a signal written directly in its expression belongs to the
+  // try() call. Here such a signal carries the enclosing frame's call or the bare signal call.
+  if (call?.type === "language" && signalledDirectlyInTry(call, invocation)) {
+    call = invocation.currentCall();
+  }
+  let shown: string | undefined;
+  if (call?.type === "language") shown = printedLanguageLines(call.expression)[0];
+  else if (call?.type === "symbol") shown = call.name;
+  if (shown === undefined) return `Error : ${message}\n`;
+  const firstLine = message.split("\n")[0] ?? "";
+  const wraps = 14 + ncharDisplayWidth(shown) + ncharDisplayWidth(firstLine) > 75;
+  return `Error in ${shown} : ${wraps ? "\n  " : ""}${message}\n`;
 }
 
 async function builtinTryCatch(invocation: BuiltinInvocation): Promise<RValue> {
@@ -38501,7 +38489,7 @@ async function builtinMath(
     "Math",
   );
   if (groupDispatched !== undefined) return groupDispatched;
-  const input = requireNumeric(value, operation);
+  const input = requireMathNumeric(value);
   invocation.context.allocate(input.length);
   if (input.type === "complex") {
     if (operation === "abs") {
@@ -38568,7 +38556,7 @@ async function builtinSign(invocation: BuiltinInvocation): Promise<RValue> {
     "Math",
   );
   if (groupDispatched !== undefined) return groupDispatched;
-  const input = requireNumeric(value, "sign");
+  const input = requireMathNumeric(value);
   if (input.type === "complex") {
     throw new RUnsupportedFeatureError("NRU6254", "sign() for complex values is not implemented.");
   }
@@ -38601,7 +38589,7 @@ async function builtinRound(invocation: BuiltinInvocation): Promise<RValue> {
   );
   if (groupDispatched !== undefined) return groupDispatched;
   if (dots.length > 0) throw new REvaluationError("NRE2101", "Unused argument in round().");
-  const input = requireNumeric(value, "round");
+  const input = requireMathNumeric(value);
   const digitsArgument = matched.get("digits");
   const digitsValue =
     digitsArgument === undefined || digitsArgument.promise.missing
@@ -38757,7 +38745,7 @@ async function builtinSignif(invocation: BuiltinInvocation): Promise<RValue> {
   if (isFactor(value)) {
     throw new RTypeMismatchError("NRT3330", "'signif' not meaningful for factors.");
   }
-  const input = requireNumeric(value, "signif");
+  const input = requireMathNumeric(value);
   const digitsArgument = matched.get("digits");
   const digitsValue =
     digitsArgument === undefined || digitsArgument.promise.missing
@@ -38877,7 +38865,7 @@ function builtinIntegralRounding(
   if (isFactor(value)) {
     throw new RTypeMismatchError(errorCode, `${operation} factor.`);
   }
-  const input = requireNumeric(value, operation);
+  const input = requireMathNumeric(value);
   if (input.type === "complex") {
     throw new RTypeMismatchError(errorCode, `${operation} complex.`);
   }
@@ -38931,7 +38919,7 @@ async function builtinPiTrigonometric(
   if (isFactor(value)) {
     throw new RTypeMismatchError("NRT3460", `${operation} not meaningful for factors`);
   }
-  const input = requireNumeric(value, operation);
+  const input = requireMathNumeric(value);
   if (input.type === "complex") {
     throw new RTypeMismatchError("NRT3460", "unimplemented complex function");
   }
@@ -38984,7 +38972,7 @@ async function builtinHyperbolic(
   if (isFactor(value)) {
     throw new RTypeMismatchError("NRT3313", `'${operation}' is not meaningful for factors.`);
   }
-  const input = requireNumeric(value, operation);
+  const input = requireMathNumeric(value);
   invocation.context.allocate(input.length);
   if (input.type === "complex") {
     const real = new Float64Array(input.length);
@@ -39072,7 +39060,7 @@ async function builtinInverseHyperbolic(
   if (isFactor(value)) {
     throw new RTypeMismatchError("NRT3313", `'${operation}' is not meaningful for factors.`);
   }
-  const input = requireNumeric(value, operation);
+  const input = requireMathNumeric(value);
   invocation.context.allocate(input.length);
   if (input.type === "complex") {
     const real = new Float64Array(input.length);
@@ -39124,7 +39112,7 @@ async function builtinInverseTrigonometric(
   if (isFactor(value)) {
     throw new RTypeMismatchError("NRT3430", `'${operation}' not meaningful for factors`);
   }
-  const input = requireNumeric(value, operation);
+  const input = requireMathNumeric(value);
   invocation.context.allocate(input.length);
   if (input.type === "complex") {
     const real = new Float64Array(input.length);
@@ -39490,7 +39478,7 @@ async function logGammaValue(
   if (isFactor(value)) {
     throw new RTypeMismatchError("NRT3448", "'lgamma' not meaningful for factors.");
   }
-  const input = requireNumeric(value, "lgamma");
+  const input = requireMathNumeric(value);
   if (input.type === "complex") {
     throw new RTypeMismatchError("NRT3448", "unimplemented complex function");
   }
@@ -39529,7 +39517,7 @@ async function builtinGamma(invocation: BuiltinInvocation): Promise<RValue> {
   if (isFactor(value)) {
     throw new RTypeMismatchError("NRT3451", "'gamma' not meaningful for factors.");
   }
-  const input = requireNumeric(value, "gamma");
+  const input = requireMathNumeric(value);
   if (input.type === "complex") {
     throw new RTypeMismatchError("NRT3451", "unimplemented complex function");
   }
@@ -39612,7 +39600,7 @@ async function builtinTrigonometric(
       `'${operation}' is not meaningful for factors.`,
     );
   }
-  const input = requireNumeric(value, operation);
+  const input = requireMathNumeric(value);
   invocation.context.allocate(input.length);
   if (input.type === "complex") {
     const real = new Float64Array(input.length);
@@ -39800,9 +39788,8 @@ type LogOperation = "natural" | "base10" | "base2" | "onePlus";
 async function builtinLog(invocation: BuiltinInvocation, operation: LogOperation): Promise<RValue> {
   const parameterNames = operation === "natural" ? ["x", "base"] : ["x"];
   const matched = await matchExact(invocation, parameterNames);
-  const input = requireNumeric(
+  const input = requireMathNumeric(
     required(matched, "x", operation === "natural" ? "log" : operation),
-    operation,
   );
   const baseValue = matched.get("base");
   const base = baseValue === undefined ? undefined : requireNumeric(baseValue, "log");
@@ -39888,7 +39875,7 @@ async function builtinLog(invocation: BuiltinInvocation, operation: LogOperation
 async function builtinExp(invocation: BuiltinInvocation, oneLess: boolean): Promise<RValue> {
   const matched = await matchExact(invocation, ["x"]);
   const call = oneLess ? "expm1" : "exp";
-  const input = requireNumeric(required(matched, "x", call), call);
+  const input = requireMathNumeric(required(matched, "x", call));
   invocation.context.allocate(input.length);
   if (input.type === "complex") {
     const real = new Float64Array(input.length);
@@ -49120,7 +49107,15 @@ async function builtinFormatDefault(invocation: BuiltinInvocation): Promise<RVal
           ...(scientific === undefined ? {} : { scientific }),
           ...(decimalMark === undefined ? {} : { decimalMark }),
         })
-      : undefined;
+      : input.type === "complex"
+        ? printedComplexColumn(input, 0, input.length, {
+            ...DEFAULT_PRINT_OPTIONS,
+            digits,
+            scipen,
+            ...(scientific === undefined ? {} : { scientific }),
+            decimalMark: decimalMark ?? printDecimalMark(invocation),
+          })
+        : undefined;
   const ungrouped = Array.from({ length: input.length }, (_, index) => {
     invocation.context.checkpoint();
     if (isMissing(input, index)) {
@@ -49296,97 +49291,6 @@ function formatNumericValues(
     context: invocation.context,
   });
   return decimalMark === "." ? result : result.map((text) => text.replace(".", decimalMark));
-}
-
-async function builtinFormatPval(invocation: BuiltinInvocation): Promise<RCharacterVector> {
-  const { matched } = await matchBuiltinArguments(invocation, [
-    "pv",
-    "digits",
-    "eps",
-    "na.form",
-    "...",
-  ]);
-  const force = async (name: string): Promise<RValue | undefined> => {
-    const argument = matched.get(name);
-    return argument === undefined || argument.promise.missing
-      ? undefined
-      : invocation.force(argument.promise);
-  };
-  const input = await force("pv");
-  if (input === undefined || (input.type !== "integer" && input.type !== "double")) {
-    throw new RTypeMismatchError("NRT3392", "'pv' must be a numeric vector");
-  }
-  const digitsValue = await force("digits");
-  const digits =
-    digitsValue === undefined
-      ? Math.max(1, optionInteger(invocation, "digits", 7) - 2)
-      : Math.trunc(numericScalar(digitsValue, "digits"));
-  if (!Number.isFinite(digits) || digits < 1 || digits > 22) {
-    throw new RTypeMismatchError("NRT3392", "invalid 'digits' argument");
-  }
-  const epsValue = await force("eps");
-  const eps = epsValue === undefined ? Number.EPSILON : numericScalar(epsValue, "eps");
-  if (!Number.isFinite(eps) || eps < 0) {
-    throw new RTypeMismatchError("NRT3392", "invalid 'eps' argument");
-  }
-  const naFormValue = await force("na.form");
-  const naForm = naFormValue === undefined ? "NA" : characterScalar(naFormValue, "na.form");
-  const finite = Array.from({ length: input.length }, (_, index) => numberAt(input, index)).filter(
-    (value, index) => !isMissing(input, index) && Number.isFinite(value) && value >= eps,
-  );
-  const fixed = finite.filter((value) => {
-    const exponent = value === 0 ? 0 : Math.floor(Math.log10(Math.abs(value)));
-    return exponent >= -3 && exponent < digits;
-  });
-  const fixedDigits =
-    fixed.length === 0
-      ? 0
-      : Math.max(
-          0,
-          digits - 1 - Math.min(...fixed.map((value) => Math.floor(Math.log10(Math.abs(value))))),
-        );
-  const threshold = formatPvalThreshold(eps);
-  const raw = Array.from({ length: input.length }, (_, index) => {
-    invocation.context.checkpoint();
-    if (isMissing(input, index) || Number.isNaN(numberAt(input, index))) return naForm;
-    const value = numberAt(input, index);
-    if (value < eps) return `<${threshold}`;
-    if (!Number.isFinite(value)) return value === Infinity ? "Inf" : "-Inf";
-    const exponent = value === 0 ? 0 : Math.floor(Math.log10(Math.abs(value)));
-    if (exponent < -3 || exponent >= digits) return formatPvalScientific(value, digits);
-    return value.toFixed(fixedDigits);
-  });
-  const ordinaryWidth = Math.max(
-    0,
-    ...raw
-      .filter((entry) => entry !== naForm && !entry.startsWith("<"))
-      .map((entry) => entry.length),
-  );
-  const output = raw.map((entry) =>
-    entry === "Inf" || entry === "-Inf" ? entry.padStart(ordinaryWidth) : entry,
-  );
-  invocation.context.allocate(output.length);
-  const result = characterVector(output);
-  const names = vectorNames(input);
-  return names === undefined ? result : withNames(result, names);
-}
-
-function formatPvalScientific(value: number, digits: number): string {
-  const [coefficient = "0", rawExponent = "0"] = value.toExponential(digits - 1).split("e");
-  const compactCoefficient = coefficient.replace(/(?:\.0+|(?<=\.[0-9]*[1-9])0+)$/u, "");
-  const exponent = Number(rawExponent);
-  const sign = exponent < 0 ? "-" : "+";
-  return `${compactCoefficient}e${sign}${Math.abs(exponent).toString().padStart(2, "0")}`;
-}
-
-function formatPvalThreshold(eps: number): string {
-  if (eps === 0) return "0";
-  const exponent = Math.floor(Math.log10(Math.abs(eps)));
-  if (exponent <= -4 || exponent >= 4) {
-    const coefficient = Number((eps / 10 ** exponent).toPrecision(1));
-    return `${coefficient}e${exponent >= 0 ? "+" : ""}${exponent}`;
-  }
-  return Number(eps.toPrecision(1)).toString();
 }
 
 async function builtinFormatInfo(invocation: BuiltinInvocation): Promise<RValue> {
@@ -50249,6 +50153,7 @@ function printOptions(
     right,
     width,
     scipen: optionInteger(invocation, "scipen", 0),
+    decimalMark: printDecimalMark(invocation),
     deparseCutoff: Math.max(20, Math.min(500, optionInteger(invocation, "deparse.cutoff", 60))),
     environmentLabel: (environment) => printedEnvironmentLabel(invocation, environment),
     explicitNaPrint: matched.has("na.print"),
@@ -50484,24 +50389,8 @@ async function builtinCaptureOutput(invocation: BuiltinInvocation): Promise<RVal
   try {
     for (const expression of expressions) {
       const result = await invocation.forceDetailed(expression.promise);
-      if (result.visible) {
-        const text = formatPrintedValue(result.value, {
-          digits: optionInteger(invocation, "digits", 7),
-          gap: 1,
-          maxItems: optionInteger(invocation, "max.print", 99_999),
-          naPrint: "NA",
-          quote: true,
-          width: optionInteger(invocation, "width", 80),
-          scipen: optionInteger(invocation, "scipen", 0),
-          deparseCutoff: Math.max(
-            20,
-            Math.min(500, optionInteger(invocation, "deparse.cutoff", 60)),
-          ),
-          environmentLabel: (environment) => printedEnvironmentLabel(invocation, environment),
-          context: invocation.context,
-        });
-        invocation.context.writeOutput({ stream: "stdout", text: `${text}\n` });
-      }
+      // Visible values are printed with print(), so S3 and S4 methods apply as at top level.
+      if (result.visible) await invokeBaseCallable(invocation, "print", [{ value: result.value }]);
     }
     captured = [...frame.chunks];
   } catch (error) {
@@ -54479,6 +54368,8 @@ interface PrintOptions {
   readonly depth?: number;
   readonly context?: BuiltinInvocation["context"];
   readonly zeroPrint?: string;
+  /** The decimal mark from options(OutDec), used for printed doubles. */
+  readonly decimalMark?: string | undefined;
 }
 
 const DEFAULT_PRINT_OPTIONS: PrintOptions = {
@@ -54838,14 +54729,16 @@ function formatPrintedAtomic(value: AtomicVector, options: PrintOptions): string
   const tokens =
     value.type === "double"
       ? printedNumericColumn(value, 0, limit, options)
-      : Array.from({ length: limit }, (_, index) =>
-          value.type === "character" &&
-          isMissing(value, index) &&
-          !options.quote &&
-          !options.explicitNaPrint
-            ? "<NA>"
-            : printedAtom(value, index, options, true),
-        );
+      : value.type === "complex" && !isFactor(value)
+        ? printedComplexColumn(value, 0, limit, options)
+        : Array.from({ length: limit }, (_, index) =>
+            value.type === "character" &&
+            isMissing(value, index) &&
+            !options.quote &&
+            !options.explicitNaPrint
+              ? "<NA>"
+              : printedAtom(value, index, options, true),
+          );
   const namesAttribute = value.attributes.get("names") ?? validatedDimensionNames(value)?.values[0];
   const names = storedNames
     ?.slice(0, limit)
@@ -54885,11 +54778,13 @@ function formatPrintedAtomic(value: AtomicVector, options: PrintOptions): string
           .map((name) => `${padDisplayStart(name, width)}${separator}`)
           .join(""),
       );
+      // Named complex values, unlike other atomic types, carry no trailing gap.
+      const trailing = value.type === "complex" ? "" : separator;
       append(
         tokens
           .slice(start, start + count)
-          .map((token) => `${padDisplayStart(token, width)}${separator}`)
-          .join(""),
+          .map((token) => padDisplayStart(token, width))
+          .join(separator) + trailing,
       );
     }
   } else {
@@ -54963,15 +54858,17 @@ function formatPrintedMatrix(
   const cells = Array.from({ length: columns }, (_, column) =>
     value.type === "double" && !empty
       ? printedNumericColumn(value, offset + column * totalRows, totalRows, options)
-      : Array.from({ length: empty ? 0 : totalRows }, (_, row) => {
-          const index = offset + row + column * totalRows;
-          return value.type === "character" &&
-            isMissing(value, index) &&
-            !options.quote &&
-            !options.explicitNaPrint
-            ? "<NA>"
-            : printedAtom(value, index, options, true);
-        }),
+      : value.type === "complex" && !empty
+        ? printedComplexColumn(value, offset + column * totalRows, totalRows, options)
+        : Array.from({ length: empty ? 0 : totalRows }, (_, row) => {
+            const index = offset + row + column * totalRows;
+            return value.type === "character" &&
+              isMissing(value, index) &&
+              !options.quote &&
+              !options.explicitNaPrint
+              ? "<NA>"
+              : printedAtom(value, index, options, true);
+          }),
   );
   const widths = cells.map((column, index) =>
     column.reduce(
@@ -55079,6 +54976,7 @@ function printedNumericColumn(
   }
   const scientific = options.scientific ?? fixedWidth > scientificWidth + (options.scipen ?? 0);
   if (!scientific) decimalPlaces = Math.max(decimalPlaces, options.minimumFractionDigits ?? 0);
+  const mark = options.decimalMark ?? ".";
   return Array.from({ length }, (_, row) => {
     const index = offset + row;
     const numeric = value.values[index] ?? 0;
@@ -55094,12 +54992,47 @@ function printedNumericColumn(
         coefficient = coefficient.slice(0, significantDigits);
       }
       coefficient = coefficient.padStart(significantDigits, "0");
-      const fraction = significantDigits > 1 ? `.${coefficient.slice(1)}` : "";
+      const fraction = significantDigits > 1 ? `${mark}${coefficient.slice(1)}` : "";
       return `${sign}${coefficient[0]}${fraction}e${exponent < 0 ? "-" : "+"}${Math.abs(exponent).toString().padStart(2, "0")}`;
     }
     coefficient = coefficient.padStart(decimalPlaces + 1, "0");
-    return `${sign}${decimalPlaces === 0 ? coefficient : `${coefficient.slice(0, -decimalPlaces)}.${coefficient.slice(-decimalPlaces)}`}`;
+    return `${sign}${decimalPlaces === 0 ? coefficient : `${coefficient.slice(0, -decimalPlaces)}${mark}${coefficient.slice(-decimalPlaces)}`}`;
   });
+}
+
+/**
+ * Format complex values as print() does: the real parts and the absolute imaginary parts are
+ * each formatted as one numeric column and padded to a common width.
+ */
+function printedComplexColumn(
+  value: RComplexVector,
+  offset: number,
+  length: number,
+  options: PrintOptions,
+): string[] {
+  const present: number[] = [];
+  for (let row = 0; row < length; row += 1) {
+    if (!isMissing(value, offset + row)) present.push(offset + row);
+  }
+  const part = (read: (index: number) => number): string[] =>
+    printedNumericColumn(doubleVector(present.map(read)), 0, present.length, {
+      ...options,
+      minimumFractionDigits: 0,
+    });
+  const reals = part((index) => value.real[index] ?? 0);
+  const imaginaries = part((index) => Math.abs(value.imaginary[index] ?? 0));
+  const realWidth = reals.reduce((width, text) => Math.max(width, text.length), 0);
+  const imaginaryWidth = imaginaries.reduce((width, text) => Math.max(width, text.length), 0);
+  const shown = new Map<number, string>();
+  present.forEach((index, position) => {
+    const imaginary = value.imaginary[index] ?? 0;
+    const sign = imaginary < 0 ? "-" : "+";
+    shown.set(
+      index,
+      `${(reals[position] ?? "").padStart(realWidth)}${sign}${(imaginaries[position] ?? "").padStart(imaginaryWidth)}i`,
+    );
+  });
+  return Array.from({ length }, (_, row) => shown.get(offset + row) ?? options.naPrint);
 }
 
 /** Round an IEEE-754 value to a decimal coefficient using ties to even. */
@@ -55246,6 +55179,7 @@ function formatPrintedDataFrame(value: RList, options: PrintOptions): string {
     if (column.type === "double" && !isFactor(column)) {
       return printedNumericColumn(column, 0, rowCount, options);
     }
+    if (column.type === "complex") return printedComplexColumn(column, 0, rowCount, options);
     return Array.from({ length: rowCount }, (_, row) =>
       isMissing(column, row) && (column.type === "character" || isFactor(column))
         ? "<NA>"
@@ -55291,8 +55225,20 @@ function printedAtom(
   if (options.zeroPrint !== undefined && numericZero) {
     return options.zeroPrint;
   }
-  if (value.type === "double") return formatPrintNumber(value.values[index] ?? 0, options.digits);
-  return stringAt(value, index);
+  if (value.type === "double") {
+    const text = formatPrintNumber(value.values[index] ?? 0, options.digits);
+    return options.decimalMark === undefined ? text : text.replace(".", options.decimalMark);
+  }
+  const text = stringAt(value, index);
+  return value.type === "complex" && options.decimalMark !== undefined
+    ? text.replaceAll(".", options.decimalMark)
+    : text;
+}
+
+function printDecimalMark(invocation: BuiltinInvocation): string | undefined {
+  const mark = optionsState(invocation).get("OutDec");
+  const text = mark?.type === "character" ? mark.values[0] : undefined;
+  return text === undefined || text === null || text === "." ? undefined : text;
 }
 
 function formatPrintNumber(value: number, digits: number): string {
@@ -101128,6 +101074,7 @@ async function builtinShow(invocation: BuiltinInvocation): Promise<RValue> {
     quote: true,
     width: optionInteger(invocation, "width", 80),
     scipen: optionInteger(invocation, "scipen", 0),
+    decimalMark: printDecimalMark(invocation),
     deparseCutoff: Math.max(20, Math.min(500, optionInteger(invocation, "deparse.cutoff", 60))),
     environmentLabel: (environment) => printedEnvironmentLabel(invocation, environment),
     context: invocation.context,
@@ -102984,6 +102931,21 @@ function required(values: ReadonlyMap<string, RValue>, name: string, _call: stri
   const value = values.get(name);
   if (value === undefined) {
     throw new REvaluationError("NRE2103", `argument "${name}" is missing, with no default`);
+  }
+  return value;
+}
+
+/** Math group functions share one message for non-numeric input. */
+function requireMathNumeric(value: RValue): NumericVector {
+  if (
+    value.type !== "logical" &&
+    value.type !== "integer" &&
+    value.type !== "double" &&
+    value.type !== "complex"
+  ) {
+    throw new RTypeMismatchError("NRT3102", "non-numeric argument to mathematical function", {
+      details: { type: value.type },
+    });
   }
   return value;
 }

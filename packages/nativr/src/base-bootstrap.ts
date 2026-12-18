@@ -33,6 +33,8 @@ export const BASE_CLOSURE_NAMES = [
   "c.difftime",
   "format.factor",
   "print.noquote",
+  "format.pval",
+  "print.htest",
 ] as const;
 
 // Startup accepts closure literals only. Their bodies run at call time, so there

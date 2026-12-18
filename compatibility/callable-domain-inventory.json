@@ -3,16 +3,16 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.535.0",
+  "semanticProfileVersion": "0.536.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24 ucrt)",
     "platform": "x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "997667cc1e51ff67ceffff8c804e3ccdf9164a2cbf45c2f9de35ec1b50fb88d4",
+    "capabilities": "8a3121d8892d8d0c3b2d0f9654de716486e89eaae3c798c0897e18f8286f1cb9",
     "surface": "3a2af094ee0274c49ca7bb2c90ce12a2e179ea986b01ee9c69b2c60e89ef7c8e",
-    "foundation": "2eebbd0844771d5522cc4cbe310602ed21f4e4e9f3bca309bcfeaee96176e407",
+    "foundation": "6dc2cc10f47cb8ef649505ae5f3d43085de056ac8cc7a4ada690977e04f5e7b2",
     "oracleV2": "f671d738ab52d9e8db409df9e77194cf3f13621e9e27776acc58ef32cd1ec2ac",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
@@ -44,17 +44,17 @@
     "Completion is projected from reviewed candidate reports. Adaptation prose alone cannot exclude browser-meaningful behavior."
   ],
   "totals": {
-    "callableBindings": 2661,
+    "callableBindings": 2662,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
-    "registeredBindings": 1401,
+    "registeredBindings": 1402,
     "qualifiedOverlaps": 1265,
-    "registeredOutsideExportSnapshot": 136,
+    "registeredOutsideExportSnapshot": 137,
     "classifiedBindings": 1358,
-    "classificationPendingBindings": 1303,
+    "classificationPendingBindings": 1304,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
-    "incompleteBindings": 2661,
+    "incompleteBindings": 2662,
     "incompleteDomains": 13
   },
   "domains": [
@@ -19588,6 +19588,17 @@
         "Hexmode construction, conversion, class dispatch, bitwise/subset behavior and display boundaries require complete binding-specific evidence.",
         "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
       ]
+    },
+    {
+      "binding": "base::print.htest",
+      "reference": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
     },
     {
       "binding": "base::print.libraryIQR",

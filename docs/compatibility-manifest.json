@@ -2,8 +2,8 @@
   "nativrVersion": "0.1.1",
   "protocolVersion": 1,
   "targetRVersion": "4.6.1",
-  "semanticProfileVersion": "0.535.0",
-  "languageSubsetVersion": "0.535.0",
+  "semanticProfileVersion": "0.536.0",
+  "languageSubsetVersion": "0.536.0",
   "syntax": {
     "literals": "supported",
     "assignment": "supported",
@@ -809,7 +809,6 @@
         { "name": "formatC", "compatibility": "behavioral" },
         { "name": "prettyNum", "compatibility": "behavioral" },
         { "name": "format", "compatibility": "behavioral" },
-        { "name": "format.pval", "compatibility": "behavioral" },
         { "name": "format.info", "compatibility": "behavioral" },
         { "name": "format.default", "compatibility": "behavioral" },
         { "name": "format.data.frame", "compatibility": "behavioral" },
@@ -1084,7 +1083,9 @@
         { "name": "Summary.difftime", "compatibility": "behavioral" },
         { "name": "c.difftime", "compatibility": "behavioral" },
         { "name": "format.factor", "compatibility": "behavioral" },
-        { "name": "print.noquote", "compatibility": "behavioral" }
+        { "name": "print.noquote", "compatibility": "behavioral" },
+        { "name": "format.pval", "compatibility": "behavioral" },
+        { "name": "print.htest", "compatibility": "behavioral" }
       ],
       "bindings": []
     },

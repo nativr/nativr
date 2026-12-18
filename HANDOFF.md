@@ -4,16 +4,58 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 17 December 2026. The source reports semantic profile **0.535.0** and targets
+Linux snapshot of 17 December 2026. The source reports semantic profile **0.536.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
 
+## Profile 0.536.0 on 17 December 2026
+
+This profile makes error text and printed output that package examples show match R. See the
+[contract section](docs/compatibility-contract.md#error-text-test-printing-and-numeric-display-in-profile-05360)
+for the semantics and the seven new foundation cases. In summary:
+
+- `try()` names the signalling call, wraps long messages and keeps visibility. Subsetting, Math and
+  `eigen()` errors use R's messages.
+- `format.pval()` moved from TypeScript to an R closure, and `print.htest()` was added. `t.test()`
+  confidence intervals no longer subtract `mu`, which was a real numeric bug.
+- `capture.output()` prints through `print()`, so methods apply.
+- Complex vectors print with shared real and imaginary columns, and `options(OutDec)` applies to
+  printing.
+- `chisq.test()` moved into a preloaded chunk, as factor analysis did, so the Worker has room again.
+
+The working tree was also consolidated. `/srv/storage/nativr` is now the git checkout and builds in
+place, and the former Linux copy, GitHub clone and log folders beside it were removed.
+
+withr's examples now match R in more places. Its `with_options` example matches once `OutDec`
+prints. Of the remaining withr mismatches, some are host-environment warnings from the oracle
+(`LC_ALL=C` language, locales that cannot be set). Others are known adaptations: temporary paths and
+the `EUR` currency symbol. `defer.Rd` still needs exit finalizers when the script ends, and
+`quit()`.
+
+### Verification of profile 0.536.0
+
+- `node scripts/run-conformance.mjs`: 2,308 of 2,308 checked-in cases passed. Foundation has 2,285
+  entries, seven of them new.
+- `pnpm check` passed every stage. Vitest: 4,310 passed and 98 skipped across 197 files, after the
+  bootstrap source hash was updated. The Worker is at **731.6 KiB of 734.0 KiB**.
+- `NATIVR_E2E_SKIP_BUILD=1 pnpm test:e2e --workers=1` passed the 10 Chromium and Firefox tests.
+- `node scripts/run-r-conformance-v2.mjs` passed 887 of 891. The four failures are the same
+  oracle-installation cases as before.
+- Ledger order matters: build, `capabilities:render`, then `compatibility:report` (it reads the
+  manifest), then `inventory:render`, `status:render` and `completion:report`.
+
+### Next steps
+
+1. `as.character()`, `paste()` and `toString()` ignore `OutDec`. R applies it there too.
+2. Spearman and Kendall `cor.test()` stop with `NRU6202`. Add the rank-test path in R.
+3. `polyroot()`, `digamma()`, `trigamma()` and `quit()` are missing. `D()` can emit `digamma`.
+4. Continue with next steps 1 to 5 of profile 0.535.0 below.
+
 ## Profile 0.535.0 on 17 December 2026
 
-Profile 0.534.0 was merged to GitHub `main` as `8a473b3` (pull request #1). GitHub Actions is
-disabled on the repository, so no CI ran there. Profile 0.535.0 is proposed as a second branch and
-pull request.
+Profile 0.534.0 was merged to GitHub `main` as `8a473b3` (pull request #1), and profile 0.535.0 as
+`e9b7d81` (pull request #2). GitHub Actions is disabled on the repository, so no CI ran there.
 
 This profile closes next steps 2 and 3 of profile 0.534.0 and the date-time printing domain. See the
 [contract section](docs/compatibility-contract.md#callbacks-deparse-printing-and-date-time-arithmetic-in-profile-05350)
@@ -101,12 +143,11 @@ as `clustering-specs.ts` does). The Worker measured 731.0 KiB.
 
 The default shell has Node 20, no pnpm and R 4.5.3. Source `~/.cache/nativr-toolchains/env.sh` for
 Node 24.14.0, a `pnpm` 11.17.0 wrapper and `NATIVR_RSCRIPT` pointing to a GNU R 4.6.1 oracle
-extracted from the Ubuntu 24.04 `r-base-core` package. The source tree's `node_modules` is a Windows
-install. Build and test in the Linux copy `/srv/storage/nativr-linux-work` after an rsync that
-excludes `node_modules`, `dist`, `.tmp` and `.git`. That copy has its own frozen install and the
-pinned elementary Wasm under `.tmp/elementary`. Helper scripts in `~/.cache/nativr-toolchains/bin`
-are `nr-build` (sync plus package bundle), `nr-case ID[,ID]` (build plus focused oracle cases),
-`nr-eval 'code'` and `r461 'code'`.
+extracted from the Ubuntu 24.04 `r-base-core` package. `/srv/storage/nativr` is the single working
+tree: the git checkout, its frozen Linux install (pnpm store in `.pnpm-store`), the pinned
+elementary Wasm under `.tmp/elementary` and scratch logs under `.tmp/logs`. Build and test there in
+place. Helper scripts in `~/.cache/nativr-toolchains/bin` are `nr-build` (package bundle),
+`nr-case ID[,ID]` (build plus focused oracle cases), `nr-eval 'code'` and `r461 'code'`.
 
 ### Verification of profile 0.534.0
 
