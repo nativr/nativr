@@ -106,8 +106,8 @@ for the semantics and the 19 new foundation cases. In summary:
    one missing flag per element.
 5. Continue the earlier package backlog. Start with the repeatable numDeriv `tests/hessian01.R`
    output.
-6. The published npm package and `examples/browser-repl.html` are still 0.1.1 from July 2026. A
-   release needs an explicit request and a human-authored version commit merged by pull request.
+6. Release 0.2.0 of `@nativr/nativr` (and 0.1.0 of `@nativr/package-tools`) is prepared on the
+   `release-0.2.0` branch. Publication runs through the Release workflow once GitHub Actions is on.
 
 ## Profile 0.534.0 on 17 December 2026
 

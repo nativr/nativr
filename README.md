@@ -125,9 +125,9 @@ this small demo; production applications normally use the Worker-first default.
 <pre id="output">Loading NativR...</pre>
 
 <script type="module">
-  import { createR } from "https://cdn.jsdelivr.net/npm/@nativr/nativr@0.1.1/dist/index.js";
+  import { createR } from "https://cdn.jsdelivr.net/npm/@nativr/nativr@0.2.0/dist/index.js";
 
-  const cdn = "https://cdn.jsdelivr.net/npm/@nativr/nativr@0.1.1/dist/";
+  const cdn = "https://cdn.jsdelivr.net/npm/@nativr/nativr@0.2.0/dist/";
   const r = await createR({
     execution: "inline",
     assets: {
