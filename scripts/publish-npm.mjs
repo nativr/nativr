@@ -52,7 +52,12 @@ for (const entry of packages) {
   console.log(`${dryRun ? "Would publish" : "Publishing"} ${spec} with provenance.`);
   await run(
     npm,
-    ["publish", "--access", "public", ...(dryRun ? ["--dry-run"] : ["--provenance"])],
+    [
+      "publish",
+      "--access",
+      "public",
+      ...(dryRun ? ["--dry-run"] : ["--provenance", "--loglevel", "verbose"]),
+    ],
     { cwd: entry.directory },
   );
 }
