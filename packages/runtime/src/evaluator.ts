@@ -159,6 +159,7 @@ import {
   subsetCoordinateMatrix,
   subsetDimensions,
   subsetVector,
+  notSubsettableMessage,
 } from "./subset.js";
 import type {
   BuiltinCallArgument,
@@ -2234,7 +2235,7 @@ export class Evaluator {
           }
           if (target.type === "environment") {
             if (node.operator !== "[[") {
-              throw new RTypeMismatchError("NRT3306", "Environment extraction requires [[ or $.");
+              throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
             }
             const positional = node.arguments.filter((argument) => argument.name === undefined);
             if (positional.length !== 1 || positional[0]?.value === undefined) {
@@ -2333,13 +2334,9 @@ export class Evaluator {
             };
           }
           if (!isVector(target) && target.type !== "pairlist") {
-            throw new RTypeMismatchError(
-              "NRT3306",
-              "Subsetting requires an atomic vector, list, or pairlist.",
-              {
-                details: { type: target.type },
-              },
-            );
+            throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target), {
+              details: { type: target.type },
+            });
           }
           const positional = node.arguments.filter((argument) => argument.name === undefined);
           const namedDrop = node.arguments.find((argument) => argument.name === "drop");
@@ -2892,7 +2889,7 @@ export class Evaluator {
     }
     if (operation.target.type === "environment") {
       if (operation.operator !== "[[") {
-        throw new RTypeMismatchError("NRT3306", "Environment extraction requires [[ or $.");
+        throw new RTypeMismatchError("NRT3306", notSubsettableMessage(operation.target));
       }
       const binding = operation.target.bindings.get(environmentSubscriptName(operation.index));
       return binding === undefined ? R_NULL : this.#force(binding, context);
@@ -8806,10 +8803,7 @@ function environmentSubscriptName(value: RValue): string {
     isMissing(value, 0) ||
     (value.values[0] ?? "").length === 0
   ) {
-    throw new RTypeMismatchError(
-      "NRT3305",
-      "An environment subscript must be one non-missing character name.",
-    );
+    throw new RTypeMismatchError("NRT3305", "wrong arguments for subsetting an environment");
   }
   return value.values[0] ?? "";
 }

@@ -161,10 +161,10 @@ async function builtinTTestDefault(invocation: BuiltinInvocation): Promise<RValu
   const critical = studentTQuantile(probability, degrees) * standardError;
   const interval =
     alternative === "less"
-      ? [Number.NEGATIVE_INFINITY, center - mu + critical]
+      ? [Number.NEGATIVE_INFINITY, center + critical]
       : alternative === "greater"
-        ? [center - mu - critical, Number.POSITIVE_INFINITY]
-        : [center - mu - critical, center - mu + critical];
+        ? [center - critical, Number.POSITIVE_INFINITY]
+        : [center - critical, center + critical];
   const dataName =
     yArgument === undefined
       ? argumentLabel(xArgument, "x")
@@ -178,7 +178,9 @@ async function builtinTTestDefault(invocation: BuiltinInvocation): Promise<RValu
         doubleVector([pValue]),
         withAttribute(doubleVector(interval), "conf.level", doubleVector([confidence])),
         estimate,
-        withNames(doubleVector([mu]), [y === undefined ? "mean" : "difference in means"]),
+        withNames(doubleVector([mu]), [
+          paired ? "mean difference" : y === undefined ? "mean" : "difference in means",
+        ]),
         doubleVector([standardError]),
         characterVector([alternative]),
         characterVector([method]),

@@ -1,10 +1,10 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.535.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.536.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
-**Open** · 20333 outstanding checks. Counts include classification and seven separate dimensions per
+**Open** · 20341 outstanding checks. Counts include classification and seven separate dimensions per
 binding. They do not estimate effort.
 
 See [tracking rules](docs/completion.md) and [current handoff](HANDOFF.md). Run
@@ -18,7 +18,7 @@ dependency, gap and evidence reference.
 | M2 Reproduce the baseline           | Pending | 0 / 6                     |
 | M3 Qualify the developer preview    | Pending | 0 / 3                     |
 | M4 Close semantic domains           | Pending | 0 / 16                    |
-| M5 Cover every binding and export   | Pending | 1358 / 21499              |
+| M5 Cover every binding and export   | Pending | 1358 / 21507              |
 | M6 Run unchanged packages           | Pending | 0 / 32                    |
 | M7 Verify supported platforms       | Pending | 0 / 12                    |
 | M8 Qualify security and performance | Pending | 0 / 6                     |
@@ -207,7 +207,7 @@ The source scan found 398 explicit unsupported-feature sites. Review each group 
 
 ## Semantic coverage
 
-1303 unclassified bindings, 1260 reference bindings without exact registrations, 136 additional
+1304 unclassified bindings, 1260 reference bindings without exact registrations, 137 additional
 registrations. Review [binding declarations](compatibility/callable-domain-inventory.json) alongside
 run evidence. Assigned domains overlap.
 

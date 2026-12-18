@@ -4,10 +4,10 @@
   "warning": "Name overlap is an inventory metric only. It is not evidence of behavioral compatibility.",
   "totals": {
     "referenceCoreCallableNames": 2522,
-    "nativrRegisteredNames": 1401,
+    "nativrRegisteredNames": 1402,
     "overlappingNames": 1267,
     "missingReferenceNames": 1255,
-    "nativrExtensionNames": 134,
+    "nativrExtensionNames": 135,
     "nameCoverage": 0.502379
   },
   "byPackage": [
@@ -2665,6 +2665,7 @@
     "pretty.POSIXt",
     "print.browseVignettes",
     "print.help_files_with_topic",
+    "print.htest",
     "print.object_size",
     "print.person",
     "profile.nls",

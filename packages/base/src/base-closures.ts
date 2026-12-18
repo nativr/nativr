@@ -282,4 +282,73 @@ print.noquote <- function(x, quote = FALSE, right = FALSE, ...) {
   print(shown, quote = quote, right = right, ...)
   invisible(x)
 }
+format.pval <- function(pv, digits = max(1L, getOption("digits") - 2L),
+                        eps = .Machine$double.eps, na.form = "NA", ...) {
+  shown <- character(length(pv))
+  absent <- is.na(pv)
+  small <- !absent & pv < eps
+  rest <- !absent & !small
+  if (any(rest)) {
+    joint <- format(pv[rest], digits = digits, ...)
+    if (any(grepl("e", joint, fixed = TRUE))) {
+      # Values from 1e-3 up share fixed notation; smaller ones are formatted one at a time.
+      values <- pv[rest]
+      fixed <- values >= 1e-3
+      joint[fixed] <- format(values[fixed], digits = digits, ...)
+      joint[!fixed] <- vapply(values[!fixed], function(p) format(p, digits = digits, ...), "")
+    }
+    shown[rest] <- joint
+  }
+  if (any(small)) {
+    places <- max(1L, digits - 2L)
+    if (any(rest)) {
+      width <- max(nchar(shown[rest]))
+      if (places > 1L && places + 6L > width) places <- max(1L, width - 7L)
+      gap <- if (places == 1L && width <= 6L) "" else " "
+    } else gap <- if (places == 1L) "" else " "
+    shown[small] <- paste0("<", gap, format(eps, digits = places))
+  }
+  shown[absent] <- na.form
+  shown
+}
+print.htest <- function(x, digits = getOption("digits"), prefix = "\\t", ...) {
+  cat("\\n")
+  cat(strwrap(x$method, prefix = prefix), sep = "\\n")
+  cat("\\n")
+  cat("data:  ", x$data.name, "\\n", sep = "")
+  parts <- character()
+  if (!is.null(x$statistic))
+    parts <- c(parts, paste(names(x$statistic), "=",
+                            format(x$statistic, digits = max(1L, digits - 2L))))
+  if (!is.null(x$parameter))
+    parts <- c(parts, paste(names(x$parameter), "=",
+                            format(x$parameter, digits = max(1L, digits - 2L))))
+  if (!is.null(x$p.value)) {
+    shown <- format.pval(x$p.value, digits = max(1L, digits - 3L))
+    parts <- c(parts, paste("p-value", if (startsWith(shown, "<")) shown else paste("=", shown)))
+  }
+  cat(strwrap(paste(parts, collapse = ", ")), sep = "\\n")
+  if (!is.null(x$alternative)) {
+    cat("alternative hypothesis: ")
+    if (!is.null(x$null.value)) {
+      if (length(x$null.value) == 1L) {
+        relation <- switch(x$alternative, two.sided = "not equal to",
+                           less = "less than", greater = "greater than")
+        cat("true ", names(x$null.value), " is ", relation, " ", x$null.value, "\\n", sep = "")
+      } else {
+        cat(x$alternative, "\\nnull values:\\n", sep = "")
+        print(x$null.value, digits = digits, ...)
+      }
+    } else cat(x$alternative, "\\n", sep = "")
+  }
+  if (!is.null(x$conf.int))
+    cat(format(100 * attr(x$conf.int, "conf.level")), " percent confidence interval:\\n", " ",
+        paste(format(x$conf.int[1:2], digits = digits), collapse = " "), "\\n", sep = "")
+  if (!is.null(x$estimate)) {
+    cat("sample estimates:\\n")
+    print(x$estimate, digits = digits, ...)
+  }
+  cat("\\n")
+  invisible(x)
+}
 `;

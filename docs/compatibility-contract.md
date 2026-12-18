@@ -9,6 +9,34 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Error text, test printing and numeric display in profile 0.536.0
+
+Every rule below was checked against GNU R 4.6.1 through the named foundation cases.
+
+- `try()` writes `Error in <call> : <message>` with the call of the function that signalled, or
+  `Error : <message>` when there is none. It starts the message on a new indented line when the call
+  and first message line exceed R's width. A condition signalled by `stop()` in the code that
+  `try()` evaluates directly takes the enclosing call. `try()` keeps the visibility of its value
+  (`try-error-message-call-prefix-and-wrapping`).
+- Subsetting a function, environment or symbol fails with R's
+  `object of type '<type>' is not subsettable` messages, and `$` on an atomic vector with
+  `$ operator is invalid for atomic vectors`. Math functions given non-numeric input fail with
+  `non-numeric argument to mathematical function`. `eigen()` uses R's `non-square matrix in 'eigen'`
+  and `infinite or missing values in 'x'` messages (`subsetting-non-vector-and-math-messages`).
+- `format.pval()` is an R closure that follows R's thresholds, shared fixed formatting and gaps
+  around `<` (`format-pval-thresholds-and-grouping`,
+  `format-pval-significant-threshold-and-formals-contract`). `print.htest()` prints `t.test()`,
+  `chisq.test()` and Pearson `cor.test()` results as R does. `t.test()` confidence intervals are now
+  on the scale of the estimate, not shifted by `mu`, and a paired test names its null value
+  `mean difference` (`print-htest-t-chisq-cor-and-t-test-interval`). Unlike R, `print.htest` and
+  `format.pval` are visible in base. Spearman and Kendall `cor.test()` are still not implemented.
+- `capture.output()` prints visible values with `print()`, so S3 and S4 methods apply
+  (`capture-output-prints-with-s3-dispatch`).
+- Complex vectors print and format their real and imaginary parts as shared numeric columns
+  (`complex-print-and-format-shared-columns`). `options(OutDec)` sets the decimal mark of printed
+  doubles and complex values (`outdec-option-applies-to-printed-numbers`). `as.character()` and
+  `paste()` still use `.` regardless of `OutDec`.
+
 ## Callbacks, deparse, printing and date-time arithmetic in profile 0.535.0
 
 Every rule below was checked against GNU R 4.6.1 through the named foundation cases.

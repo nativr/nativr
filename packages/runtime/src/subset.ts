@@ -452,9 +452,7 @@ export function extractListMember(target: RValue, name: string, context: Operato
   if (target.type !== "list" && target.type !== "pairlist") {
     throw new RTypeMismatchError(
       "NRT3304",
-      isAtomic(target)
-        ? "$ operator is invalid for atomic vectors"
-        : "The $ operator requires a list or pairlist.",
+      isAtomic(target) ? "$ operator is invalid for atomic vectors" : notSubsettableMessage(target),
     );
   }
   const names = namesForMatching(target, "NA");
@@ -798,7 +796,10 @@ export function replaceListMember(
   context: OperatorContext,
 ): RValue {
   if (target.type !== "list" && target.type !== "pairlist") {
-    throw new RTypeMismatchError("NRT3304", "The $ operator requires a list or pairlist.");
+    throw new RTypeMismatchError(
+      "NRT3304",
+      isAtomic(target) ? "$ operator is invalid for atomic vectors" : notSubsettableMessage(target),
+    );
   }
   const existingNames = vectorNames(target) ?? Array.from({ length: target.length }, () => "");
   const names = [...existingNames];
@@ -2861,4 +2862,19 @@ function withExactNames<T extends AtomicVector>(value: T, names: readonly string
 
 function compactMask(mask: Uint8Array): Uint8Array | undefined {
   return mask.some((item) => item === 1) ? mask : undefined;
+}
+
+/** GNU R's error for subsetting a value that has no elements, named by its typeof(). */
+export function notSubsettableMessage(value: RValue): string {
+  let type: string = value.type;
+  if (value.type === "builtin") {
+    type =
+      value.definition.formals !== undefined
+        ? "closure"
+        : value.definition.kind === "special"
+          ? "special"
+          : "builtin";
+  } else if (value.type === "formula") type = "language";
+  else if (value.type === "null") type = "NULL";
+  return `object of type '${type}' is not subsettable`;
 }
