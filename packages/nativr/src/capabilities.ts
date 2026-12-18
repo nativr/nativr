@@ -5,7 +5,7 @@ import type { CapabilityManifest } from "@nativr/protocol";
 
 /** Frozen capability manifest for the current documented language subset. */
 export const CAPABILITIES = Object.freeze({
-  nativrVersion: "0.1.1",
+  nativrVersion: "0.2.0",
   protocolVersion: PROTOCOL_VERSION,
   targetRVersion: "4.6.1",
   semanticProfileVersion: "0.536.0",
