@@ -1567,6 +1567,7 @@ export class Evaluator {
             environment,
             [node.operand.span],
             context,
+            { operands: [node.operand], span: node.span },
           );
           if (dispatched !== undefined) return dispatched;
           const warningStart = context.warnings.length;
@@ -1617,6 +1618,7 @@ export class Evaluator {
             environment,
             [node.left.span, node.right.span],
             context,
+            { operands: [node.left, node.right], span: node.span },
           );
           if (dispatched !== undefined) return dispatched;
           const warningStart = context.warnings.length;
@@ -7088,14 +7090,15 @@ export class Evaluator {
     environment: REnvironment,
     spans: readonly SourceSpan[],
     context: EvaluationContext,
+    source?: { readonly operands: readonly AstNode[]; readonly span: SourceSpan },
   ): Promise<EvaluationResult | undefined> {
     // Membership (`%in%`) and colon stay outside Ops group dispatch.
     if (!PRIMITIVE_S3_GENERICS.has(operator)) return undefined;
     const arguments_: ClosureCallFrame["arguments"] = operands.map((operand, index) => {
       const span = spans[index];
-      return span === undefined
-        ? { promise: createForcedPromise(operand, environment) }
-        : { promise: createForcedPromise(operand, environment), span };
+      // Keep each operand's source so substitute() and match.call() see it, as in GNU R.
+      const promise = createForcedPromise(operand, environment, source?.operands[index] ?? null);
+      return span === undefined ? { promise } : { promise, span };
     });
     // Formal S4 objects route through the operator builtin so Math/Ops identity is preserved.
     if (operands.some((operand) => isVector(operand) && operand.s4 === true)) {
@@ -7116,6 +7119,17 @@ export class Evaluator {
             ),
           )
         : undefined;
+    // The method's frame call is the operator written as a call, so sys.call() and condition
+    // calls read Ops.class(e1, e2) as in GNU R.
+    const operatorCall: CallExpressionNode | undefined =
+      source === undefined
+        ? undefined
+        : {
+            kind: "CallExpression",
+            callee: { kind: "Identifier", name: operator, span: source.span },
+            arguments: source.operands.map((value) => ({ value, span: value.span })),
+            span: source.span,
+          };
     for (const operand of operands) {
       if (objectClasses(operand) === undefined) continue;
       // Prefer an operator-specific method, then the Ops group method. Pass "Ops" as the
@@ -7128,7 +7142,7 @@ export class Evaluator {
         arguments_,
         context,
         false,
-        undefined,
+        operatorCall,
         environment,
         "Ops",
         false,

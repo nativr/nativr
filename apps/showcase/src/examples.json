@@ -1,0 +1,184 @@
+[
+  {
+    "id": "welcome",
+    "category": "Basics",
+    "title": "Hello, vectors",
+    "blurb": "Vectorized arithmetic, recycling and summaries: R's core idea, running in your browser.",
+    "code": "heights <- c(Ana = 1.62, Ben = 1.80, Caro = 1.75, Dev = 1.68)\nweights <- c(55, 82, 70, 64)\n\nbmi <- weights / heights^2\nround(bmi, 1)\n\nnames(which.max(bmi))\nmean(heights)\nrange(weights)\nrev(sort(round(bmi, 1)))"
+  },
+  {
+    "id": "closures",
+    "category": "Basics",
+    "title": "Functions and closures",
+    "blurb": "First-class functions, closures that remember state, and functional helpers.",
+    "code": "make_counter <- function() {\n  count <- 0\n  function() {\n    count <<- count + 1\n    count\n  }\n}\ntick <- make_counter()\ntick(); tick()\ntick()\n\ncompose <- function(f, g) function(x) f(g(x))\nsqrt_abs <- compose(sqrt, abs)\nsqrt_abs(c(-16, 9, -4))\n\nReduce(`+`, 1:5, accumulate = TRUE)\nFilter(function(n) n %% 3 == 0, 1:20)\nMap(function(a, b) a * b, 1:3, 4:6)"
+  },
+  {
+    "id": "apply-family",
+    "category": "Basics",
+    "title": "The apply family",
+    "blurb": "sapply, vapply, mapply and apply over matrices: loops without loops.",
+    "code": "squares <- sapply(1:6, function(i) i^2)\nsquares\n\nvapply(list(a = 1:3, b = 4:9), length, integer(1))\n\nm <- matrix(1:12, nrow = 3)\nm\napply(m, 1, sum)\napply(m, 2, range)\n\nmapply(rep, times = 1:3, x = c(\"x\", \"y\", \"z\"))"
+  },
+  {
+    "id": "memoise",
+    "category": "Basics",
+    "title": "Environments and memoization",
+    "blurb": "Environments are mutable hash maps: cache a recursive function's results.",
+    "code": "memo <- new.env()\nfib <- function(n) {\n  key <- as.character(n)\n  if (!is.null(memo[[key]])) return(memo[[key]])\n  value <- if (n <= 2) 1 else fib(n - 1) + fib(n - 2)\n  assign(key, value, envir = memo)\n  value\n}\nfib(30)\nfib(80)\nformat(fib(80), big.mark = \",\", scientific = FALSE)\nlength(ls(memo))\nhead(sort(as.numeric(unlist(mget(ls(memo), envir = memo)))), 10)"
+  },
+  {
+    "id": "data-frames",
+    "category": "Data",
+    "title": "Data frames",
+    "blurb": "Build, filter, sort and extend a data frame.",
+    "code": "sales <- data.frame(\n  region = c(\"North\", \"South\", \"East\", \"West\", \"North\", \"East\"),\n  product = c(\"A\", \"A\", \"B\", \"B\", \"B\", \"A\"),\n  units = c(120, 95, 143, 80, 64, 110),\n  price = c(9.5, 9.5, 12, 12, 12, 9.5)\n)\nsales$revenue <- sales$units * sales$price\nsales\n\nsales[sales$revenue > 1000, c(\"region\", \"revenue\")]\nsales[order(-sales$units), ][1:3, ]\nnrow(sales); ncol(sales)\ncolMeans(sales[, c(\"units\", \"price\", \"revenue\")])"
+  },
+  {
+    "id": "group-summaries",
+    "category": "Data",
+    "title": "Group summaries",
+    "blurb": "Split-apply-combine with tapply, table and merge.",
+    "code": "sales <- data.frame(\n  region = c(\"North\", \"South\", \"East\", \"West\", \"North\", \"East\"),\n  units = c(120, 95, 143, 80, 64, 110)\n)\ntapply(sales$units, sales$region, sum)\ntable(sales$region)\n\ntargets <- data.frame(region = c(\"North\", \"South\", \"East\", \"West\"),\n                      target = c(150, 100, 200, 90))\ntotals <- data.frame(region = names(tapply(sales$units, sales$region, sum)),\n                     units = as.vector(tapply(sales$units, sales$region, sum)))\nreport <- merge(totals, targets, by = \"region\")\nreport$met <- report$units >= report$target\nreport"
+  },
+  {
+    "id": "factors",
+    "category": "Data",
+    "title": "Factors and tables",
+    "blurb": "Categorical data with ordered levels, cross-tabulation and proportions.",
+    "code": "sizes <- factor(c(\"M\", \"S\", \"L\", \"M\", \"M\", \"XL\", \"S\", \"L\"),\n                levels = c(\"S\", \"M\", \"L\", \"XL\"), ordered = TRUE)\nsizes\ntable(sizes)\nsizes[sizes >= \"L\"]\n\ncolour <- c(\"red\", \"blue\", \"red\", \"red\", \"blue\", \"red\", \"blue\", \"blue\")\ncounts <- table(size = sizes, colour = colour)\ncounts\nround(prop.table(counts, 1), 2)"
+  },
+  {
+    "id": "missing-data",
+    "category": "Data",
+    "title": "Missing data",
+    "blurb": "Count, drop and summarize around NA values in the built-in airquality data.",
+    "code": "head(airquality)\ncolSums(is.na(airquality))\n\ncomplete <- na.omit(airquality)\ndim(complete)\nround(sapply(split(complete$Ozone, complete$Month), mean), 1)\nwith(complete, round(cor(Ozone, Temp), 3))\n\nmean(airquality$Ozone)\nmean(airquality$Ozone, na.rm = TRUE)"
+  },
+  {
+    "id": "species",
+    "category": "Data",
+    "title": "Split, apply, combine",
+    "blurb": "Per-group means of every measurement in the iris data, assembled into one matrix.",
+    "code": "by_species <- split(iris[, 1:4], iris$Species)\nsapply(by_species, nrow)\nmeans <- do.call(rbind, lapply(by_species, colMeans))\nround(means, 2)\n\nratio <- with(iris, tapply(Petal.Length / Petal.Width, Species, median))\nround(ratio, 2)\niris[which.max(iris$Sepal.Length), ]"
+  },
+  {
+    "id": "text-chart",
+    "category": "Data",
+    "title": "Charts in plain text",
+    "blurb": "Bin Old Faithful eruption times with cut() and draw the histogram with strrep().",
+    "code": "breaks <- seq(1.5, 5.5, by = 0.5)\ncounts <- table(cut(faithful$eruptions, breaks = breaks))\ncounts\n\nfor (i in seq_along(counts)) {\n  cat(sprintf(\"%-9s %3d %s\\n\", names(counts)[i], counts[[i]],\n              strrep(\"#\", counts[[i]] %/% 2)))\n}\n\nsummary_stats <- c(n = nrow(faithful), mean = mean(faithful$eruptions),\n                   median = median(faithful$eruptions))\nround(summary_stats, 2)"
+  },
+  {
+    "id": "t-test",
+    "category": "Statistics",
+    "title": "Two-sample t-test",
+    "blurb": "Compare two groups with Welch's t-test, printed exactly as R prints it.",
+    "code": "control <- c(12.1, 11.8, 13.0, 12.6, 11.5, 12.9, 12.2, 11.9)\ntreated <- c(13.4, 12.9, 14.1, 13.8, 12.7, 14.4, 13.0, 13.6)\n\nc(control = mean(control), treated = mean(treated))\nt.test(treated, control)"
+  },
+  {
+    "id": "linear-model",
+    "category": "Statistics",
+    "title": "Linear regression",
+    "blurb": "Fit a linear model on the built-in mtcars data and inspect the full summary.",
+    "code": "fit <- lm(mpg ~ wt + hp, data = mtcars)\nsummary(fit)\n\nround(confint(fit), 3)\nnew_cars <- data.frame(wt = c(2.5, 3.5), hp = c(100, 200))\nround(predict(fit, new_cars), 2)"
+  },
+  {
+    "id": "logistic",
+    "category": "Statistics",
+    "title": "Logistic regression",
+    "blurb": "A binomial GLM: model transmission type from weight.",
+    "code": "model <- glm(am ~ wt, data = mtcars, family = binomial)\nround(coef(model), 4)\n\nprobability <- predict(model, data.frame(wt = c(2, 3, 4)), type = \"response\")\nround(probability, 3)\n\nround(c(deviance = deviance(model), AIC = model$aic), 3)\nlogLik(model)"
+  },
+  {
+    "id": "chi-square",
+    "category": "Statistics",
+    "title": "Chi-squared test",
+    "blurb": "Test independence in a contingency table.",
+    "code": "survey <- matrix(c(32, 18, 24, 26), nrow = 2,\n                 dimnames = list(group = c(\"A\", \"B\"), answer = c(\"yes\", \"no\")))\nsurvey\nchisq.test(survey)"
+  },
+  {
+    "id": "correlation",
+    "category": "Statistics",
+    "title": "Correlation",
+    "blurb": "Pearson correlation with a confidence interval, and a correlation matrix.",
+    "code": "cor.test(mtcars$mpg, mtcars$wt)\nround(cor(mtcars[, c(\"mpg\", \"wt\", \"hp\", \"qsec\")]), 2)"
+  },
+  {
+    "id": "distributions",
+    "category": "Statistics",
+    "title": "Probability distributions",
+    "blurb": "Densities, probabilities and quantiles for the normal, binomial and Poisson families.",
+    "code": "round(dnorm(c(-1, 0, 1)), 4)\npnorm(1.96)\nqnorm(c(0.025, 0.975))\n\ndbinom(0:4, size = 4, prob = 0.5)\nround(dpois(0:5, lambda = 2), 4)\nqt(0.975, df = c(5, 30, 1000))\n\nquantile(mtcars$mpg, c(0.1, 0.5, 0.9))"
+  },
+  {
+    "id": "monte-carlo",
+    "category": "Simulation",
+    "title": "Estimate pi",
+    "blurb": "Monte Carlo with R's own Mersenne-Twister: the same seed gives the same numbers as GNU R.",
+    "code": "set.seed(2026)\nn <- 100000\nx <- runif(n)\ny <- runif(n)\ninside <- x^2 + y^2 <= 1\npi_hat <- 4 * mean(inside)\npi_hat\nabs(pi_hat - pi)\n\nsample(1:10)\nround(rnorm(5, mean = 100, sd = 15), 1)"
+  },
+  {
+    "id": "bootstrap",
+    "category": "Simulation",
+    "title": "Bootstrap interval",
+    "blurb": "Resample to get a confidence interval for the median.",
+    "code": "set.seed(42)\nwaiting <- c(79, 54, 74, 62, 85, 55, 88, 85, 51, 85, 54, 84, 78, 47, 83, 52, 62, 84, 52, 79)\nboot_medians <- replicate(2000, median(sample(waiting, replace = TRUE)))\nmedian(waiting)\nquantile(boot_medians, c(0.025, 0.975))\nround(sd(boot_medians), 3)"
+  },
+  {
+    "id": "matrices",
+    "category": "Math",
+    "title": "Linear algebra",
+    "blurb": "Solve systems, invert, and decompose matrices.",
+    "code": "A <- matrix(c(4, 2, 0,\n              2, 5, 3,\n              0, 3, 6), nrow = 3, byrow = TRUE)\nb <- c(2, 1, 3)\nsolve(A, b)\nround(solve(A) %*% A, 10)\n\ne <- eigen(A)\nround(e$values, 4)\ndet(A)\nround(svd(A)$d, 4)\nround(chol(A), 4)\ncrossprod(A)"
+  },
+  {
+    "id": "optimization",
+    "category": "Math",
+    "title": "Optimization",
+    "blurb": "Find minima and roots numerically with optimize, uniroot and optim.",
+    "code": "f <- function(x) (x - 2)^2 + 1\nunlist(optimize(f, c(0, 5)))\n\nroot <- uniroot(function(x) x^3 - 2 * x - 5, c(2, 3))\nround(root$root, 6)\n\nrosenbrock <- function(p) (1 - p[1])^2 + 100 * (p[2] - p[1]^2)^2\nfit <- optim(c(-1.2, 1), rosenbrock, method = \"BFGS\")\nround(fit$par, 4)\nfit$convergence\n\nround(integrate(dnorm, -1.96, 1.96)$value, 6)"
+  },
+  {
+    "id": "markov",
+    "category": "Math",
+    "title": "Markov chains",
+    "blurb": "Iterate a transition matrix and confirm the stationary distribution with an eigenvector.",
+    "code": "P <- matrix(c(0.90, 0.075, 0.025,\n              0.15, 0.80,  0.05,\n              0.25, 0.25,  0.50), nrow = 3, byrow = TRUE,\n            dimnames = list(c(\"bull\", \"bear\", \"flat\"), c(\"bull\", \"bear\", \"flat\")))\nP\nrowSums(P)\n\nstate <- c(1, 0, 0)\nfor (step in 1:50) state <- state %*% P\nround(state, 4)\n\nv <- eigen(t(P))$vectors[, 1]\nround(Re(v / sum(v)), 4)"
+  },
+  {
+    "id": "strings",
+    "category": "Text",
+    "title": "Strings and regex",
+    "blurb": "Formatting, splitting and regular-expression extraction.",
+    "code": "log_lines <- c(\"2026-03-01 ERROR disk full on /dev/sda1\",\n               \"2026-03-01 INFO backup done in 42s\",\n               \"2026-03-02 WARN latency 380ms on api-7\")\nlevel <- sub(\"^\\\\S+ (\\\\w+) .*$\", \"\\\\1\", log_lines)\nlevel\ntable(level)\n\nnumbers <- regmatches(log_lines, gregexpr(\"[0-9]+(?=m?s\\\\b)\", log_lines, perl = TRUE))\nnumbers\n\nwords <- strsplit(\"the quick brown fox jumps over the lazy dog\", \" \")[[1]]\nsort(table(nchar(words)), decreasing = TRUE)\ntoupper(substr(words, 1, 1))\nsprintf(\"%-6s|%5.1f%%\", c(\"alpha\", \"beta\"), c(12.345, 7.5))\nformat(1234567.891, big.mark = \",\", nsmall = 2)"
+  },
+  {
+    "id": "dates",
+    "category": "Text",
+    "title": "Dates and times",
+    "blurb": "Date sequences, differences and formatting.",
+    "code": "start <- as.Date(\"2026-01-31\")\nseq(start, by = \"month\", length.out = 4)\nweekdays(as.Date(c(\"2026-07-04\", \"2026-12-25\")))\n\ndeadline <- as.Date(\"2026-12-24\")\ndeadline - as.Date(\"2026-11-01\")\nas.numeric(difftime(deadline, as.Date(\"2026-11-01\"), units = \"weeks\"))\n\nformat(as.Date(\"2026-03-14\"), \"%A, %d %B %Y\")\nformat(seq(as.Date(\"2026-01-15\"), by = \"quarter\", length.out = 4), \"%b %Y\")\nt <- as.POSIXct(\"2026-03-14 15:09:26\", tz = \"UTC\")\nformat(t + 3600 * 1:3, \"%H:%M\")"
+  },
+  {
+    "id": "s3",
+    "category": "Objects",
+    "title": "S3 classes",
+    "blurb": "Define a class with print, format and arithmetic methods.",
+    "code": "money <- function(amount, currency = \"USD\") {\n  structure(list(amount = amount, currency = currency), class = \"money\")\n}\nformat.money <- function(x, ...) sprintf(\"%s %.2f\", x$currency, x$amount)\nprint.money <- function(x, ...) {\n  cat(\"<money>\", format(x), \"\\n\")\n  invisible(x)\n}\n\"+.money\" <- function(e1, e2) {\n  stopifnot(e1$currency == e2$currency)\n  money(e1$amount + e2$amount, e1$currency)\n}\n\nwallet <- money(19.99) + money(5.01)\nwallet\nclass(wallet)\ninherits(wallet, \"money\")"
+  },
+  {
+    "id": "s4",
+    "category": "Objects",
+    "title": "S4 classes",
+    "blurb": "Formal classes with validity checks, generics and inheritance.",
+    "code": "setClass(\"Shape\", representation(\"VIRTUAL\", name = \"character\"))\nsetClass(\"Circle\", contains = \"Shape\", representation(r = \"numeric\"),\n         validity = function(object) if (object@r < 0) \"radius must be >= 0\" else TRUE)\nsetClass(\"Rect\", contains = \"Shape\", representation(w = \"numeric\", h = \"numeric\"))\n\nsetGeneric(\"area\", function(shape) standardGeneric(\"area\"))\nsetMethod(\"area\", \"Circle\", function(shape) pi * shape@r^2)\nsetMethod(\"area\", \"Rect\", function(shape) shape@w * shape@h)\n\nshapes <- list(new(\"Circle\", name = \"coin\", r = 1),\n               new(\"Rect\", name = \"card\", w = 8.5, h = 5.4))\nfor (s in shapes) cat(s@name, \"area:\", round(area(s), 2), \"\\n\")\nis(shapes[[1]], \"Shape\")\nvalidObject(shapes[[1]])\ntryCatch(new(\"Circle\", name = \"bad\", r = -1),\n         error = function(e) conditionMessage(e))"
+  },
+  {
+    "id": "conditions",
+    "category": "Objects",
+    "title": "Errors and warnings",
+    "blurb": "R's condition system: tryCatch, warnings, finally and custom conditions.",
+    "code": "safe_log <- function(x) {\n  tryCatch(\n    log(x),\n    warning = function(w) { message(\"caught: \", conditionMessage(w)); NA },\n    error = function(e) { message(\"error: \", conditionMessage(e)); NULL }\n  )\n}\nsafe_log(100)\nsafe_log(-1)\nsafe_log(\"a\")\n\nresult <- withCallingHandlers(\n  { warning(\"heads up\"); \"finished\" },\n  warning = function(w) { cat(\"logged:\", conditionMessage(w), \"\\n\"); invokeRestart(\"muffleWarning\") }\n)\nresult\n\nquota <- function(n) {\n  if (n > 3) stop(structure(class = c(\"quotaError\", \"error\", \"condition\"),\n                            list(message = paste(\"quota exceeded:\", n), call = NULL)))\n  n\n}\ntryCatch(quota(5), quotaError = function(e) paste(\"handled\", class(e)[1], \"-\", conditionMessage(e)))"
+  }
+]

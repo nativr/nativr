@@ -3,16 +3,16 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.536.0",
+  "semanticProfileVersion": "0.537.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24 ucrt)",
     "platform": "x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "b502abd5cc42e270fe1aa394884b7d2941027468ddf6004859ba2c977ec19a1c",
+    "capabilities": "04695d6a2f28adfe8bf5fa3f8d87aa92fd139c048cc32286b63ab01471b331d5",
     "surface": "3a2af094ee0274c49ca7bb2c90ce12a2e179ea986b01ee9c69b2c60e89ef7c8e",
-    "foundation": "6dc2cc10f47cb8ef649505ae5f3d43085de056ac8cc7a4ada690977e04f5e7b2",
+    "foundation": "e5e18f94cbc01ce0a8ed9047da754eec8538d3ca41bb3076b6a32db8591e1b5a",
     "oracleV2": "f671d738ab52d9e8db409df9e77194cf3f13621e9e27776acc58ef32cd1ec2ac",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
@@ -44,17 +44,17 @@
     "Completion is projected from reviewed candidate reports. Adaptation prose alone cannot exclude browser-meaningful behavior."
   ],
   "totals": {
-    "callableBindings": 2662,
+    "callableBindings": 2665,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
-    "registeredBindings": 1402,
-    "qualifiedOverlaps": 1265,
-    "registeredOutsideExportSnapshot": 137,
+    "registeredBindings": 1406,
+    "qualifiedOverlaps": 1266,
+    "registeredOutsideExportSnapshot": 140,
     "classifiedBindings": 1358,
-    "classificationPendingBindings": 1304,
+    "classificationPendingBindings": 1307,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
-    "incompleteBindings": 2662,
+    "incompleteBindings": 2665,
     "incompleteDomains": 13
   },
   "domains": [
@@ -3316,7 +3316,9 @@
         "type": "closure",
         "formals": ["e1", "e2"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -19625,6 +19627,28 @@
       "completion": "incomplete"
     },
     {
+      "binding": "base::print.lm",
+      "reference": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "base::print.logLik",
+      "reference": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
       "binding": "base::print.noquote",
       "reference": {
         "type": "closure",
@@ -19755,6 +19779,17 @@
         "formals": ["x", "useSource", "..."]
       },
       "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "base::print.summary.lm",
+      "reference": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },

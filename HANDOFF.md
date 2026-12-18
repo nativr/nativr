@@ -4,10 +4,60 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 17 December 2026. The source reports semantic profile **0.536.0** and targets
+Linux snapshot of 18 December 2026. The source reports semantic profile **0.537.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.537.0 and the public site on 18 December 2026
+
+This profile adds a public showcase on GitHub Pages and closes the gaps its examples exposed. See
+the
+[contract section](docs/compatibility-contract.md#model-printing-tables-ordered-factors-and-s4-messages-in-profile-05370)
+for the semantics and the seven new foundation cases. In summary:
+
+- Comparisons on ordered factors follow level order (`Ops.ordered`, an R closure).
+- S3 `Ops` methods see the operator as their call, so `sys.call()`, `match.call()` and
+  `substitute()` work inside them.
+- Tables print with one shared cell width, as R's `print.table()` does.
+- `stats::printCoefmat()` was a stub that printed the raw matrix. Its body is now R, evaluated by
+  the stats builtin, with R's rounding, p-values, stars and legend.
+- `print.lm()`, `print.summary.lm()` and `print.logLik()` are new R closures. `summary(lm(...))` now
+  prints exactly as R does.
+- `setClass()` returns invisibly, and validity errors use R's wording.
+
+The site lives in `apps/showcase`, a Vite app that imports only `@nativr/nativr`. It has 26 examples
+in `apps/showcase/src/examples.json`. `pnpm showcase:check` runs each through the built runtime and,
+with `NATIVR_RSCRIPT` set, compares stdout and stderr with GNU R byte for byte. `pnpm site:build`
+assembles `site/` after `pnpm build`: the showcase at the root and the playground at `/playground/`.
+The playground's Vite base is now `./` so one build works at either path.
+`.github/workflows/pages.yml` builds the site, runs `tests/e2e/showcase.spec.ts` and deploys. It
+runs after each successful Release run and on manual dispatch. The browser workflow builds the site
+too, so the showcase spec runs on every pull request.
+
+Plots are left out of the showcase on purpose. The `svg()` and `png()` file devices draw without
+margins or axes, and `svg()` cannot replay `legend()` (`NRU6212`).
+
+### Verification of profile 0.537.0
+
+- `pnpm check` passed every stage. Vitest: 4,310 passed and 98 skipped across 197 files.
+  Conformance: 2,315 checked-in cases, seven of them new.
+- `NATIVR_E2E_SKIP_BUILD=1 pnpm test:e2e --workers=1` passed all 20 Chromium and Firefox tests after
+  `pnpm site:build`.
+- `pnpm showcase:check` with the R oracle: 26 of 26 examples match GNU R 4.6.1.
+- `tests/e2e/showcase.spec.ts`: 10 of 10 passed in Chromium and Firefox against `site/` served under
+  `/nativr/`.
+- The Worker is at **733.4 KiB of 734.0 KiB** gzip. The next Worker addition must first move a
+  domain into a preloaded chunk, as `chisq.test()` and factor analysis were.
+
+### Next steps
+
+1. Base graphics file devices need the plot layout model: margins, axes, titles in the margins, and
+   `legend()` replay in `svg()`. Then add a Graphics category back to the showcase.
+2. `logLik()` for `lm` fits, `AIC()`, `ppois()`, `stem()`, `isVirtualClass()` and `months()` for
+   `Date` are missing. Printing `ftable()` and `summary()` of a table also fail.
+3. Nested lists in `str()` print `list of 1` instead of R's `List of 1` block.
+4. Continue with next steps 1 to 4 of profile 0.536.0 below.
 
 ## Profile 0.536.0 on 17 December 2026
 
@@ -106,8 +156,8 @@ for the semantics and the 19 new foundation cases. In summary:
    one missing flag per element.
 5. Continue the earlier package backlog. Start with the repeatable numDeriv `tests/hessian01.R`
    output.
-6. Release 0.2.0 of `@nativr/nativr` (and 0.1.0 of `@nativr/package-tools`) is prepared on the
-   `release-0.2.0` branch. Publication runs through the Release workflow once GitHub Actions is on.
+6. Release 0.2.0 of `@nativr/nativr` and 0.1.0 of `@nativr/package-tools` are published on npm.
+   0.2.0 went out through the Release workflow with npm trusted publishing and provenance.
 
 ## Profile 0.534.0 on 17 December 2026
 

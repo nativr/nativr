@@ -79,6 +79,16 @@ importers:
         specifier: 8.1.5
         version: 8.1.5(@types/node@26.1.2)(terser@5.51.2)
 
+  apps/showcase:
+    dependencies:
+      '@nativr/nativr':
+        specifier: workspace:*
+        version: link:../../packages/nativr
+    devDependencies:
+      vite:
+        specifier: 8.1.5
+        version: 8.1.5(@types/node@26.1.2)(terser@5.51.2)
+
   packages/ast: {}
 
   packages/base:

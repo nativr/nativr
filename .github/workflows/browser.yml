@@ -24,7 +24,12 @@ jobs:
       # Digest-pinned CORE-MATH sources and wasi-sdk 29.0 for elementary.wasm (RFC-0007).
       - run: node scripts/build-elementary-wasm.mjs --fetch
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm build
+      # The showcase spec serves the assembled Pages site.
+      - run: pnpm site:build
       - run: pnpm test:e2e
+        env:
+          NATIVR_E2E_SKIP_BUILD: "1"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure()
         with:

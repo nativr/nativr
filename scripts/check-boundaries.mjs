@@ -38,8 +38,12 @@ for (const [packageName, allowed] of rules) {
   }
 }
 
-const playgroundFiles = await sourceFiles(path.join(root, "apps", "playground", "src"));
-for (const file of playgroundFiles) {
+// Browser apps consume NativR only through its public package.
+const appFiles = [
+  ...(await sourceFiles(path.join(root, "apps", "playground", "src"))),
+  ...(await sourceFiles(path.join(root, "apps", "showcase", "src"))),
+];
+for (const file of appFiles) {
   const source = await readFile(file, "utf8");
   for (const match of source.matchAll(/(?:from\s+|import\s*\()(["'])(@nativr\/[^"']+)\1/gu)) {
     const dependency = match[2];

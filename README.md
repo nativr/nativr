@@ -1,5 +1,8 @@
 # NativR
 
+**[Try it in your browser](https://nativr.github.io/nativr/)**: curated examples checked against GNU
+R, plus the [developer playground](https://nativr.github.io/nativr/playground/).
+
 See the [completion dashboard](PROJECT_PLAN.md) and [current handoff](HANDOFF.md).
 
 **Write R. Run JavaScript.**

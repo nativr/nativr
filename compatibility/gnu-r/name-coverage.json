@@ -4,14 +4,14 @@
   "warning": "Name overlap is an inventory metric only. It is not evidence of behavioral compatibility.",
   "totals": {
     "referenceCoreCallableNames": 2522,
-    "nativrRegisteredNames": 1402,
-    "overlappingNames": 1267,
-    "missingReferenceNames": 1255,
-    "nativrExtensionNames": 135,
-    "nameCoverage": 0.502379
+    "nativrRegisteredNames": 1406,
+    "overlappingNames": 1268,
+    "missingReferenceNames": 1254,
+    "nativrExtensionNames": 138,
+    "nameCoverage": 0.502776
   },
   "byPackage": [
-    { "package": "base", "callableNames": 1367, "overlappingNames": 837, "nameCoverage": 0.61229 },
+    { "package": "base", "callableNames": 1367, "overlappingNames": 838, "nameCoverage": 0.613021 },
     { "package": "stats", "callableNames": 464, "overlappingNames": 207, "nameCoverage": 0.446121 },
     {
       "package": "methods",
@@ -123,6 +123,7 @@
     "Ops.POSIXt",
     "Ops.data.frame",
     "Ops.difftime",
+    "Ops.ordered",
     "Position",
     "Quote",
     "R.Version",
@@ -1451,7 +1452,6 @@
     "Ops",
     "Ops.factor",
     "Ops.numeric_version",
-    "Ops.ordered",
     "PP.test",
     "Pair",
     "RShowDoc",
@@ -2666,8 +2666,11 @@
     "print.browseVignettes",
     "print.help_files_with_topic",
     "print.htest",
+    "print.lm",
+    "print.logLik",
     "print.object_size",
     "print.person",
+    "print.summary.lm",
     "profile.nls",
     "pushViewport",
     "qqnorm.default",
