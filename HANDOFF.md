@@ -35,6 +35,11 @@ The playground's Vite base is now `./` so one build works at either path.
 runs after each successful Release run and on manual dispatch. The browser workflow builds the site
 too, so the showcase spec runs on every pull request.
 
+The site also has a blog at `/blog/`. `scripts/build-blog.mjs` renders it from the fragments and
+`posts.json` in `apps/showcase/blog/`, with a full-text RSS feed at `/blog/feed.xml` for R-bloggers.
+Every R code block in a post shows GNU R output that NativR matches; regenerate the output from GNU
+R when a post changes.
+
 Plots are left out of the showcase on purpose. The `svg()` and `png()` file devices draw without
 margins or axes, and `svg()` cannot replay `legend()` (`NRU6212`).
 
@@ -57,7 +62,10 @@ margins or axes, and `svg()` cannot replay `legend()` (`NRU6212`).
 2. `logLik()` for `lm` fits, `AIC()`, `ppois()`, `stem()`, `isVirtualClass()` and `months()` for
    `Date` are missing. Printing `ftable()` and `summary()` of a table also fail.
 3. Nested lists in `str()` print `list of 1` instead of R's `List of 1` block.
-4. Continue with next steps 1 to 4 of profile 0.536.0 below.
+4. The `sleep` dataset is missing, `t.test()` with a formula rejects a numeric two-level group
+   (`mpg ~ am`), and `format.pval()` prints `0.2` where R prints `2e-01` when the other values in
+   the vector need scientific notation.
+5. Continue with next steps 1 to 4 of profile 0.536.0 below.
 
 ## Profile 0.536.0 on 17 December 2026
 

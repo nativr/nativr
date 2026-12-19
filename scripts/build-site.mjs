@@ -32,6 +32,7 @@ await cp(path.join(showcase, "dist"), site, { recursive: true });
 await cp(playgroundDist, path.join(site, "playground"), { recursive: true });
 // GitHub Pages must serve files whose names start with an underscore.
 await writeFile(path.join(site, ".nojekyll"), "");
+await runNode(path.join(root, "scripts", "build-blog.mjs"), [site], { cwd: root });
 
 let files = 0;
 for (const entry of await readdir(site, { recursive: true, withFileTypes: true })) {

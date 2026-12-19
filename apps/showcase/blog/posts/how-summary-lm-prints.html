@@ -1,0 +1,109 @@
+<p>
+  When we got <code>summary(lm())</code> working in
+  <a href="https://nativr.github.io/nativr/">NativR</a>, our R runtime for the browser, the model
+  fit was not the hard part. The hard part was printing the coefficient table exactly as GNU R
+  prints it. That table comes from <code>stats::printCoefmat()</code>, and its output follows a few
+  rules that are easy to miss. NativR contains no GNU R code, so we worked the rules out by running
+  small inputs through R and comparing the output. This post explains what we found.
+</p>
+
+<h2>A table to experiment with</h2>
+<p>
+  <code>printCoefmat()</code> takes any numeric matrix whose columns are estimates, standard errors,
+  a test statistic and, optionally, p-values. Build one by hand:
+</p>
+<pre
+  class="r-code"
+><code>coefs &lt;- cbind(Estimate = c(12.5, 0.031), "Std. Error" = c(2.1, 0.0042))
+coefs &lt;- cbind(coefs, "t value" = coefs[, 1] / coefs[, 2])
+coefs &lt;- cbind(coefs, "Pr(&gt;|t|)" = 2 * pt(-abs(coefs[, 3]), df = 20))
+rownames(coefs) &lt;- c("(Intercept)", "x")
+printCoefmat(coefs)</code></pre>
+<pre class="r-output"><code>            Estimate Std. Error t value  Pr(&gt;|t|)    
+(Intercept)  12.5000     2.1000  5.9524 8.043e-06 ***
+x             0.0310     0.0042  7.3810 3.953e-07 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
+<p>
+  With no <code>digits</code> argument, <code>printCoefmat()</code> uses
+  <code>max(3, getOption("digits") - 2)</code>, which is 5 in a default session.
+  <code>summary.lm()</code> passes one digit fewer, which is why its tables look a little shorter.
+</p>
+
+<h2>Rule 1: estimates and standard errors are formatted together</h2>
+<p>
+  Look at the first two columns. <code>12.5</code> prints as <code>12.5000</code>, and
+  <code>2.1</code> as <code>2.1000</code>, because the estimates and standard errors are rounded and
+  formatted as one block. The block needs four decimals to show the smallest value,
+  <code>0.0042</code>, so every cell in both columns gets four. This keeps the decimal points lined
+  up across the two columns that you compare most.
+</p>
+
+<h2>Rule 2: the test statistic has its own precision</h2>
+<p>
+  The <code>t value</code> column is rounded separately, to <code>dig.tst</code> decimal places.
+  That defaults to <code>max(1, min(5, digits - 1))</code>, so with <code>digits = 5</code> the
+  statistics get four decimals. Lower <code>digits</code> and the statistics shrink. The estimate
+  columns stay the same, because the block still needs four decimals for <code>0.0042</code>:
+</p>
+<pre class="r-code"><code>printCoefmat(coefs, digits = 3)</code></pre>
+<pre class="r-output"><code>            Estimate Std. Error t value Pr(&gt;|t|)    
+(Intercept)  12.5000     2.1000    5.95    8e-06 ***
+x             0.0310     0.0042    7.38    4e-07 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
+
+<h2>Rule 3: p-values go through format.pval()</h2>
+<p>
+  The last column is formatted by <code>format.pval()</code> with <code>dig.tst</code> significant
+  digits. Values below a small threshold are shown as an inequality. In
+  <code>summary()</code> output that is why you see <code>&lt; 2e-16</code> rather than a tiny
+  number:
+</p>
+<pre class="r-code"><code>format.pval(c(0.0123, 1.49e-12, 1e-20), digits = 3)</code></pre>
+<pre class="r-output"><code>[1] "0.0123"   "1.49e-12" "&lt; 2e-16" </code></pre>
+
+<h2>Rule 4: stars appear only when they say something</h2>
+<p>
+  The significance stars and their legend are added only when at least one p-value is below 0.1. If
+  nothing reaches that level, the star column and the <code>Signif. codes</code> line disappear:
+</p>
+<pre class="r-code"><code>weak &lt;- coefs
+weak[, "Pr(&gt;|t|)"] &lt;- c(0.42, 0.18)
+printCoefmat(weak)</code></pre>
+<pre class="r-output"><code>            Estimate Std. Error t value Pr(&gt;|t|)
+(Intercept)  12.5000     2.1000  5.9524     0.42
+x             0.0310     0.0042  7.3810     0.18</code></pre>
+
+<h2>A related rule: tables are not matrices</h2>
+<p>
+  While writing the showcase examples we found a similar difference in contingency tables. A
+  <code>table</code> prints every cell with one shared width, but the same counts as a plain matrix
+  get a width for each column:
+</p>
+<pre class="r-code"><code>table(cyl = mtcars$cyl, gear = mtcars$gear)</code></pre>
+<pre class="r-output"><code>   gear
+cyl  3  4  5
+  4  1  8  2
+  6  2  4  1
+  8 12  0  2</code></pre>
+<pre class="r-code"><code>unclass(table(cyl = mtcars$cyl, gear = mtcars$gear))</code></pre>
+<pre class="r-output"><code>   gear
+cyl  3 4 5
+  4  1 8 2
+  6  2 4 1
+  8 12 0 2</code></pre>
+
+<h2>How we check rules like these</h2>
+<p>
+  Each rule above is now a conformance case in the NativR repository. A case is a piece of R code
+  plus the output that GNU R 4.6.1 produced for it. The test suite runs every case through NativR
+  and fails on any difference, down to a single space. The examples on the
+  <a href="https://nativr.github.io/nativr/">showcase page</a> are checked the same way before each
+  deploy.
+</p>
+<p>
+  You can run every snippet in this post in the browser on the showcase page. Paste one into the
+  editor and press Run. If anything prints differently from your R session, please
+  <a href="https://github.com/nativr/nativr/issues">tell us</a>.
+</p>

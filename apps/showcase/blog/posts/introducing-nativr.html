@@ -1,0 +1,134 @@
+<p>
+  NativR is an independent R runtime built for the web. It parses R with a Tree-sitter grammar and
+  evaluates it with a TypeScript interpreter inside a Web Worker. Nothing is installed, no server
+  runs your code, and the evaluator has no network access. Version 0.2.0 is on npm as
+  <code>@nativr/nativr</code>, and you can
+  <a href="https://nativr.github.io/nativr/">try it in your browser right now</a>.
+</p>
+<p>
+  The goal is narrow and testable: for the parts of R that NativR implements, it should print
+  exactly what GNU R 4.6.1 prints. This post shows what that looks like and how we check it.
+</p>
+<p>
+  <img
+    src="{{base}}blog/images/showcase.png"
+    alt="The NativR showcase page with the example browser"
+    width="720"
+    height="500"
+  />
+</p>
+
+<h2>Plain R, running in a page</h2>
+<p>Vectorized arithmetic and named vectors behave as you would expect:</p>
+<pre class="r-code"><code>heights &lt;- c(Ana = 1.62, Ben = 1.80, Caro = 1.75, Dev = 1.68)
+weights &lt;- c(55, 82, 70, 64)
+round(weights / heights^2, 1)</code></pre>
+<pre class="r-output"><code> Ana  Ben Caro  Dev 
+21.0 25.3 22.9 22.7 </code></pre>
+<p>
+  Models print the way R prints them. Every character of this output, from the residual quantiles
+  and the significance stars to the tab before <code>Adjusted R-squared</code>, comes from NativR
+  running in the browser. It is identical to what GNU R prints for the same code:
+</p>
+<pre class="r-code"><code>fit &lt;- lm(dist ~ speed, data = cars)
+summary(fit)</code></pre>
+<pre class="r-output"><code>Call:
+lm(formula = dist ~ speed, data = cars)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-29.069  -9.525  -2.272   9.215  43.201 
+
+Coefficients:
+            Estimate Std. Error t value Pr(&gt;|t|)    
+(Intercept) -17.5791     6.7584  -2.601   0.0123 *  
+speed         3.9324     0.4155   9.464 1.49e-12 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 15.38 on 48 degrees of freedom
+Multiple R-squared:  0.6511,	Adjusted R-squared:  0.6438 
+F-statistic: 89.57 on 1 and 48 DF,  p-value: 1.49e-12</code></pre>
+<p>
+  The object systems are there too. Here is a small S4 class with a validity check, a generic and a
+  method:
+</p>
+<pre class="r-code"><code>setClass("Circle", representation(r = "numeric"),
+         validity = function(object) if (object@r &lt; 0) "radius must be &gt;= 0" else TRUE)
+setGeneric("area", function(shape) standardGeneric("area"))
+setMethod("area", "Circle", function(shape) pi * shape@r^2)
+area(new("Circle", r = 2))
+tryCatch(new("Circle", r = -1), error = function(e) conditionMessage(e))</code></pre>
+<pre class="r-output"><code>[1] "area"
+[1] 12.56637
+[1] "invalid class \"Circle\" object: radius must be &gt;= 0"</code></pre>
+<p>
+  The <a href="https://nativr.github.io/nativr/">showcase page</a> has 26 examples like these,
+  covering data frames, missing data, t-tests, logistic regression, simulation with
+  <code>set.seed()</code>, linear algebra, regular expressions, dates and the condition system. You
+  can edit any of them and share a link to your version.
+</p>
+
+<h2>Using it in your own page</h2>
+<p>With a bundler, install the package and evaluate R from JavaScript:</p>
+<pre><code>npm install @nativr/nativr
+
+import { createR } from "@nativr/nativr";
+
+const r = await createR();
+const result = await r.evalDetailed("summary(lm(mpg ~ wt, mtcars))", {
+  printVisibleTopLevel: true,
+});
+console.log(result.output.map((event) =&gt; event.text).join(""));</code></pre>
+<p>
+  The showcase page also has a version for a plain HTML file that loads the package from a CDN with
+  no build step. Each call to <code>createR()</code> gets its own session with resource limits, so a
+  runaway loop can be stopped without reloading the page.
+</p>
+
+<h2>How we know the output matches R</h2>
+<p>
+  NativR contains no code from GNU R. R is used only as a black-box oracle: the same program runs
+  through GNU R 4.6.1 and through NativR, and the outputs are compared. The repository has 2,315
+  checked-in conformance cases built this way, and every example on the showcase page is compared
+  with GNU R before the site is published. When the two disagree, we fix NativR. Writing the
+  showcase examples found several such gaps; one was the <code>summary(lm())</code> table above, and
+  a follow-up post walks through how that table is formatted.
+</p>
+
+<h2>What does not work yet</h2>
+<p>NativR is young, and it is not a replacement for R today:</p>
+<ul>
+  <li>
+    It implements 1,268 of the 2,522 function names in R's core packages. Many common functions
+    work; many others are still missing.
+  </li>
+  <li>
+    Plots are not ready. The graphics devices do not yet lay out margins and axes, so the showcase
+    sticks to text output for now.
+  </li>
+  <li>Most CRAN packages do not install unchanged yet.</li>
+</ul>
+<p>
+  The
+  <a href="https://github.com/nativr/nativr/blob/main/docs/compatibility-contract.md"
+    >compatibility contract</a
+  >
+  lists what is covered, case by case.
+</p>
+
+<h2>Try it</h2>
+<ul>
+  <li>Showcase: <a href="https://nativr.github.io/nativr/">nativr.github.io/nativr</a></li>
+  <li>
+    Developer playground:
+    <a href="https://nativr.github.io/nativr/playground/">nativr.github.io/nativr/playground</a>
+  </li>
+  <li>Source (MIT): <a href="https://github.com/nativr/nativr">github.com/nativr/nativr</a></li>
+  <li>npm: <a href="https://www.npmjs.com/package/@nativr/nativr">@nativr/nativr</a></li>
+</ul>
+<p>
+  If you find R code that prints differently in NativR, please
+  <a href="https://github.com/nativr/nativr/issues">open an issue</a> with the code. Each mismatch
+  becomes a conformance case.
+</p>
