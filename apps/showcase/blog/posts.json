@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "how-summary-lm-prints",
+    "title": "How summary(lm()) prints its coefficient table",
+    "date": "2026-12-19T16:00:00Z",
+    "summary": "The four formatting rules behind printCoefmat(), worked out by comparing NativR with GNU R 4.6.1 one character at a time."
+  },
+  {
+    "slug": "introducing-nativr",
+    "title": "NativR: R in the browser, with no server",
+    "date": "2026-12-19T15:00:00Z",
+    "summary": "NativR 0.2.0 runs R in a Web Worker and prints exactly what GNU R 4.6.1 prints for the parts it implements. Here is what works, how it is checked, and what does not work yet."
+  }
+]

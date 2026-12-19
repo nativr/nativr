@@ -23,6 +23,8 @@ const contentTypes: Readonly<Record<string, string>> = {
   ".map": "application/json",
   ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".xml": "application/rss+xml",
 };
 
 let server: Server | undefined;
@@ -138,4 +140,33 @@ test("shares edited code through the URL", async ({ page, context }) => {
 test("serves the developer playground under /playground/", async ({ page }) => {
   await page.goto(`${baseUrl}playground/`);
   await expect(page.getByText("Runtime ready")).toBeVisible({ timeout: 60_000 });
+});
+
+test("publishes the blog with a full-text RSS feed", async ({ page, request }) => {
+  const posts = JSON.parse(
+    await readFile(path.join(root, "apps", "showcase", "blog", "posts.json"), "utf8"),
+  ) as readonly { readonly slug: string; readonly title: string }[];
+  await page.goto(baseUrl);
+  await page.getByRole("link", { name: "Blog" }).first().click();
+  await expect(page.locator(".posts li")).toHaveCount(posts.length);
+  const missing: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400) missing.push(response.url());
+  });
+  for (const post of posts) {
+    await page.goto(`${baseUrl}blog/${post.slug}/`);
+    await expect(page.locator("article h1")).toHaveText(post.title);
+    for (const image of await page.locator("article img").all()) {
+      expect(await image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(
+        0,
+      );
+    }
+  }
+  expect(missing).toEqual([]);
+  // Aggregators such as R-bloggers read the full post, so every item carries its whole body.
+  const feed = await (await request.get(`${baseUrl}blog/feed.xml`)).text();
+  expect(feed.match(/<item>/gu)).toHaveLength(posts.length);
+  expect(feed.match(/<content:encoded><!\[CDATA\[/gu)).toHaveLength(posts.length);
+  expect(feed).toContain("https://www.r-bloggers.com/");
+  expect(feed).not.toMatch(/(?:href|src)="(?!https?:)/u);
 });

@@ -318,7 +318,7 @@ function renderCdnSnippet(version: string): void {
       rGrammarWasm: "${base}/tree-sitter-r.wasm",
     },
   });
-  const result = await r.evalDetailed("t.test(extra ~ group, data = sleep)", {
+  const result = await r.evalDetailed("cor.test(mtcars$mpg, mtcars$wt)", {
     printVisibleTopLevel: true,
   });
   document.querySelector("#out").textContent =
