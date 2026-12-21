@@ -8763,6 +8763,7 @@ describe("complete inline source-to-result vertical slice", () => {
       "precip",
       "presidents",
       "Puromycin",
+      "sleep",
       "stack.loss",
       "stack.x",
       "stackloss",
@@ -23667,8 +23668,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.537.0",
-      languageSubsetVersion: "0.537.0",
+      semanticProfileVersion: "0.538.0",
+      languageSubsetVersion: "0.538.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -23750,6 +23751,7 @@ NeedsCompilation: no
       { name: "persp", compatibility: "shape" },
       { name: "coplot", compatibility: "shape" },
       { name: "pairs", compatibility: "shape" },
+      { name: "stem", compatibility: "behavioral" },
     ]);
     expect(capabilities.packages.find((entry) => entry.name === "grid")?.functions).toEqual(
       expect.arrayContaining([
@@ -33665,6 +33667,44 @@ NeedsCompilation: no
       "TRUE",
     ]);
     await runtime.dispose();
+  });
+
+  it("ends the current script after .Last and exit finalizers without closing the host", async () => {
+    const runtime = await session();
+    try {
+      const result = await runtime.evalDetailed(`
+        e <- new.env()
+        reg.finalizer(e, function(e) cat("finished"), onexit=TRUE)
+        .Last <- function() cat("last")
+        quit("no")
+        cat("unreachable")
+      `);
+      expect(result.output.map((event) => event.text).join("")).toBe("lastfinished");
+      expect(await runtime.eval("1+1")).toBe(2);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("places SVG annotations outside the plot and honours axis suppression", async () => {
+    const runtime = await session();
+    try {
+      const svg = await runtime.eval(`
+        f <- tempfile(fileext=".svg")
+        svg(f,width=6,height=4)
+        plot(1:5, main="Main",xlab="Step",ylab="Value",axes=FALSE)
+        legend("topright","A&B",pch=19)
+        dev.off()
+        paste(readLines(f),collapse="")
+      `);
+      expect(svg).toContain('y="30.24"');
+      expect(svg).toContain('y="257.76"');
+      expect(svg).toContain('x="15.84"');
+      expect(svg).toContain("A&amp;B</text>");
+      expect(svg).not.toContain(">1</text>");
+    } finally {
+      await runtime.dispose();
+    }
   });
 
   it("writes an owned browser SVG device with GNU-compatible lifecycle and formals", async () => {

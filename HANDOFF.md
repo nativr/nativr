@@ -4,10 +4,40 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 18 December 2026. The source reports semantic profile **0.537.0** and targets
+Linux snapshot of 21 December 2026. The source reports semantic profile **0.538.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.538.0 on 21 December 2026
+
+See the
+[contract](docs/compatibility-contract.md#file-graphics-statistical-methods-and-display-in-profile-05380)
+for the 23 new oracle cases and bounded semantics. The nonlinear least-squares chunk loads during
+startup. File graphics now use margins, titles and default linear axes. SVG replays legends through
+the vector renderer. The showcase has a Graphics tab and 27 examples. Its growth example displays
+the virtual SVG as an image.
+
+The bootstrap now accepts closure ownership metadata for stats and graphics. The new closures cover
+model likelihood and AIC, Poisson probabilities, table summaries and display, stem plots, months,
+rank tests, polynomial roots, gamma derivatives and script termination. Other changes cover virtual
+classes, numeric groups, the sleep dataset, p-values, nested structure display and decimal marks in
+numeric coercion.
+
+### Verification of profile 0.538.0
+
+- `pnpm check` passed all stages. Vitest passed 4,312 tests with 98 skipped. The Worker measures
+  729.5 KiB gzip against the 734.0 KiB limit.
+- `pnpm conformance` passed all 2,338 checked-in cases.
+- `pnpm showcase:check` matched GNU R 4.6.1 for all 27 examples.
+- After `pnpm site:build`, all 22 Chromium and Firefox tests passed with one worker.
+
+### Next steps
+
+1. Extend rank-test evidence beyond the small permutation regime and improve stem grouping.
+2. Test degenerate tables, multiple roots and logarithmic file axes against the black-box oracle.
+3. Continue the remaining profile 0.535.0 backlog. Keep live-oracle installation issues separate
+   from runtime regressions.
 
 ## Profile 0.537.0 and the public site on 18 December 2026
 

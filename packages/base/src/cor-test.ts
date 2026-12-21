@@ -1,7 +1,8 @@
 import {
   REvaluationError,
   RTypeMismatchError,
-  RUnsupportedFeatureError,
+  R_NULL,
+  logicalVector,
   characterVector,
   deparseAst,
   doubleVector,
@@ -85,12 +86,6 @@ async function builtinCorTestDefault(
     "pearson",
     "method",
   );
-  if (method !== "pearson") {
-    throw new RUnsupportedFeatureError(
-      "NRU6202",
-      `cor.test(method = '${method}') awaits its reusable rank-test path.`,
-    );
-  }
   const alternative = await matchedChoice(
     invocation,
     parsed.matched.get("alternative"),
@@ -119,6 +114,27 @@ async function builtinCorTestDefault(
     }
     xs.push(xValue);
     ys.push(yValue);
+  }
+  const dataName = `${dataNames?.x ?? argumentName(xArgument, "x")} and ${dataNames?.y ?? argumentName(yArgument, "y")}`;
+  if (method !== "pearson") {
+    const test = await invocation.namespaceBinding("stats", ".rankTest");
+    if (!test) throw new REvaluationError("NRE2001", "Missing rank-test closure");
+    const option = async (name: string, fallback: RValue) => {
+      const arg = parsed.matched.get(name);
+      return arg && !arg.promise.missing ? invocation.force(arg.promise) : fallback;
+    };
+    return invocation.invoke(
+      test,
+      [
+        doubleVector(xs),
+        doubleVector(ys),
+        characterVector([method]),
+        characterVector([alternative]),
+        await option("exact", R_NULL),
+        await option("continuity", logicalVector([0])),
+        characterVector([dataName]),
+      ].map((value) => ({ value })),
+    );
   }
   if (xs.length < 3) {
     throw new RTypeMismatchError("NRT3423", "not enough finite observations");
@@ -157,7 +173,7 @@ async function builtinCorTestDefault(
     confidence,
     alternative,
   );
-  const dataName = `${dataNames?.x ?? argumentName(xArgument, "x")} and ${dataNames?.y ?? argumentName(yArgument, "y")}`;
+
   return withClasses(
     listValue(
       [

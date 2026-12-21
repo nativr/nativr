@@ -105,7 +105,15 @@ test("runs every curated example without an error", async ({ page }) => {
     const output = await runAndRead(page, () =>
       page.locator(`.example-card[data-example="${example.id}"]`).click(),
     );
-    expect(output.length, example.id).toBeGreaterThan(0);
+    if (example.category === "Graphics") {
+      const plot = page.locator("#console img");
+      await expect
+        .poll(() => plot.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+      const svg = decodeURIComponent((await plot.getAttribute("src"))!);
+      for (const label of ["Square", "Double", "Value", "Step", "Growth over six steps", "10"])
+        expect(svg).toContain(`>${label}</text>`);
+    } else expect(output.length, example.id).toBeGreaterThan(0);
     await expect(page.locator("#console .line-error"), example.id).toHaveCount(0);
     await expect(page.locator("#example-title")).toHaveText(example.title);
   }

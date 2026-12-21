@@ -2,8 +2,8 @@
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
   "targetRVersion": "4.6.1",
-  "semanticProfileVersion": "0.537.0",
-  "languageSubsetVersion": "0.537.0",
+  "semanticProfileVersion": "0.538.0",
+  "languageSubsetVersion": "0.538.0",
   "syntax": {
     "literals": "supported",
     "assignment": "supported",
@@ -1089,7 +1089,15 @@
         { "name": "Ops.ordered", "compatibility": "behavioral" },
         { "name": "print.lm", "compatibility": "behavioral" },
         { "name": "print.summary.lm", "compatibility": "behavioral" },
-        { "name": "print.logLik", "compatibility": "behavioral" }
+        { "name": "print.logLik", "compatibility": "behavioral" },
+        { "name": "months.Date", "compatibility": "behavioral" },
+        { "name": "summary.table", "compatibility": "behavioral" },
+        { "name": "print.summary.table", "compatibility": "behavioral" },
+        { "name": "digamma", "compatibility": "behavioral" },
+        { "name": "trigamma", "compatibility": "behavioral" },
+        { "name": "polyroot", "compatibility": "behavioral" },
+        { "name": "quit", "compatibility": "behavioral" },
+        { "name": "q", "compatibility": "behavioral" }
       ],
       "bindings": []
     },
@@ -1339,7 +1347,12 @@
         { "name": "naresid.exclude", "compatibility": "behavioral" },
         { "name": "printCoefmat", "compatibility": "behavioral" },
         { "name": "biplot", "compatibility": "behavioral" },
-        { "name": "biplot.default", "compatibility": "behavioral" }
+        { "name": "biplot.default", "compatibility": "behavioral" },
+        { "name": "logLik.lm", "compatibility": "behavioral" },
+        { "name": "AIC", "compatibility": "behavioral" },
+        { "name": "AIC.default", "compatibility": "behavioral" },
+        { "name": "ppois", "compatibility": "behavioral" },
+        { "name": "print.ftable", "compatibility": "behavioral" }
       ],
       "bindings": []
     },
@@ -1404,7 +1417,8 @@
         { "name": "legend", "compatibility": "behavioral" },
         { "name": "persp", "compatibility": "shape" },
         { "name": "coplot", "compatibility": "shape" },
-        { "name": "pairs", "compatibility": "shape" }
+        { "name": "pairs", "compatibility": "shape" },
+        { "name": "stem", "compatibility": "behavioral" }
       ],
       "bindings": []
     },
@@ -1587,6 +1601,7 @@
       "referenceVersion": "GNU R 4.6.1 documented behavior",
       "functions": [
         { "name": "getClass", "compatibility": "behavioral" },
+        { "name": "isVirtualClass", "compatibility": "behavioral" },
         { "name": "isClass", "compatibility": "behavioral" },
         { "name": "as", "compatibility": "behavioral" },
         { "name": "Quote", "compatibility": "behavioral" },

@@ -9,6 +9,41 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## File graphics, statistical methods and display in profile 0.538.0
+
+The 23 new foundation cases compare public results with GNU R 4.6.1 under the C locale. The
+implementation uses independently authored R closures, registered in their owning namespaces, and
+NativR's existing device journal, distributions, model fits and evaluator. The nonlinear
+least-squares implementation is preloaded before a session becomes ready.
+
+- File devices use a plot viewport derived from the device dimensions, character height and four
+  margins. Linear default plots draw ticks and labels unless suppressed, and titles use margin
+  coordinates. Explicit panel viewports take precedence. SVG shares vector geometry for legends,
+  points and boxes. The cases check SVG and PNG lifecycle and normalized margins. Integration and
+  browser tests also inspect SVG geometry, escaping and decoding. Font metrics, tiny devices,
+  logarithmic axes and clipping remain approximate. SVG raster embedding is unsupported.
+- Gaussian linear fits expose maximum and restricted likelihoods and AIC, including comparison of
+  two fits. Poisson tails use the gamma distribution. Two-sample formula tests factor numeric
+  groups. The paired sleep observations are historical Cushny and Peebles measurements, ordered and
+  typed using black-box public data observations. No R data files were copied.
+- Rank correlations use complete pairs. Small untied samples use permutation distances for Spearman
+  and inversion counts for Kendall. Spearman above eight observations uses a t approximation, so the
+  intermediate-size GNU R approximation can differ. Kendall uses a tie-adjusted normal approximation
+  for ties or by default from 50 pairs.
+- Date months support full and abbreviated C-locale names. Virtual-class queries cover named
+  definitions, explicit virtual inheritance and implicit numeric classes. Display coverage includes
+  stem-and-leaf output, flat tables, table independence summaries, mixed p-value notation, nested
+  named lists and decimal marks during numeric character conversion. Stem grouping is heuristic.
+  Extreme scales, compact table layouts and empty margins remain open.
+- Polynomial roots use direct linear and quadratic solutions and simultaneous iteration for higher
+  degrees. Ordering and convergence for clustered or repeated roots are open. Real digamma and
+  trigamma use reflection, recurrence and asymptotic series. The cases compare rounded values away
+  from poles.
+- In the browser, `quit()` and `q()` end the current evaluation, run requested `.Last` and exit
+  finalizers, and leave the host session available. The status does not exit the host process.
+  Saving or prompting for a workspace is unsupported. The foundation case checks alias identity. An
+  integration test checks script termination and finalizer order.
+
 ## Model printing, tables, ordered factors and S4 messages in profile 0.537.0
 
 Every rule below was checked against GNU R 4.6.1 through the named foundation cases.

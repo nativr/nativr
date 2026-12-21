@@ -253,7 +253,12 @@ async function builtinTTestFormula(invocation: BuiltinInvocation): Promise<RValu
     throw new RTypeMismatchError("NRT3423", "'formula' missing or incorrect");
   }
   const response = model.values[0];
-  const grouping = model.values[1];
+  const group = model.values[1];
+  const factor = await invocation.namespaceBinding("base", "factor");
+  const grouping =
+    group && factor && !isFactor(group)
+      ? await invocation.invoke(factor, [{ name: "x", value: group }])
+      : group;
   if (
     response === undefined ||
     (response.type !== "logical" && response.type !== "integer" && response.type !== "double") ||

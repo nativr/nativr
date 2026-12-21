@@ -1,5 +1,371 @@
 [
   {
+    "id": "svg-plot-legend-margins",
+    "code": "f <- tempfile(fileext=\".svg\"); svg(f,width=6,height=4); plot(1:5, main=\"Trend\",xlab=\"Step\",ylab=\"Value\"); legend(\"topleft\",\"Series\",col=\"red\",lty=1); p <- par(\"plt\"); dev.off(); c(as.character(round(p,4)),as.character(file.size(f)>0))",
+    "expected": ["0.1367", "0.93", "0.255", "0.795", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "lm-loglik-aic",
+    "code": "m <- lm(mpg ~ wt, mtcars); l <- logLik(m); c(class(l),attr(l,\"df\"),attr(l,\"nobs\"),round(c(l,AIC(m),AIC(m,k=3),logLik(m,REML=TRUE)),6))",
+    "expected": ["logLik", "3", "32", "-80.014714", "166.029429", "169.029429", "-79.409956"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "poisson-tail-probabilities",
+    "code": "as.character(round(c(ppois(-1:4,2),ppois(c(0,2.8,4),c(0,1,3),lower.tail=FALSE),ppois(2,1,log.p=TRUE)),8))",
+    "expected": [
+      "0",
+      "0.13533528",
+      "0.40600585",
+      "0.67667642",
+      "0.85712346",
+      "0.94734698",
+      "0",
+      "0.0803014",
+      "0.18473676",
+      "-0.08370927"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "stem-leaf-display",
+    "code": "capture.output(stem(c(1,2,2,3,4,5,8,13,21,34)))",
+    "expected": [
+      "",
+      "  The decimal point is 1 digit(s) to the right of the |",
+      "",
+      "  0 | 1223458",
+      "  1 | 3",
+      "  2 | 1",
+      "  3 | 4",
+      ""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-virtual-class-query",
+    "code": "setClass(\"TestAbstract\", contains=\"VIRTUAL\"); setClass(\"TestConcrete\",slots=c(x=\"numeric\")); as.character(c(isVirtualClass(\"TestAbstract\"),isVirtualClass(\"TestConcrete\"),isVirtualClass(\"numeric\")))",
+    "expected": ["TRUE", "FALSE", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "date-month-names",
+    "code": "d <- as.Date(c(\"2020-01-02\",\"2024-09-01\",NA)); c(months(d),months(d,abbreviate=TRUE))",
+    "expected": ["January", "September", "NA", "Jan", "Sep", "NA"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "sleep-paired-data",
+    "code": "c(names(sleep),as.character(sleep$extra),as.character(sleep$group),as.character(sleep$ID))",
+    "expected": [
+      "extra",
+      "group",
+      "ID",
+      "0.7",
+      "-1.6",
+      "-0.2",
+      "-1.2",
+      "-0.1",
+      "3.4",
+      "3.7",
+      "0.8",
+      "0",
+      "2",
+      "1.9",
+      "0.8",
+      "1.1",
+      "0.1",
+      "-0.1",
+      "4.4",
+      "5.5",
+      "1.6",
+      "4.6",
+      "3.4",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "t-test-numeric-group",
+    "code": "z <- t.test(mpg ~ am,mtcars); c(names(z$estimate),round(z$estimate,5),round(z$p.value,7))",
+    "expected": ["mean in group 0", "mean in group 1", "17.14737", "24.39231", "0.0013736"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "pval-shared-exponents",
+    "code": "c(format.pval(c(0.2,1e-4)),format.pval(c(0.2,1e-7,0.0034)))",
+    "expected": ["2e-01", "1e-04", "0.2000", "1e-07", "0.0034"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "flat-table-print",
+    "code": "capture.output(ftable(table(a=c(1,2,1),b=c(\"x\",\"x\",\"y\"))))",
+    "expected": ["  b x y", "a      ", "1   1 1", "2   1 0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "table-summary-print",
+    "code": "capture.output(summary(table(a=c(1,2,1),b=c(\"x\",\"x\",\"y\"))))",
+    "expected": [
+      "Number of cases in table: 3 ",
+      "Number of factors: 2 ",
+      "Test for independence of all factors:",
+      "\tChisq = 0.75, df = 1, p-value = 0.3865",
+      "\tChi-squared approximation may be incorrect"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nested-list-structure",
+    "code": "capture.output(str(list(a=list(b=list(c=1:3)),z=TRUE)))",
+    "expected": [
+      "List of 2",
+      " $ a:List of 1",
+      "  ..$ b:List of 1",
+      "  .. ..$ c: int [1:3] 1 2 3",
+      " $ z: logi TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "outdec-character-paste",
+    "code": "options(OutDec=\",\"); c(as.character(c(1.2,3.4)),paste(1.2,3.4),toString(c(1.2,3.4)))",
+    "expected": ["1,2", "3,4", "1,2 3,4", "1,2, 3,4"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "rank-correlation-tests",
+    "code": "x <- 1:5; y <- c(1,3,2,5,4); unlist(lapply(c(\"spearman\",\"kendall\"), function(m) { z <- cor.test(x,y,method=m); c(z$method,names(z$statistic),round(c(z$statistic,z$estimate,z$p.value),6)) }))",
+    "expected": [
+      "Spearman's rank correlation rho",
+      "S",
+      "4",
+      "0.8",
+      "0.133333",
+      "Kendall's rank correlation tau",
+      "T",
+      "8",
+      "0.6",
+      "0.233333"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "polynomial-complex-roots",
+    "code": "as.character(round(polyroot(c(1,0,1)),6))",
+    "expected": ["0+1i", "0-1i"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "gamma-log-derivatives",
+    "code": "as.character(round(c(digamma(c(.5,1,2,-.5)),trigamma(c(.5,1,2,-.5))),7))",
+    "expected": [
+      "-1.96351",
+      "-0.5772157",
+      "0.4227843",
+      "0.03649",
+      "4.9348022",
+      "1.6449341",
+      "0.6449341",
+      "8.9348022"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "quit-binding",
+    "code": "as.character(c(is.function(quit),identical(q,quit)))",
+    "expected": ["TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "svg-custom-margin-axis-control",
+    "code": "f <- tempfile(fileext='.svg'); svg(f,width=5,height=4); par(mar=c(3,4,2,1)); plot(1:3,axes=FALSE,ann=FALSE); axis(1,at=1:3); title(main='Value'); p <- par('plt'); dev.off(); as.character(round(p,4))",
+    "expected": ["0.16", "0.96", "0.15", "0.9"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "png-plot-window-margins",
+    "code": "f <- tempfile(fileext='.png'); png(f,width=500,height=400,res=100); plot(1:4,main='Title',xlab='Time',ylab='Value'); p <- par('plt'); dev.off(); c(as.character(round(p,4)),as.character(file.size(f)>0))",
+    "expected": ["0.164", "0.916", "0.255", "0.795", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "rank-correlation-ties",
+    "code": "x <- 1:5; y <- c(1,1,2,3,4); unlist(lapply(c('spearman','kendall'),function(m) { z <- cor.test(x,y,method=m,exact=FALSE); c(names(z$statistic),round(c(z$statistic,z$estimate,z$p.value),6)) }))",
+    "expected": ["S", "0.506411", "0.974679", "0.004818", "z", "2.27381", "0.948683", "0.022977"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "polyroot-cubic-residuals",
+    "code": "z <- polyroot(c(-6,11,-6,1)); as.character(round(sort(Re(z)),5))",
+    "expected": ["1", "2", "3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "stem-scale-and-split",
+    "code": "c(capture.output(stem(1:10)),capture.output(stem(1:20)))",
+    "expected": [
+      "",
+      "  The decimal point is at the |",
+      "",
+      "   0 | 0",
+      "   2 | 00",
+      "   4 | 00",
+      "   6 | 00",
+      "   8 | 00",
+      "  10 | 0",
+      "",
+      "",
+      "  The decimal point is 1 digit(s) to the right of the |",
+      "",
+      "  0 | 1234",
+      "  0 | 56789",
+      "  1 | 01234",
+      "  1 | 56789",
+      "  2 | 0",
+      ""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "lm-aic-comparison",
+    "code": "x <- lm(mpg~wt,mtcars); y <- lm(mpg~am,mtcars); a <- stats::AIC(x,y); c(rownames(a),names(a),a$df,round(a$AIC,5))",
+    "expected": ["x", "y", "df", "AIC", "3", "3", "166.02943", "196.48438"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
     "id": "ordered-factor-comparisons-use-level-order",
     "code": "s <- factor(c(\"M\", \"S\", \"L\", \"XL\", NA), levels = c(\"S\", \"M\", \"L\", \"XL\"), ordered = TRUE); w <- character(); r <- withCallingHandlers(list(s >= \"L\", s > \"M\", \"L\" <= s, s < s[3], s == \"L\", s != s[1], s >= \"Q\", s[s >= \"L\"], s + 1, -s), warning = function(w0) { w <<- c(w, conditionMessage(w0)); invokeRestart(\"muffleWarning\") }); e <- tryCatch(s > factor(\"S\", levels = c(\"S\", \"M\"), ordered = TRUE), error = function(e) conditionMessage(e)); c(capture.output(print(r)), w, e)",
     "expected": [

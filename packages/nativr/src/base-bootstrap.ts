@@ -39,6 +39,21 @@ export const BASE_CLOSURE_NAMES = [
   "print.lm",
   "print.summary.lm",
   "print.logLik",
+  "months.Date",
+  "logLik.lm",
+  "AIC",
+  "AIC.default",
+  "ppois",
+  "print.ftable",
+  "summary.table",
+  "print.summary.table",
+  "stem",
+  "digamma",
+  "trigamma",
+  "polyroot",
+  "quit",
+  "q",
+  ".rankTest",
 ] as const;
 
 // Startup accepts closure literals only. Their bodies run at call time, so there
@@ -62,3 +77,13 @@ export function compileBaseClosures(parse: (source: string) => ProgramNode, text
   }
   return declarations;
 }
+
+export const closurePackages = new Map([
+  ["logLik.lm", "stats"],
+  ["AIC", "stats"],
+  ["AIC.default", "stats"],
+  ["ppois", "stats"],
+  ["print.ftable", "stats"],
+  ["stem", "graphics"],
+  [".rankTest", "stats"],
+]);

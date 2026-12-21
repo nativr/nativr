@@ -338,6 +338,7 @@ export interface BuiltinInvocation {
   readonly sessionProcessId: number;
   memoryStatistics(reset: boolean, full: boolean): RuntimeMemoryStatistics;
   collectGarbage(reset: boolean, full: boolean): Promise<RuntimeMemoryStatistics>;
+  quitSession(runLast: boolean): Promise<never>;
   registerEnvironmentFinalizer(
     environment: REnvironment,
     finalizer: RClosure,

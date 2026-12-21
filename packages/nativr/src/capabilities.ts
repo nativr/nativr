@@ -1,4 +1,4 @@
-import { BASE_CLOSURE_NAMES } from "./base-bootstrap.js";
+import { BASE_CLOSURE_NAMES, closurePackages } from "./base-bootstrap.js";
 import { baseBuiltinBindings, baseBuiltins, REFERENCE_OPERATOR_MANIFEST } from "@nativr/base";
 import { PROTOCOL_VERSION } from "@nativr/protocol";
 import type { CapabilityManifest } from "@nativr/protocol";
@@ -8,8 +8,8 @@ export const CAPABILITIES = Object.freeze({
   nativrVersion: "0.2.0",
   protocolVersion: PROTOCOL_VERSION,
   targetRVersion: "4.6.1",
-  semanticProfileVersion: "0.537.0",
-  languageSubsetVersion: "0.537.0",
+  semanticProfileVersion: "0.538.0",
+  languageSubsetVersion: "0.538.0",
   syntax: {
     literals: "supported",
     assignment: "supported",
@@ -266,14 +266,16 @@ export const CAPABILITIES = Object.freeze({
       : "GNU R 4.6.1 documented behavior",
     functions: [
       ...baseBuiltins
-        .filter((definition) => definition.package === packageName)
+        .filter(
+          (definition) => definition.package === packageName && definition.name !== ".nativrQuit",
+        )
         .map((definition) => ({
           name: definition.name,
           compatibility: definition.metadata.compatibilityLevel,
         })),
-      ...(packageName === "base"
-        ? BASE_CLOSURE_NAMES.map((name) => ({ name, compatibility: "behavioral" as const }))
-        : []),
+      ...BASE_CLOSURE_NAMES.filter(
+        (name) => !name.startsWith(".") && (closurePackages.get(name) ?? "base") === packageName,
+      ).map((name) => ({ name, compatibility: "behavioral" as const })),
     ],
     bindings: baseBuiltinBindings
       .filter((definition) => definition.package === packageName)

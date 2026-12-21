@@ -142,6 +142,7 @@ export abstract class VectorGraphicsCanvas {
     rotation: number,
     horizontalAdjustment: number,
     verticalAdjustment: number,
+    family?: string,
   ): void;
 
   protected abstract polygon(polygon: RGraphicsPolygon): void;
@@ -221,6 +222,7 @@ export abstract class VectorGraphicsCanvas {
       label.rotation,
       label.horizontalAdjustment,
       label.verticalAdjustment,
+      label.family,
     );
   }
 
@@ -310,7 +312,7 @@ export abstract class VectorGraphicsCanvas {
     const width = columnWidth * event.columns;
     const height = rowHeight * rows;
     const [left, top] = this.legendTopLeft(event.position, width, height);
-    if (event.background !== "#00000000") {
+    if (event.box || event.background !== "#00000000") {
       this.path(
         [
           [left, top - height],
@@ -363,7 +365,16 @@ export abstract class VectorGraphicsCanvas {
       if (entry.lineType !== undefined) {
         this.line(x + 4, y, x + rowHeight, y, entry.color, entry.lineWidth ?? 1, entry.lineType);
       }
-      if (entry.pointSymbol !== undefined) {
+      if (entry.pointSymbol !== undefined && /^(1|16|19|20|21)$/u.test(entry.pointSymbol)) {
+        this.circle(
+          x + rowHeight / 2,
+          y,
+          rowHeight * 0.2,
+          entry.pointSymbol === "1" ? "#00000000" : entry.color,
+          entry.color,
+          1,
+        );
+      } else if (entry.pointSymbol !== undefined) {
         this.drawText(
           x + rowHeight / 2,
           y,
@@ -402,7 +413,14 @@ export abstract class VectorGraphicsCanvas {
         this.y(position.y) + (1 - position.yJust) * height,
       ];
     }
-    const { region } = this.vectorOptions;
+    const device = this.vectorOptions.region;
+    const [l, r, b, t] = this.#window.viewport ?? [0, 1, 0, 1];
+    const region = {
+      x: device.x + l * device.width,
+      y: device.y + b * device.height,
+      width: (r - l) * device.width,
+      height: (t - b) * device.height,
+    };
     const horizontalInset = position.inset[0] * region.width;
     const verticalInset = position.inset[1] * region.height;
     const left = position.value.endsWith("left")
