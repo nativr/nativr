@@ -216,6 +216,19 @@ async function run(): Promise<void> {
       lines.push({ kind: "error", text: `Error: ${error.message}\n` });
     }
     writeConsole(lines);
+    if (activeExample?.category === "Graphics" && result.topLevelErrors.length === 0) {
+      const svg = await session.eval('paste(readLines(plot_file), collapse = "")');
+      if (typeof svg === "string") {
+        const plot = document.createElement("img");
+        plot.alt = activeExample.title;
+        plot.style.width = "100%";
+        plot.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        consoleView.replaceChildren(
+          plot,
+          ...(lines.length ? Array.from(consoleView.childNodes) : []),
+        );
+      }
+    }
     timing.textContent = `ran in ${formatSeconds(performance.now() - began)}`;
     setStatus("ready", "R is ready");
   } catch (error) {

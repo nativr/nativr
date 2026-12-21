@@ -14,7 +14,7 @@ import type { PureRPackageBundle } from "@nativr/protocol";
 import { DEFAULT_RUNTIME_LIMITS, Evaluator } from "@nativr/runtime";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { BASE_CLOSURE_NAMES, compileBaseClosures } from "../src/base-bootstrap.js";
+import { BASE_CLOSURE_NAMES, compileBaseClosures, closurePackages } from "../src/base-bootstrap.js";
 import { createR } from "../src/index.js";
 import { compilePureRPackages } from "../src/pure-r-package.js";
 
@@ -26,7 +26,7 @@ const assets = {
 let parser: NativRParser;
 beforeAll(async () => {
   expect(createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex")).toBe(
-    "cb2fb2bc9109f1ab3054675af1712025ee45c302325ded2b55aa85b3488d9533",
+    "19472fb9672630f2f6e65ede64eb5751c056d26eb0e68872e6c8481358eda677",
   );
   parser = await createParser(assets);
 });
@@ -335,13 +335,15 @@ it("publishes each closure exactly once to namespace and capability consumers", 
   const runtime = await createR({ execution: "inline", assets });
   try {
     const manifest = await runtime.capabilities();
-    const base = manifest.packages.find((item) => item.name === "base");
     for (const name of BASE_CLOSURE_NAMES) {
+      if (name.startsWith(".")) continue;
+      const owner = closurePackages.get(name) ?? "base";
+      const base = manifest.packages.find((item) => item.name === owner);
       expect(base?.functions.filter((item) => item.name === name)).toHaveLength(1);
-      expect(await runtime.eval(`sum(getNamespaceExports("base") == "${name}")`)).toBe(1);
+      expect(await runtime.eval(`sum(getNamespaceExports("${owner}") == "${name}")`)).toBe(1);
       expect(
         await runtime.eval(
-          `identical(\`${name}\`, base::\`${name}\`) && identical(environment(\`${name}\`), .BaseNamespaceEnv)`,
+          `identical(\`${name}\`, ${owner}::\`${name}\`) && identical(environment(\`${name}\`), asNamespace("${owner}"))`,
         ),
       ).toBe(true);
     }

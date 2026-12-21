@@ -3,16 +3,16 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.537.0",
+  "semanticProfileVersion": "0.538.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24 ucrt)",
     "platform": "x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "04695d6a2f28adfe8bf5fa3f8d87aa92fd139c048cc32286b63ab01471b331d5",
+    "capabilities": "96c53b31c0365558712b145a14ee83c3721b02f788b80dc73d32288a879cbf65",
     "surface": "3a2af094ee0274c49ca7bb2c90ce12a2e179ea986b01ee9c69b2c60e89ef7c8e",
-    "foundation": "e5e18f94cbc01ce0a8ed9047da754eec8538d3ca41bb3076b6a32db8591e1b5a",
+    "foundation": "694cf3c39a9f0dc8e1234bb1a9e453806a533657d434f3d805be4e5b6d73133d",
     "oracleV2": "f671d738ab52d9e8db409df9e77194cf3f13621e9e27776acc58ef32cd1ec2ac",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
@@ -44,17 +44,17 @@
     "Completion is projected from reviewed candidate reports. Adaptation prose alone cannot exclude browser-meaningful behavior."
   ],
   "totals": {
-    "callableBindings": 2665,
+    "callableBindings": 2668,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
-    "registeredBindings": 1406,
-    "qualifiedOverlaps": 1266,
-    "registeredOutsideExportSnapshot": 140,
+    "registeredBindings": 1421,
+    "qualifiedOverlaps": 1278,
+    "registeredOutsideExportSnapshot": 143,
     "classifiedBindings": 1358,
-    "classificationPendingBindings": 1307,
+    "classificationPendingBindings": 1310,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
-    "incompleteBindings": 2665,
+    "incompleteBindings": 2668,
     "incompleteDomains": 13
   },
   "domains": [
@@ -10705,7 +10705,9 @@
         "formals": ["x"],
         "signature": "args"
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -17448,7 +17450,9 @@
         "type": "closure",
         "formals": ["x", "abbreviate"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -19172,7 +19176,9 @@
         "type": "closure",
         "formals": ["z"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -19801,7 +19807,9 @@
         "type": "closure",
         "formals": ["x", "digits", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -19994,7 +20002,9 @@
         "type": "closure",
         "formals": ["save", "status", "runLast"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -20207,7 +20217,9 @@
         "type": "closure",
         "formals": ["save", "status", "runLast"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -24110,7 +24122,9 @@
         "type": "closure",
         "formals": ["object", "..."]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -25009,7 +25023,9 @@
         "formals": ["x"],
         "signature": "args"
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -31420,7 +31436,9 @@
         "type": "closure",
         "formals": ["x", "scale", "width", "atom"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["core-namespaces", "graphics", "io-platform", "numeric-runtime"]
@@ -34242,7 +34260,9 @@
         "type": "closure",
         "formals": ["Class", "where"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["core-namespaces", "environments", "object-systems"]
@@ -36088,7 +36108,20 @@
         "type": "closure",
         "formals": ["object", "...", "k"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "stats::AIC.default",
+      "reference": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -39474,6 +39507,17 @@
       "completion": "incomplete"
     },
     {
+      "binding": "stats::logLik.lm",
+      "reference": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
       "binding": "stats::loglin",
       "reference": {
         "type": "closure",
@@ -40975,7 +41019,9 @@
         "type": "closure",
         "formals": ["q", "lambda", "lower.tail", "log.p"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["numeric-runtime", "vector-semantics"]
@@ -41145,6 +41191,17 @@
         "formals": ["x", "..."]
       },
       "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "stats::print.ftable",
+      "reference": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },

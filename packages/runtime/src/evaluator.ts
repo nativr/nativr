@@ -250,6 +250,7 @@ export interface EvaluatorOptions {
   /** Recreate evaluator-owned builtin state at construction and reset. */
   readonly initializeBuiltinState?: (state: Map<string, unknown>) => void;
   /** Trusted closure literals from the composition root. Never supplied by R packages. */
+  readonly closurePackages?: ReadonlyMap<string, string>;
   readonly baseClosures?: ReadonlyMap<string, FunctionExpressionNode>;
   /** Install base-environment data whose lifetime must track evaluator construction and reset. */
   readonly initializeBaseEnvironment?: (
@@ -874,6 +875,7 @@ function corePackageMetadataText(
   return undefined;
 }
 
+class QuitSignal extends Error {}
 class ReturnSignal extends Error {
   public constructor(
     public readonly target: symbol,
@@ -1000,6 +1002,7 @@ export class Evaluator {
   readonly #parseSource: EvaluatorOptions["parseSource"];
   readonly #parseSourceDetailed: EvaluatorOptions["parseSourceDetailed"];
   readonly #initializeBuiltinState: EvaluatorOptions["initializeBuiltinState"];
+  readonly #closurePackages: ReadonlyMap<string, string>;
   readonly #baseClosures: EvaluatorOptions["baseClosures"];
   readonly #initializeBaseEnvironment: EvaluatorOptions["initializeBaseEnvironment"];
   readonly #readline: EvaluatorOptions["readline"];
@@ -1069,6 +1072,7 @@ export class Evaluator {
     this.#parseSource = options.parseSource;
     this.#parseSourceDetailed = options.parseSourceDetailed;
     this.#initializeBuiltinState = options.initializeBuiltinState;
+    this.#closurePackages = options.closurePackages ?? new Map();
     this.#baseClosures = options.baseClosures;
     this.#initializeBaseEnvironment = options.initializeBaseEnvironment;
     this.#readline = options.readline;
@@ -1125,7 +1129,10 @@ export class Evaluator {
     }
     this.#initializeBaseEnvironment?.(this.#baseEnvironment, this.#builtinState);
     for (const name of this.#baseClosures?.keys() ?? []) {
-      if (this.#baseEnvironment.bindings.has(name)) {
+      if (
+        this.#closureNamespace(name).bindings.has(name) ||
+        this.#baseEnvironment.bindings.has(name)
+      ) {
         throw new REvaluationError(
           "NRE2254",
           `Core binding 'base::${name}' is not uniquely registered.`,
@@ -1173,6 +1180,14 @@ export class Evaluator {
     this.#rebuildAttachedSearchBindings();
   }
 
+  #closureNamespace(name: string): REnvironment {
+    const owner = this.#closurePackages.get(name);
+    if (!owner) return this.#baseNamespaceEnvironment;
+    const namespace = this.#builtinPackageNamespaces.get(owner);
+    if (!namespace) throw new REvaluationError("NRE2254", "Unknown closure namespace.");
+    return namespace;
+  }
+
   async #installBaseClosures(
     declarations: ReadonlyMap<string, FunctionExpressionNode>,
   ): Promise<void> {
@@ -1180,19 +1195,26 @@ export class Evaluator {
     this.#activeCancellation = context.cancellation;
     try {
       const staged = new Map<string, RValue>();
+      // Each namespace bootstraps under the session limits. All stages share
+      // cancellation and publish together only after the final checkpoint.
+      const stages = new Map([[this.#baseNamespaceEnvironment, context]]);
       for (const [name, literal] of declarations) {
-        const { value } = await this.#evaluateNode(
-          literal,
-          this.#baseNamespaceEnvironment,
-          context,
-        );
+        const namespace = this.#closureNamespace(name);
+        let stage = stages.get(namespace);
+        if (!stage) {
+          stage = new EvaluationContext(this.#limits, context.cancellation, () =>
+            runtimeOutputRouter(this.#builtinState),
+          );
+          stages.set(namespace, stage);
+        }
+        const { value } = await this.#evaluateNode(literal, namespace, stage);
         staged.set(name, value);
       }
       context.checkpoint();
       // No suspension between the last checkpoint and publication into both views.
       for (const [name, value] of staged) {
-        this.#baseEnvironment.bindings.set(name, value);
-        this.#baseNamespaceEnvironment.bindings.set(name, value);
+        if (!this.#closurePackages.has(name)) this.#baseEnvironment.bindings.set(name, value);
+        this.#closureNamespace(name).bindings.set(name, value);
       }
     } finally {
       this.#activeCancellation = undefined;
@@ -1245,10 +1267,16 @@ export class Evaluator {
     const start = Date.now();
     try {
       const topLevelErrors: TopLevelEvaluationError[] = [];
-      const result =
-        options.topLevelErrorHandling === "option" || options.printVisibleTopLevel === true
-          ? await this.#evaluateTopLevelScript(program, context, topLevelErrors, options)
-          : await this.#evaluateNode(program, this.#globalEnvironment, context);
+      let result: EvaluationResult;
+      try {
+        result =
+          options.topLevelErrorHandling === "option" || options.printVisibleTopLevel === true
+            ? await this.#evaluateTopLevelScript(program, context, topLevelErrors, options)
+            : await this.#evaluateNode(program, this.#globalEnvironment, context);
+      } catch (error) {
+        if (!(error instanceof QuitSignal)) throw error;
+        result = { value: R_NULL, visible: false };
+      }
       const outputBytes = estimateOutputBytes(result.value) + context.outputBytes;
       if (outputBytes > this.#limits.maxOutputBytes) {
         throw new RResourceLimitError("NRL4007", "Evaluation output size limit exceeded.", {
@@ -4075,6 +4103,13 @@ export class Evaluator {
               return result.value;
             },
             collectGarbage: async (reset, full) => this.#collectGarbage(reset, full, context),
+            quitSession: async (runLast) => {
+              const last = this.#globalEnvironment.bindings.get(".Last");
+              if (runLast && last)
+                await this.#invokeCallable(await this.#force(last, context), [], context);
+              await this.#runEnvironmentFinalizers(true, undefined, context);
+              throw new QuitSignal();
+            },
             registerEnvironmentFinalizer: (environment, finalizer, onExit) => {
               this.#registerEnvironmentFinalizer(environment, finalizer, onExit, context);
             },
@@ -6668,9 +6703,11 @@ export class Evaluator {
     const names = this.#builtins
       .filter((definition) => definition.package === name && definition.exported !== false)
       .map((definition) => definition.name);
+    for (const key of this.#baseClosures?.keys() ?? [])
+      if (!key.startsWith(".") && (this.#closurePackages.get(key) ?? "base") === name)
+        names.push(key);
     if (name === "base") {
       names.push(
-        ...(this.#baseClosures?.keys() ?? []),
         "pi",
         "letters",
         "LETTERS",
@@ -6703,9 +6740,9 @@ export class Evaluator {
       this.#builtins.some(
         (definition) => definition.package === name && definition.name === bindingName,
       ) ||
-      (name === "base" &&
-        (BASE_NAMESPACE_CONSTANTS.has(bindingName) ||
-          this.#baseClosures?.has(bindingName) === true)) ||
+      (name === "base" && BASE_NAMESPACE_CONSTANTS.has(bindingName)) ||
+      (this.#baseClosures?.has(bindingName) === true &&
+        (this.#closurePackages.get(bindingName) ?? "base") === name) ||
       (name === "grDevices" && (bindingName === "colours" || bindingName === "colorspaces")) ||
       (name === "graphics" && bindingName === "plot")
     );

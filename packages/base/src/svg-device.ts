@@ -1,10 +1,6 @@
-import type {
-  RGraphicsEvent,
-  RGraphicsPoint,
-  RGraphicsPolygon,
-  RGraphicsText,
-} from "@nativr/runtime";
+import type { RGraphicsEvent, RGraphicsPolygon, RGraphicsText } from "@nativr/runtime";
 
+import { VectorGraphicsCanvas } from "./vector-device.js";
 export interface SvgRenderOptions {
   readonly width: number;
   readonly height: number;
@@ -16,36 +12,118 @@ export interface SvgRenderOptions {
   readonly unsupported?: (message: string) => never;
 }
 
-interface SvgWindow {
-  xlim: readonly [number, number];
-  ylim: readonly [number, number];
-  viewport?: readonly [number, number, number, number];
+class SvgCanvas extends VectorGraphicsCanvas {
+  constructor(
+    private readonly options: SvgRenderOptions,
+    private readonly body: string[],
+  ) {
+    super({
+      region: { x: 0, y: 0, width: options.width, height: options.height },
+      pointsize: options.pointsize,
+      checkpoint: options.checkpoint,
+    });
+  }
+  protected line(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    color: string,
+    width: number,
+    type: string,
+    cap?: "round" | "butt" | "square",
+  ) {
+    const stroke = svgPaint(color);
+    if (stroke.opacity && type !== "blank")
+      this.body.push(
+        `<line x1="${fixed(x0)}" y1="${fixed(this.options.height - y0)}" x2="${fixed(x1)}" y2="${fixed(this.options.height - y1)}" ${strokeAttributes(stroke, width, type, cap)}/>`,
+      );
+  }
+  protected circle(x: number, y: number, r: number, color: string, border: string, width: number) {
+    const fill = svgPaint(color);
+    this.body.push(
+      `<circle cx="${fixed(x)}" cy="${fixed(this.options.height - y)}" r="${fixed(r)}" fill="${fill.colour}"${opacityAttribute("fill", fill.opacity)} ${strokeAttributes(svgPaint(border), width, "solid").replace(' fill="none"', "")}/>`,
+    );
+  }
+  protected path(
+    points: readonly (readonly [number, number])[],
+    fill: string,
+    border: string,
+    lineWidth: number,
+    lineType: string,
+    fillRule: "nonzero" | "evenodd" = "nonzero",
+  ) {
+    this.body.push(
+      renderPolygon(
+        {
+          x: points.map((p) => p[0]),
+          y: points.map((p) => p[1]),
+          fill,
+          border,
+          lineWidth,
+          lineType,
+          fillRule,
+        },
+        (v) => v,
+        (v) => this.options.height - v,
+        this.options,
+      ),
+    );
+  }
+  protected polygon(polygon: RGraphicsPolygon) {
+    this.body.push(
+      renderPolygon(
+        polygon,
+        (v) => this.x(v),
+        (v) => this.options.height - this.y(v),
+        this.options,
+      ),
+    );
+  }
+  protected raster(): never {
+    return unsupported(
+      this.options,
+      "svg() raster embedding is outside the current browser vector-device subset.",
+    );
+  }
+  protected drawText(
+    x: number,
+    y: number,
+    label: string,
+    color: string,
+    size: number,
+    font: 1 | 2 | 3 | 4,
+    rotation: number,
+    horizontalAdjustment: number,
+    verticalAdjustment: number,
+    family = "",
+  ) {
+    this.body.push(
+      renderText(
+        {
+          x,
+          y,
+          label,
+          color,
+          size,
+          font,
+          rotation,
+          horizontalAdjustment,
+          verticalAdjustment,
+          family,
+          offset: 0,
+        },
+        (v) => v,
+        (v) => this.options.height - v,
+        this.options,
+      ),
+    );
+  }
 }
 
 /** Encode the owned graphics journal as a standalone UTF-8 SVG document. */
 export function renderGraphicsSvg(options: SvgRenderOptions): Uint8Array {
   const body: string[] = [];
-  let window: SvgWindow = { xlim: [0, 1], ylim: [0, 1] };
-  const x = (value: number): number => {
-    const viewport = window.viewport ?? [0, 1, 0, 1];
-    return (
-      (viewport[0] +
-        ((value - window.xlim[0]) / (window.xlim[1] - window.xlim[0])) *
-          (viewport[1] - viewport[0])) *
-      options.width
-    );
-  };
-  const y = (value: number): number => {
-    const viewport = window.viewport ?? [0, 1, 0, 1];
-    return (
-      (1 -
-        viewport[2] -
-        ((value - window.ylim[0]) / (window.ylim[1] - window.ylim[0])) *
-          (viewport[3] - viewport[2])) *
-      options.height
-    );
-  };
-
   const background = svgPaint(options.background);
   if (background.opacity > 0) {
     body.push(
@@ -53,65 +131,7 @@ export function renderGraphicsSvg(options: SvgRenderOptions): Uint8Array {
     );
   }
 
-  for (const event of options.events) {
-    options.checkpoint();
-    switch (event.kind) {
-      case "new-page":
-        break;
-      case "window":
-        window = event;
-        break;
-      case "segments":
-        for (const segment of event.segments) {
-          const stroke = svgPaint(segment.color);
-          if (stroke.opacity === 0 || segment.lineType === "blank") continue;
-          body.push(
-            `<line x1="${fixed(x(segment.x0))}" y1="${fixed(y(segment.y0))}" x2="${fixed(x(segment.x1))}" y2="${fixed(y(segment.y1))}" ${strokeAttributes(stroke, segment.lineWidth, segment.lineType, segment.lineCap)}/>`,
-          );
-        }
-        break;
-      case "points":
-        for (const point of event.points) body.push(renderPoint(point, x, y, options));
-        break;
-      case "text":
-        for (const label of event.labels) body.push(renderText(label, x, y, options));
-        break;
-      case "polygon":
-        for (const polygon of event.polygons) body.push(renderPolygon(polygon, x, y, options));
-        break;
-      case "box": {
-        const [x0, x1] = window.xlim;
-        const [y0, y1] = window.ylim;
-        const edges = new Map([
-          ["top", [x0, y1, x1, y1]],
-          ["right", [x1, y0, x1, y1]],
-          ["bottom", [x0, y0, x1, y0]],
-          ["left", [x0, y0, x0, y1]],
-        ] as const);
-        const stroke = svgPaint(event.color);
-        if (stroke.opacity === 0 || event.lineType === "blank") break;
-        for (const edge of event.edges) {
-          const coordinates = edges.get(edge)!;
-          body.push(
-            `<line x1="${fixed(x(coordinates[0]))}" y1="${fixed(y(coordinates[1]))}" x2="${fixed(x(coordinates[2]))}" y2="${fixed(y(coordinates[3]))}" ${strokeAttributes(stroke, event.lineWidth, event.lineType)}/>`,
-          );
-        }
-        break;
-      }
-      case "raster":
-        return unsupported(
-          options,
-          "svg() raster embedding is outside the current browser vector-device subset.",
-        );
-      case "boxplot":
-      case "legend":
-        return unsupported(
-          options,
-          `svg() ${event.kind} journal commands await the wider browser vector-device subset.`,
-        );
-    }
-  }
-
+  new SvgCanvas(options, body).render(options.events);
   const document = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" width="${fixed(options.width / 72)}in" height="${fixed(options.height / 72)}in" viewBox="0 0 ${fixed(options.width)} ${fixed(options.height)}">`,
@@ -202,29 +222,6 @@ function renderPolygon(
 function unsupported(options: SvgRenderOptions, message: string): never {
   if (options.unsupported !== undefined) return options.unsupported(message);
   throw new Error(message);
-}
-
-function renderPoint(
-  point: RGraphicsPoint,
-  x: (value: number) => number,
-  y: (value: number) => number,
-  options: SvgRenderOptions,
-): string {
-  const px = x(point.x);
-  const py = y(point.y);
-  const stroke = svgPaint(point.color);
-  const fill = svgPaint(point.fill);
-  const radius = Math.max(1, point.size * options.pointsize * 0.22);
-  if (typeof point.symbol === "string") {
-    return `<text x="${fixed(px)}" y="${fixed(py)}" text-anchor="middle" dominant-baseline="middle" fill="${stroke.colour}"${opacityAttribute("fill", stroke.opacity)} font-family="${xml(options.family)}" font-size="${fixed(point.size * options.pointsize)}">${xml(point.symbol)}</text>`;
-  }
-  if (point.symbol === 21 || point.symbol === 19 || point.symbol === 16 || point.symbol === 1) {
-    const selectedFill =
-      point.symbol === 1 ? { colour: "none", opacity: 1 } : point.symbol === 21 ? fill : stroke;
-    return `<circle cx="${fixed(px)}" cy="${fixed(py)}" r="${fixed(radius)}" fill="${selectedFill.colour}"${opacityAttribute("fill", selectedFill.opacity)} stroke="${stroke.colour}"${opacityAttribute("stroke", stroke.opacity)} stroke-width="${fixed(Math.max(0.01, point.lineWidth * 0.75))}"/>`;
-  }
-  const size = radius * 1.8;
-  return `<path d="M ${fixed(px - size)} ${fixed(py)} L ${fixed(px + size)} ${fixed(py)} M ${fixed(px)} ${fixed(py - size)} L ${fixed(px)} ${fixed(py + size)}" ${strokeAttributes(stroke, point.lineWidth, "solid")}/>`;
 }
 
 function renderText(

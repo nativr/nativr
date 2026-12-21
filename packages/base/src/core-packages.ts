@@ -604,6 +604,7 @@ const datasetsPackage: RuntimeStaticPackageDefinition = Object.freeze({
     "precip",
     "presidents",
     "Puromycin",
+    "sleep",
     "stack.loss",
     "stack.x",
     "stackloss",
@@ -648,6 +649,7 @@ const datasetsPackage: RuntimeStaticPackageDefinition = Object.freeze({
     "precip",
     "presidents",
     "Puromycin",
+    "sleep",
     "stack.loss",
     "stack.x",
     "stackloss",
@@ -666,6 +668,13 @@ const datasetsPackage: RuntimeStaticPackageDefinition = Object.freeze({
   ]),
   resourceTextEncoding: "utf8",
   textResources: Object.freeze([
+    Object.freeze({
+      // Cushny and Peebles sleep observations, paired by subject across drugs.
+      path: "data/sleep.R",
+      text: `sleep <- data.frame(
+        extra=c(0.7,-1.6,-0.2,-1.2,-0.1,3.4,3.7,0.8,0,2,1.9,0.8,1.1,0.1,-0.1,4.4,5.5,1.6,4.6,3.4),
+        group=factor(rep(1:2,each=10)), ID=factor(rep(1:10,2)))`,
+    }),
     Object.freeze({
       path: "data/volcano.R",
       text: `volcano <- matrix(as.double(strsplit("${volcanoCsv}", ",", fixed = TRUE)[[1]]),

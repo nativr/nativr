@@ -253,7 +253,7 @@ import {
 import { jsReferenceOperators, recycledLength } from "./operators.js";
 import { ROMAN_BUILTIN_SPECS, asCharacterRoman, formatRoman, isRomanValue } from "./roman.js";
 import { MODEL_BUILTIN_SPECS } from "./models.js";
-import { NLS_BUILTIN_SPECS } from "./nls.js";
+import { NLS_BUILTIN_SPECS, nlsAsset } from "./nls-specs.js";
 import { LOWESS_BUILTIN_SPEC } from "./lowess.js";
 import { SUPSMU_BUILTIN_SPEC } from "./supsmu.js";
 import { AUTOREGRESSION_BUILTIN_SPECS, arimaFitAsset } from "./autoregression.js";
@@ -313,6 +313,7 @@ export async function preloadBaseRuntimeAssets(): Promise<void> {
     clusteringAsset,
     factorAnalysisAsset,
     chiSquareTestAsset,
+    nlsAsset,
     filledContourAsset,
     noncentralStudentTAsset,
     md5Asset,
@@ -1118,6 +1119,27 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       { name: "full", defaultValue: { kind: "LogicalLiteral", value: true, span: SYNTHETIC_SPAN } },
     ],
   ),
+  {
+    ...defineBuiltin(
+      ".nativrQuit",
+      ["save", "status", "runLast"],
+      "behavioral",
+      async (invocation) => {
+        const matched = await matchExact(invocation, ["save", "status", "runLast"]);
+        const save = characterScalar(required(matched, "save", "quit"), "save");
+        if (!["no", "default", "yes", "ask"].includes(save))
+          throw new REvaluationError("NRE2101", "invalid 'save' argument");
+        if (save === "yes" || save === "ask")
+          throw new RUnsupportedFeatureError(
+            "NRU6258",
+            "Interactive workspace saving is unavailable.",
+          );
+        numericScalar(required(matched, "status", "quit"), "status");
+        return invocation.quitSession(logicalFlag(matched.get("runLast"), true, "runLast"));
+      },
+    ),
+    exported: false,
+  },
   withBuiltinFormals(
     defineBuiltin("reg.finalizer", ["e", "f", "onexit"], "behavioral", builtinRegisterFinalizer),
     [
@@ -3321,6 +3343,24 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
         ]),
       },
     ],
+  ),
+  definePackageBuiltin(
+    "methods",
+    "isVirtualClass",
+    ["Class", "where"],
+    "behavioral",
+    async (invocation) => {
+      const matched = await matchExact(invocation, ["Class", "where"]);
+      const name = characterScalar(required(matched, "Class", "isVirtualClass"), "Class");
+      const definition = stateMap<string, S4ClassDefinition>(invocation, S4_CLASSES_STATE_KEY).get(
+        name,
+      );
+      const virtual = definition
+        ? definition.contains.includes("VIRTUAL") ||
+          (!definition.representation && !definition.prototype && definition.contains.length === 0)
+        : !IMPLICIT_S4_CLASS_NAMES.has(name);
+      return logicalVector([virtual ? 1 : 0]);
+    },
   ),
   withBuiltinFormals(
     definePackageBuiltin(
@@ -37741,6 +37781,8 @@ function coerceAtomicToCharacter(
     invocation.context.allocate(input.length);
     return characterVector(input.values, input.missing, input.encodings, input.byteValues);
   }
+  const decimal =
+    input.type === "double" || input.type === "complex" ? printDecimalMark(invocation) : undefined;
   const output = new Array<string>(input.length);
   const missing = new Uint8Array(input.length);
   for (let index = 0; index < input.length; index += 1) {
@@ -37755,7 +37797,8 @@ function coerceAtomicToCharacter(
     } else if (input.type === "logical") {
       output[index] = (input.values[index] ?? 0) === 0 ? "FALSE" : "TRUE";
     } else {
-      output[index] = stringAt(input, index);
+      const text = stringAt(input, index);
+      output[index] = decimal ? text.replaceAll(".", () => decimal) : text;
     }
   }
   invocation.context.allocate(input.length);
@@ -49878,6 +49921,9 @@ async function builtinToString(
   if (input.type === "null") values = [];
   else if (input.type === "list" || input.type === "pairlist") {
     values = input.values.map(globListElementText);
+  } else if (input.type === "double" || input.type === "complex") {
+    const text = coerceAtomicToCharacter(input, invocation);
+    values = text.values.map((v, i) => (isMissing(text, i) ? "NA" : v));
   } else if (isAtomic(input)) {
     values = Array.from({ length: input.length }, (_, index) =>
       isMissing(input, index) ? "NA" : stringAt(input, index),
@@ -54375,8 +54421,14 @@ function formatStructureListLines(
   );
   for (let index = 0; index < limit; index += 1) {
     const name = names?.[index] ?? `[[${index + 1}]]`;
-    const summary = formatStructureSummary(value.values[index] ?? R_NULL, options);
-    lines.push(` $ ${name.padEnd(nameWidth)}: ${summary.trimStart()}`);
+    const child = value.values[index] ?? R_NULL;
+    const prefix = ` $ ${name.padEnd(nameWidth)}:`;
+    if (child.type === "list" && !isDataFrame(child) && level + 1 < options.maxLevel) {
+      const nested = formatStructureListLines(child, options, level + 1);
+      lines.push(prefix + nested[0]);
+      for (const line of nested.slice(1))
+        lines.push(line.startsWith("  ..") ? "  .. " + line.slice(2) : "  .." + line.slice(1));
+    } else lines.push(prefix + " " + formatStructureSummary(child, options).trimStart());
   }
   if (limit < value.length) lines.push(` [list output truncated at ${limit} entries]`);
   return lines;
@@ -59884,26 +59936,10 @@ async function drawHistogram(
   if (polygons.length > 0) writeGraphics(invocation, state, { kind: "polygon", polygons });
   if (logicalFlag(values.get("axes"), true, "axes") && !add) {
     if (xAxisEnabled) {
-      drawGraphicsAxis(
-        invocation,
-        state,
-        1,
-        barplotLinearAxisEntries(state.xlim),
-        [],
-        true,
-        new Map(),
-      );
+      drawGraphicsAxis(invocation, state, 1, linearAxisEntries(state.xlim), [], true, new Map());
     }
     if (yAxisEnabled) {
-      drawGraphicsAxis(
-        invocation,
-        state,
-        2,
-        barplotLinearAxisEntries(state.ylim),
-        [],
-        true,
-        new Map(),
-      );
+      drawGraphicsAxis(invocation, state, 2, linearAxisEntries(state.ylim), [], true, new Map());
     }
     writeGraphics(invocation, state, {
       kind: "box",
@@ -60292,7 +60328,7 @@ async function builtinBarplotDefault(invocation: BuiltinInvocation): Promise<RVa
         invocation,
         state,
         side,
-        barplotLinearAxisEntries(horizontal ? state.xlim : state.ylim),
+        linearAxisEntries(horizontal ? state.xlim : state.ylim),
         [],
         true,
         new Map([
@@ -60626,7 +60662,7 @@ function barplotValueLimits(
   return [lower, upper];
 }
 
-function barplotLinearAxisEntries(limits: readonly [number, number]): readonly GraphicsAxisEntry[] {
+function linearAxisEntries(limits: readonly [number, number]): readonly GraphicsAxisEntry[] {
   const parameters = linearAxisParameters(limits);
   const intervals = Math.floor(Math.abs(parameters[2]) + 0.25);
   const step = intervals === 0 ? 0 : (parameters[1] - parameters[0]) / intervals;
@@ -61412,8 +61448,22 @@ async function builtinPlotDefault(invocation: BuiltinInvocation): Promise<RValue
   }
   plotDefaultGeometry(invocation, state, coordinates, type, controls);
   await plotPanel(invocation, lazy.matched.get("panel.last"));
+  const fileLayout = state.kind !== "browser";
+  if (axes && fileLayout) {
+    const style = new Map(controls);
+    for (const key of ["col", "lty", "lwd"]) style.delete(key);
+    if (!log.x) drawGraphicsAxis(invocation, state, 1, linearAxisEntries(xlim), [], true, style);
+    if (!log.y) drawGraphicsAxis(invocation, state, 2, linearAxisEntries(ylim), [], true, style);
+  }
   if (ann) {
     const annotations = new Map<string, RValue>();
+    if (fileLayout) {
+      const yArgument = lazy.matched.get("y");
+      const expression = (arg: BuiltinCallArgument) =>
+        arg.promise.expression ? deparseAst(arg.promise.expression) : "";
+      annotations.set("xlab", characterVector([yArgument ? expression(xArgument) : "Index"]));
+      annotations.set("ylab", characterVector([expression(yArgument ?? xArgument)]));
+    }
     for (const name of ["main", "sub", "xlab", "ylab"]) {
       const annotation = await value(name);
       if (annotation !== undefined) annotations.set(name, annotation);
@@ -62309,6 +62359,16 @@ async function builtinGraphicsStringMetric(
   return doubleVector(result);
 }
 
+// Convert physical margin lines to user coordinates using the active plot region.
+function marginStep(state: GraphicsState, horizontal: boolean): number {
+  if (state.kind === "browser") return 0;
+  const span = horizontal ? state.ylim : state.xlim;
+  const axis = horizontal ? 1 : 0;
+  const pin = graphicsParameterNumbers(state.parameters.get("pin")!, "pin")[axis]!;
+  const line = numericScalar(state.parameters.get("csi")!, "csi");
+  return pin > line ? ((span[1] - span[0]) * line) / pin : 0;
+}
+
 function renderGraphicsTitle(
   invocation: BuiltinInvocation,
   state: GraphicsState,
@@ -62368,9 +62428,11 @@ function renderGraphicsTitle(
     for (let index = 0; index < annotation.labels.length; index += 1) {
       const label = annotation.labels[index] ?? "";
       if (label.length === 0) continue;
+      const distance = (line ?? (name === "main" ? 2 : name === "sub" ? 4 : 3)) + index;
       labels.push({
-        x,
-        y,
+        x: name === "ylab" ? x - distance * marginStep(state, false) : x,
+        y:
+          name === "ylab" ? y : y + (name === "main" ? 1 : -1) * distance * marginStep(state, true),
         label,
         color,
         size,
@@ -62403,6 +62465,15 @@ function plotDefaultAnnotations(
 async function beginGraphicsPage(invocation: BuiltinInvocation): Promise<GraphicsState> {
   const existing = activeGraphicsState(invocation);
   const state = existing ?? createBrowserGraphicsState(invocation);
+  if (state.kind !== "browser") {
+    const [w, h] = graphicsParameterNumbers(state.parameters.get("din")!, "din");
+    configurePlotMargins(
+      state.parameters,
+      w!,
+      h!,
+      numericScalar(state.parameters.get("csi")!, "csi"),
+    );
+  }
   const replacingPage = state.displayList.some((event) => event.kind === "new-page");
   if (replacingPage && state.kind === "browser" && state.askNewPage && invocation.isInteractive()) {
     const prompt = "Hit <Return> to see next plot: ";
@@ -65206,7 +65277,10 @@ function drawGraphicsAxis(
       const perpendicularSpan = horizontal
         ? Math.abs(state.ylim[1] - state.ylim[0])
         : Math.abs(state.xlim[1] - state.xlim[0]);
-      const length = perpendicularSpan * 0.02 * Math.max(0, Math.abs(tcl) / 0.5);
+      const length =
+        state.kind === "browser"
+          ? perpendicularSpan * 0.02 * Math.max(0, Math.abs(tcl) / 0.5)
+          : marginStep(state, horizontal) * tcl;
       const direction = side === 1 || side === 2 ? 1 : -1;
       for (const entry of drawable) {
         segments.push(
@@ -65275,16 +65349,26 @@ function drawGraphicsAxis(
       continue;
     const label = labels[index] ?? "";
     if (label.length === 0) continue;
+    const distance = marginStep(state, horizontal) * (side <= 2 ? -1.35 : 1.35);
     text.push({
-      x: horizontal ? entry.value : position,
-      y: horizontal ? position : entry.value,
+      x: horizontal ? entry.value : position + distance,
+      y: horizontal ? position + distance : entry.value,
       label,
       color: graphicsCssColour(labelColor),
       size,
       font,
       family,
       rotation,
-      horizontalAdjustment: side === 2 ? 0 : side === 4 ? 1 : 0.5,
+      horizontalAdjustment:
+        state.kind !== "browser" && rotation === 90
+          ? 0.5
+          : side === 2
+            ? state.kind === "browser"
+              ? 0
+              : 1
+            : side === 4
+              ? 1
+              : 0.5,
       verticalAdjustment: side === 1 ? -0.25 : side === 3 ? 1.1 : 0.35,
       offset: 0.5,
     });
@@ -74676,11 +74760,27 @@ function configureBrowserGraphicsParameters(
   const characterWidth = (pointsize * 0.9) / 72;
   const characterHeight = (pointsize * 1.2) / 72;
   const marginScale = characterHeight;
-  const margins = [5.1, 4.1, 4.1, 2.1].map((value) => value * marginScale);
-  const plotWidth = Math.max(Number.EPSILON, width - (margins[1] ?? 0) - (margins[3] ?? 0));
-  const plotHeight = Math.max(Number.EPSILON, height - (margins[0] ?? 0) - (margins[2] ?? 0));
+  configurePlotMargins(parameters, width, height, marginScale);
   parameters.set("din", doubleVector([width, height]));
   parameters.set("fin", doubleVector([width, height]));
+  parameters.set("ps", integerVector([Math.round(pointsize)]));
+  parameters.set("bg", characterVector([backgroundSource]));
+  parameters.set("cin", doubleVector([characterWidth, characterHeight]));
+  parameters.set("cra", doubleVector([pointsize * 0.9, pointsize * 1.2]));
+  parameters.set("csi", doubleVector([characterHeight]));
+}
+function configurePlotMargins(
+  parameters: GraphicsParametersState,
+  width: number,
+  height: number,
+  marginScale: number,
+) {
+  const margins = graphicsParameterNumbers(parameters.get("mar")!, "mar").map(
+    (value) => value * marginScale,
+  );
+  const plotWidth = Math.max(Number.EPSILON, width - (margins[1] ?? 0) - (margins[3] ?? 0));
+  const plotHeight = Math.max(Number.EPSILON, height - (margins[0] ?? 0) - (margins[2] ?? 0));
+
   parameters.set("pin", doubleVector([plotWidth, plotHeight]));
   parameters.set(
     "plt",
@@ -74691,12 +74791,7 @@ function configureBrowserGraphicsParameters(
       1 - (margins[2] ?? 0) / height,
     ]),
   );
-  parameters.set("ps", integerVector([Math.round(pointsize)]));
-  parameters.set("bg", characterVector([backgroundSource]));
-  parameters.set("cin", doubleVector([characterWidth, characterHeight]));
-  parameters.set("cra", doubleVector([pointsize * 0.9, pointsize * 1.2]));
-  parameters.set("csi", doubleVector([characterHeight]));
-  parameters.set("cxy", doubleVector([characterWidth / plotWidth, characterHeight / plotHeight]));
+  parameters.set("cxy", doubleVector([(marginScale * 0.75) / plotWidth, marginScale / plotHeight]));
   parameters.set("mai", doubleVector(margins));
 }
 
@@ -74724,7 +74819,13 @@ function writeGraphics(
       };
     }
   }
-  if (event.kind === "window") synchronizeGraphicsWindowParameters(state, event.xlim, event.ylim);
+  if (event.kind === "window") {
+    synchronizeGraphicsWindowParameters(state, event.xlim, event.ylim);
+    if (state.kind !== "browser" && !event.viewport) {
+      const [l, r, b, t] = graphicsParameterNumbers(state.parameters.get("plt")!, "plt");
+      if (l! < r! && b! < t!) event = { ...event, viewport: [l!, r!, b!, t!] };
+    }
+  }
   const bytes = graphicsEventByteLength(event);
   const nextDisplayLength = event.kind === "new-page" ? 1 : state.displayList.length + 1;
   const nextDisplayBytes = event.kind === "new-page" ? 0 : state.displayListBytes + bytes;

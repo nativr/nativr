@@ -310,9 +310,9 @@ format.pval <- function(pv, digits = max(1L, getOption("digits") - 2L),
   if (any(rest)) {
     joint <- format(pv[rest], digits = digits, ...)
     if (any(grepl("e", joint, fixed = TRUE))) {
-      # Values from 1e-3 up share fixed notation; smaller ones are formatted one at a time.
+      # Values from 1e-4 up share fixed notation; smaller ones are formatted one at a time.
       values <- pv[rest]
-      fixed <- values >= 1e-3
+      fixed <- values >= 1e-4
       joint[fixed] <- format(values[fixed], digits = digits, ...)
       joint[!fixed] <- vapply(values[!fixed], function(p) format(p, digits = digits, ...), "")
     }
@@ -435,5 +435,275 @@ print.logLik <- function(x, digits = getOption("digits"), ...) {
   cat("'log Lik.' ", paste(format(c(x), digits = digits), collapse = ", "),
       " (df=", format(attr(x, "df")), ")\\n", sep = "")
   invisible(x)
+}
+months.Date <- function(x, abbreviate = FALSE) format(x, if (abbreviate) "%b" else "%B")
+logLik.lm <- function(object, REML = FALSE, ...) {
+  r <- object$residuals
+  if (is.matrix(r)) stop("'logLik.lm' does not support multiple responses")
+  w <- object$weights
+  if (is.null(w)) w <- rep(1, length(r))
+  used <- w != 0
+  n <- as.integer(sum(used))
+  p <- object$rank
+  df <- if (REML) n - p else n
+  rss <- sum(w[used] * r[used]^2)
+  ll <- (sum(log(w[used])) - df * (1 + log(2 * pi) + log(rss / df))) / 2
+  if (REML && p > 0) ll <- ll - sum(log(abs(diag(object$qr$qr)[seq_len(p)])))
+  structure(ll, nall=n, nobs=df, df=p+1, class="logLik")
+}
+AIC <- function(object, ..., k = 2) UseMethod("AIC")
+AIC.default <- function(object, ..., k = 2) {
+  fits <- list(object, ...)
+  likelihood <- lapply(fits, function(f) if (inherits(f,"logLik")) f else logLik(f))
+  df <- vapply(likelihood, function(v) attr(v,"df"), 0)
+  score <- k * df - 2 * as.numeric(unlist(likelihood))
+  if (length(score) == 1L) return(unname(score))
+  labels <- as.character(substitute(list(object,...)))[-1L]
+  data.frame(df=df, AIC=score, row.names=labels)
+}
+ppois <- function(q, lambda, lower.tail = TRUE, log.p = FALSE) {
+  if (!length(q) || !length(lambda)) return(numeric())
+  n <- max(length(q),length(lambda))
+  x <- rep(q,length.out=n)
+  rate <- rep(lambda,length.out=n)
+  shape <- pmax(0, floor(x+1e-7)) + 1
+  ans <- pgamma(rate,shape,lower.tail=!lower.tail,log.p=log.p)
+  endpoint <- function(p) if (log.p) log(p) else as.double(p)
+  ans[which(x < 0)] <- endpoint(!lower.tail)
+  ans[which(x == Inf)] <- endpoint(lower.tail)
+  if (any(rate < 0,na.rm=TRUE)) {
+    warning("NaNs produced")
+    ans[which(rate < 0)] <- NaN
+  }
+  ans
+}
+print.ftable <- function(x, digits=getOption("digits"), quote=FALSE, ...) {
+  cells <- format(x,quote=quote,digits=digits,...)
+  for (j in seq_len(ncol(cells))) {
+    w <- max(nchar(cells[,j]))
+    cells[,j] <- sprintf(paste0("%",w,"s"),cells[,j])
+  }
+  for (i in seq_len(nrow(cells))) cat(paste(cells[i,],collapse=" "),"\\n",sep="")
+  invisible(x)
+}
+summary.table <- function(object, ...) {
+  d <- dim(object)
+  n <- sum(object)
+  ans <- list(n.vars=length(d),n.cases=n)
+  if (length(d)>1 && n>0) {
+    expected <- n
+    for (j in seq_along(d)) {
+      marginal <- as.numeric(margin.table(object,j))/n
+      expected <- as.vector(outer(expected,marginal))
+    }
+    delta <- as.numeric(object)-expected
+    stat <- sum(delta^2/expected)
+    df <- prod(d)-1-sum(d-1)
+    ans <- c(ans,list(statistic=stat,parameter=df,approx.ok=all(expected>=5),
+                      p.value=stats::pchisq(stat,df,lower.tail=FALSE),call=NULL))
+  }
+  structure(ans,class="summary.table")
+}
+print.summary.table <- function(x, digits=max(1L,getOption("digits")-3L), ...) {
+  cat("Number of cases in table:",x$n.cases,"\\n")
+  cat("Number of factors:",x$n.vars,"\\n")
+  if (!is.null(x$statistic)) {
+    cat("Test for independence of all factors:\\n")
+    cat("\\tChisq = ",format(x$statistic,digits=digits),", df = ",x$parameter,
+        ", p-value = ",format.pval(x$p.value,digits=digits),"\\n",sep="")
+    if (!x$approx.ok) cat("\\tChi-squared approximation may be incorrect\\n")
+  }
+  invisible(x)
+}
+stem <- function(x, scale=1, width=80, atom=1e-8) {
+  if (!is.numeric(x)) stop("'x' must be numeric")
+  if (!is.finite(scale) || scale <= 0) stop("invalid scale")
+  x <- sort(x[is.finite(x)])
+  n <- length(x)
+  if (!n) return(invisible(NULL))
+  span <- diff(range(x))
+  target <- span / (1.5 * sqrt(n) * scale)
+  if (span < atom) target <- if (x[1] == 0) 1 else abs(x[1])
+  power <- floor(log10(target))
+  ratio <- target / 10^power
+  step <- if (ratio < 1.45) 1 else if (ratio < 2.5) 2 else if (ratio < 6) 5 else 10
+  if (step == 10) {
+    power <- power + 1
+    step <- 1
+  }
+  split <- step == 5
+  places <- power + as.integer(split)
+  unit <- 10^(places-1)
+  digits <- sign(x) * floor(abs(x)/unit + 0.5)
+  block <- if (split) 5 else 10*step
+  groups <- floor(abs(digits)/block)
+  groups[x<0] <- -1-groups[x<0]
+  rows <- min(groups):max(groups)
+  start <- ifelse(rows<0,-1-rows,rows)*block
+  stems <- paste0(ifelse(rows<0,"-",""),floor(start/10))
+  size <- max(nchar(stems))
+  direction <- if (places>0) "right" else "left"
+  location <- if (places==0) "at" else paste(abs(places),"digit(s) to the",direction,"of")
+  cat("\\n  The decimal point is ",location," the |\\n\\n",sep="")
+  for (i in seq_along(rows)) {
+    leaves <- paste(abs(digits[groups==rows[i]]) %% 10,collapse="")
+    if (nchar(leaves)>width-8) leaves <- paste0(substr(leaves,1,width-8),"+",nchar(leaves)-width+8)
+    cat("  ",sprintf(paste0("%",size,"s"),stems[i])," | ",leaves,"\\n",sep="")
+  }
+  cat("\\n")
+  invisible(NULL)
+}
+digamma <- function(x) {
+  pole <- which(x<=0 & x==floor(x))
+  negative <- which(x<0)
+  z <- x
+  z[negative] <- 1-x[negative]
+  z[pole] <- NaN
+  ans <- 0*z
+  for (k in 1:10) {
+    i <- which(z<10)
+    ans[i] <- ans[i]-1/z[i]
+    z[i] <- z[i]+1
+  }
+  u <- 1/z^2
+  ans <- ans + log(z) - .5/z - u*(1/12-u*(1/120-u*(1/252-u*(1/240-u/132))))
+  ans[negative] <- ans[negative] - pi/tan(pi*x[negative])
+  if (length(pole)) warning("NaNs produced")
+  ans[which(x==Inf)] <- Inf
+  ans
+}
+trigamma <- function(x) {
+  negative <- which(x<0)
+  z <- x
+  z[negative] <- 1-x[negative]
+  ans <- 0*z
+  for (k in 1:10) {
+    i <- which(z<10)
+    ans[i] <- ans[i]+1/z[i]^2
+    z[i] <- z[i]+1
+  }
+  u <- 1/z^2
+  ans <- ans + .5*u + (1 + u*(1/6-u*(1/30-u*(1/42-u*(1/30-5*u/66)))))/z
+  ans[negative] <- (pi/sin(pi*x[negative]))^2-ans[negative]
+  ans[which(x<=0 & x==floor(x))] <- Inf
+  ans[which(x==Inf)] <- 0
+  ans
+}
+polyroot <- function(z) {
+  if (any(!is.finite(z))) stop("invalid polynomial coefficient")
+  nz <- which(z!=0)
+  if (!length(nz) || max(nz)==1L) return(complex())
+  zeros <- min(nz)-1L
+  a <- as.complex(z[min(nz):max(nz)]/z[max(nz)])
+  n <- length(a)-1L
+  if (n==0) return(complex(length.out=zeros))
+  if (n==1) return(c(complex(length.out=zeros),-a[1]))
+  if (n==2) {
+    h <- -a[2]/2
+    delta <- sqrt(h*h-a[1])
+    roots <- c(h+delta,h-delta)
+    return(c(complex(length.out=zeros),roots[order(Mod(roots))]))
+  }
+  # Simultaneous Durand-Kerner iteration on the monic polynomial.
+  theta <- 2*pi*((1:n)-0.75)/n
+  roots <- (1+max(Mod(a[1:n])))*(cos(theta)+1i*sin(theta))
+  for (iteration in 1:200) {
+    y <- roots*0+1
+    for (j in n:1) y <- y*roots+a[j]
+    denominator <- roots*0+1
+    for (j in 1:n) {
+      difference <- roots-roots[j]
+      difference[j] <- 1
+      denominator <- denominator*difference
+    }
+    correction <- y/denominator
+    roots <- roots-correction
+    if (all(Mod(correction)<1e-13*(1+Mod(roots)))) return(c(complex(length.out=zeros),roots))
+  }
+  stop("root finding code failed")
+}
+quit <- function(save="default", status=0, runLast=TRUE) .nativrQuit(save,status,runLast)
+q <- function(save="default", status=0, runLast=TRUE) .nativrQuit(save,status,runLast)
+.rankTest <- function(x,y,method,alternative,exact,continuity,label) {
+  n <- length(x)
+  if (n<2) stop("not enough finite observations")
+  ties <- anyDuplicated(x)>0 || anyDuplicated(y)>0
+  spearman <- method=="spearman"
+  if (is.null(exact)) exact <- spearman || n<50
+  if (ties && exact) {
+    warning("cannot compute exact p-value with ties")
+    exact <- FALSE
+  }
+  tailProbability <- function(left,right) {
+    if (alternative=="less") left else if (alternative=="greater") right else min(1,2*min(left,right))
+  }
+  if (spearman) {
+    estimate <- cor(rank(x),rank(y))
+    total <- n*(n*n-1)/6
+    s <- total*(1-estimate)
+    statistic <- c(S=s)
+    if (exact && n<=8) {
+      # Insert each successive rank at every position of the smaller permutations.
+      permutations <- matrix(1,1,1)
+      for (k in 2:n) {
+        rows <- rep(seq_len(nrow(permutations)),each=k)
+        at <- rep(seq_len(k),nrow(permutations))
+        nextRows <- matrix(k,length(rows),k)
+        for (j in 1:k) {
+          if (j>1) nextRows[at<j,j] <- permutations[rows[at<j],j-1]
+          if (j<k) nextRows[at>j,j] <- permutations[rows[at>j],j]
+        }
+        permutations <- nextRows
+      }
+      distances <- rowSums((permutations - rep(1:n,each=nrow(permutations)))^2)
+      p <- tailProbability(mean(distances>=round(s)),mean(distances<=round(s)))
+    } else {
+      r <- if (continuity) 1-s/(total+1) else estimate
+      t <- r*sqrt((n-2)/(1-r*r))
+      p <- tailProbability(pt(t,n-2),pt(t,n-2,lower.tail=FALSE))
+    }
+    estimate <- c(rho=estimate)
+    null <- c(rho=0)
+    title <- "Spearman's rank correlation rho"
+  } else {
+    pairs <- n*(n-1)/2
+    score <- 0
+    for (i in 2:n) {
+      j <- seq_len(i-1)
+      score <- score + sum(sign(x[i]-x[j])*sign(y[i]-y[j]))
+    }
+    a <- as.numeric(table(x))
+    b <- as.numeric(table(y))
+    tiedPairs <- function(v) sum(v*(v-1)/2)
+    estimate <- c(tau=score/sqrt((pairs-tiedPairs(a))*(pairs-tiedPairs(b))))
+    null <- c(tau=0)
+    title <- "Kendall's rank correlation tau"
+    if (exact) {
+      # Convolve the independent insertion ranks to count inversions.
+      mass <- 1
+      for (k in 2:n) {
+        previous <- mass
+        mass <- numeric(length(previous)+k-1)
+        for (j in 0:(k-1)) {
+          ii <- seq_along(previous)+j
+          mass[ii] <- mass[ii]+previous/k
+        }
+      }
+      count <- (pairs+score)/2
+      statistic <- c(T=count)
+      p <- tailProbability(sum(mass[1:(count+1)]),sum(mass[(count+1):length(mass)]))
+    } else {
+      varianceTerm <- function(v) sum(v*(v-1)*(2*v+5))
+      triples <- function(v) sum(v*(v-1)*(v-2))
+      variance <- (varianceTerm(n)-varianceTerm(a)-varianceTerm(b))/18 +
+                  tiedPairs(a)*tiedPairs(b)/pairs
+      if (n>2) variance <- variance+triples(a)*triples(b)/(9*triples(n))
+      z <- (score-if (continuity) sign(score) else 0)/sqrt(variance)
+      statistic <- c(z=z)
+      p <- tailProbability(pnorm(z),pnorm(z,lower.tail=FALSE))
+    }
+  }
+  structure(list(statistic=statistic,parameter=NULL,p.value=p,estimate=estimate,
+                 null.value=null,alternative=alternative,method=title,data.name=label),class="htest")
 }
 `;
