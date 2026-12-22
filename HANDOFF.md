@@ -21,9 +21,14 @@ The Linux diagnostic rerun matched 8/11 observations. The Hessian sine discrepan
 other two outputs include nonrepeatable timings. Keep the raw observations and package tier intact.
 The [Linux reference capture](docs/completion.md#linux-reference-and-datasets) checks 2,699 exports,
 five parsed heads and 108 public objects across 91 topics. Regenerate the log on the exact candidate
-before independent review. M0/reference and M0/data remain open pending admission. Continue with the
-limitation audit, including platform-dependent output and RFC 0007 deviation handling. Keep the
-Formula holdout sealed.
+before independent review. M0/reference and M0/data remain open pending admission.
+
+The [limitation inventory](docs/completion.md#limitation-inventory) now includes Worker errors,
+helper calls, syntax markers and other diagnostics. Use the one-based positions in
+`pnpm completion:report --json` to map each location to a task. Check the message and enclosing
+operation. For example, NRU6210 covers both native calls and nonlinear models. Continue with the
+contract review, platform-dependent output and RFC 0007 deviation handling. Keep the Formula holdout
+sealed.
 
 ## Profile 0.544.0
 

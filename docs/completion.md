@@ -66,6 +66,21 @@ identifies a known obstacle. Verification Required includes registered behavior 
 evidence. Complete requires all dependencies and admissible evidence. Assignment tasks close
 automatically when annotated. Every group requires all its children. M9 depends on M0 through M8.
 
+## Limitation inventory
+
+The M0/limit tasks track individual TypeScript source locations as `file:line:column` with one-based
+positions. The scan includes explicit NRU error codes across constructors, dynamic
+`RUnsupportedFeatureError` uses, calls to the `unsupported` and `invalidUrlUtf8` helpers, object
+literals with an `UnsupportedExpression` marker and error constructors with literal messages that
+mention unsupported or unimplemented behavior. A helper and its callers can expose distinct
+constraints, and a code can refer to unrelated behaviors in different modules.
+
+Review each location against the relevant public contract. Some markers represent internal
+placeholders or errors that GNU R also raises. Keep those in the audit and map each to a task with a
+behavioral check. Separately inspect the compatibility contract, reviewer findings, computed
+messages, indirect calls and silent fallbacks. The scan alone cannot establish that all limitations
+are known.
+
 ## Evidence admission
 
 The version 2 evidence index lists reviewed report digests. Each report lives at

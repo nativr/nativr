@@ -4,7 +4,7 @@ Generated with `pnpm completion:report`. Profile **0.545.0** targets browser-adm
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
-**Open** · 20553 outstanding checks. Counts include classification and seven separate dimensions per
+**Open** · 20556 outstanding checks. Counts include classification and seven separate dimensions per
 binding. They do not estimate effort.
 
 See [tracking rules](docs/completion.md) and [current handoff](HANDOFF.md). Run
@@ -13,7 +13,7 @@ dependency, gap and evidence reference.
 
 | Milestone                           | State   | Complete / total subtasks |
 | ----------------------------------- | ------- | ------------------------- |
-| M0 Freeze and audit the target      | Pending | 0 / 114                   |
+| M0 Freeze and audit the target      | Pending | 0 / 117                   |
 | M1 Validate the completion tracker  | Pending | 0 / 2                     |
 | M2 Reproduce the baseline           | Pending | 0 / 6                     |
 | M3 Qualify the developer preview    | Pending | 0 / 3                     |
@@ -89,122 +89,125 @@ dependency, gap and evidence reference.
 
 ## Explicit runtime limits
 
-The source scan found 395 explicit unsupported-feature sites. Review each group with
+The source scan found 475 sites for limitation review. Review each group with
 `pnpm completion:report --json` for file locations. This scan supplements the contract audit.
 
-| Code             | Sites | State |
-| ---------------- | ----- | ----- |
-| M0/limit/NRU6130 | 38    | Ready |
-| M0/limit/NRU6132 | 7     | Ready |
-| M0/limit/NRU6131 | 7     | Ready |
-| M0/limit/NRU6199 | 2     | Ready |
-| M0/limit/NRU6258 | 1     | Ready |
-| M0/limit/NRU6151 | 2     | Ready |
-| M0/limit/NRU6101 | 2     | Ready |
-| M0/limit/NRU6193 | 1     | Ready |
-| M0/limit/NRU6222 | 2     | Ready |
-| M0/limit/NRU6218 | 2     | Ready |
-| M0/limit/NRU6208 | 4     | Ready |
-| M0/limit/NRU6181 | 14    | Ready |
-| M0/limit/NRU6168 | 1     | Ready |
-| M0/limit/NRU6183 | 1     | Ready |
-| M0/limit/NRU6209 | 2     | Ready |
-| M0/limit/NRU6206 | 12    | Ready |
-| M0/limit/NRU6197 | 14    | Ready |
-| M0/limit/NRU6201 | 7     | Ready |
-| M0/limit/NRU6203 | 4     | Ready |
-| M0/limit/NRU6182 | 2     | Ready |
-| M0/limit/NRU6202 | 5     | Ready |
-| M0/limit/NRU6180 | 5     | Ready |
-| M0/limit/NRU6192 | 29    | Ready |
-| M0/limit/NRU6256 | 2     | Ready |
-| M0/limit/NRU6173 | 1     | Ready |
-| M0/limit/NRU6174 | 1     | Ready |
-| M0/limit/NRU6175 | 1     | Ready |
-| M0/limit/NRU6191 | 3     | Ready |
-| M0/limit/NRU6169 | 2     | Ready |
-| M0/limit/NRU6170 | 7     | Ready |
-| M0/limit/NRU6171 | 5     | Ready |
-| M0/limit/NRU6172 | 1     | Ready |
-| M0/limit/NRU6178 | 6     | Ready |
-| M0/limit/NRU6149 | 6     | Ready |
-| M0/limit/NRU6137 | 3     | Ready |
-| M0/limit/NRU6133 | 3     | Ready |
-| M0/limit/NRU6134 | 4     | Ready |
-| M0/limit/NRU6150 | 2     | Ready |
-| M0/limit/NRU6260 | 1     | Ready |
-| M0/limit/NRU6204 | 7     | Ready |
-| M0/limit/NRU6250 | 2     | Ready |
-| M0/limit/NRU6120 | 2     | Ready |
-| M0/limit/NRU6156 | 2     | Ready |
-| M0/limit/NRU6254 | 1     | Ready |
-| M0/limit/NRU6103 | 1     | Ready |
-| M0/limit/NRU6160 | 1     | Ready |
-| M0/limit/NRU6251 | 1     | Ready |
-| M0/limit/NRU6166 | 2     | Ready |
-| M0/limit/NRU6143 | 4     | Ready |
-| M0/limit/NRU6144 | 2     | Ready |
-| M0/limit/NRU6255 | 2     | Ready |
-| M0/limit/NRU6184 | 2     | Ready |
-| M0/limit/NRU6186 | 1     | Ready |
-| M0/limit/NRU6187 | 1     | Ready |
-| M0/limit/NRU6188 | 2     | Ready |
-| M0/limit/NRU6189 | 1     | Ready |
-| M0/limit/NRU6142 | 9     | Ready |
-| M0/limit/NRU6194 | 2     | Ready |
-| M0/limit/NRU6146 | 2     | Ready |
-| M0/limit/NRU6237 | 4     | Ready |
-| M0/limit/NRU6195 | 5     | Ready |
-| M0/limit/NRU6162 | 17    | Ready |
-| M0/limit/NRU6167 | 3     | Ready |
-| M0/limit/NRU6161 | 1     | Ready |
-| M0/limit/NRU6163 | 4     | Ready |
-| M0/limit/NRU6164 | 3     | Ready |
-| M0/limit/NRU6165 | 5     | Ready |
-| M0/limit/NRU6159 | 1     | Ready |
-| M0/limit/NRU6211 | 1     | Ready |
-| M0/limit/NRU6207 | 8     | Ready |
-| M0/limit/NRU6213 | 1     | Ready |
-| M0/limit/NRU6210 | 12    | Ready |
-| M0/limit/NRU6212 | 1     | Ready |
-| M0/limit/NRU6153 | 6     | Ready |
-| M0/limit/NRU6154 | 2     | Ready |
-| M0/limit/NRU6155 | 2     | Ready |
-| M0/limit/NRU6220 | 2     | Ready |
-| M0/limit/NRU6107 | 1     | Ready |
-| M0/limit/NRU6221 | 2     | Ready |
-| M0/limit/NRU6214 | 1     | Ready |
-| M0/limit/NRU6152 | 1     | Ready |
-| M0/limit/NRU6118 | 1     | Ready |
-| M0/limit/NRU6140 | 2     | Ready |
-| M0/limit/NRU6135 | 1     | Ready |
-| M0/limit/NRU6117 | 1     | Ready |
-| M0/limit/NRU6119 | 1     | Ready |
-| M0/limit/NRU6230 | 1     | Ready |
-| M0/limit/NRU6113 | 2     | Ready |
-| M0/limit/NRU6257 | 4     | Ready |
-| M0/limit/NRU6141 | 1     | Ready |
-| M0/limit/NRU6121 | 1     | Ready |
-| M0/limit/NRU6148 | 1     | Ready |
-| M0/limit/NRU6136 | 4     | Ready |
-| M0/limit/NRU6240 | 2     | Ready |
-| M0/limit/NRU6215 | 1     | Ready |
-| M0/limit/NRU6147 | 2     | Ready |
-| M0/limit/NRU6312 | 2     | Ready |
-| M0/limit/NRU6002 | 1     | Ready |
-| M0/limit/NRU6003 | 4     | Ready |
-| M0/limit/NRU6004 | 1     | Ready |
-| M0/limit/NRU6145 | 5     | Ready |
-| M0/limit/NRU6313 | 3     | Ready |
-| M0/limit/NRU6176 | 3     | Ready |
-| M0/limit/NRU6190 | 1     | Ready |
-| M0/limit/NRU6177 | 1     | Ready |
-| M0/limit/NRU6196 | 1     | Ready |
-| M0/limit/NRU6205 | 1     | Ready |
-| M0/limit/NRU6290 | 1     | Ready |
-| M0/limit/NRU6310 | 1     | Ready |
-| M0/limit/NRU6311 | 2     | Ready |
-| M0/limit/NRU6001 | 1     | Ready |
+| Marker              | Sites | State |
+| ------------------- | ----- | ----- |
+| M0/limit/NRU6130    | 38    | Ready |
+| M0/limit/NRU6132    | 7     | Ready |
+| M0/limit/NRU6131    | 7     | Ready |
+| M0/limit/NRU6199    | 2     | Ready |
+| M0/limit/NRU6258    | 1     | Ready |
+| M0/limit/NRU6151    | 2     | Ready |
+| M0/limit/NRU6101    | 2     | Ready |
+| M0/limit/NRU6193    | 1     | Ready |
+| M0/limit/NRU6222    | 2     | Ready |
+| M0/limit/expression | 17    | Ready |
+| M0/limit/NRU6218    | 2     | Ready |
+| M0/limit/diagnostic | 33    | Ready |
+| M0/limit/NRU6208    | 4     | Ready |
+| M0/limit/NRU6181    | 14    | Ready |
+| M0/limit/NRU6168    | 1     | Ready |
+| M0/limit/NRU6183    | 1     | Ready |
+| M0/limit/NRU6209    | 2     | Ready |
+| M0/limit/NRU6206    | 12    | Ready |
+| M0/limit/NRU6197    | 14    | Ready |
+| M0/limit/NRU6201    | 7     | Ready |
+| M0/limit/NRU6203    | 4     | Ready |
+| M0/limit/NRU6182    | 2     | Ready |
+| M0/limit/NRU6202    | 5     | Ready |
+| M0/limit/NRU6180    | 5     | Ready |
+| M0/limit/NRU6192    | 29    | Ready |
+| M0/limit/NRU6256    | 2     | Ready |
+| M0/limit/NRU6173    | 1     | Ready |
+| M0/limit/NRU6174    | 1     | Ready |
+| M0/limit/NRU6175    | 1     | Ready |
+| M0/limit/NRU6191    | 3     | Ready |
+| M0/limit/NRU6169    | 2     | Ready |
+| M0/limit/NRU6170    | 7     | Ready |
+| M0/limit/NRU6171    | 5     | Ready |
+| M0/limit/NRU6172    | 1     | Ready |
+| M0/limit/NRU6178    | 6     | Ready |
+| M0/limit/NRU6149    | 6     | Ready |
+| M0/limit/NRU6137    | 3     | Ready |
+| M0/limit/NRU6133    | 3     | Ready |
+| M0/limit/NRU6134    | 4     | Ready |
+| M0/limit/helper     | 25    | Ready |
+| M0/limit/NRU6150    | 2     | Ready |
+| M0/limit/NRU6260    | 1     | Ready |
+| M0/limit/NRU6204    | 7     | Ready |
+| M0/limit/NRU6250    | 2     | Ready |
+| M0/limit/NRU6120    | 2     | Ready |
+| M0/limit/NRU6156    | 2     | Ready |
+| M0/limit/NRU6254    | 1     | Ready |
+| M0/limit/NRU6103    | 1     | Ready |
+| M0/limit/NRU6160    | 1     | Ready |
+| M0/limit/NRU6251    | 1     | Ready |
+| M0/limit/NRU6166    | 2     | Ready |
+| M0/limit/NRU6143    | 4     | Ready |
+| M0/limit/NRU6144    | 2     | Ready |
+| M0/limit/NRU6255    | 2     | Ready |
+| M0/limit/NRU6184    | 2     | Ready |
+| M0/limit/NRU6186    | 1     | Ready |
+| M0/limit/NRU6187    | 1     | Ready |
+| M0/limit/NRU6188    | 2     | Ready |
+| M0/limit/NRU6189    | 1     | Ready |
+| M0/limit/NRU6142    | 9     | Ready |
+| M0/limit/NRU6194    | 3     | Ready |
+| M0/limit/NRU6146    | 2     | Ready |
+| M0/limit/NRU6237    | 4     | Ready |
+| M0/limit/NRU6195    | 6     | Ready |
+| M0/limit/NRU6162    | 17    | Ready |
+| M0/limit/NRU6167    | 3     | Ready |
+| M0/limit/NRU6161    | 1     | Ready |
+| M0/limit/NRU6163    | 4     | Ready |
+| M0/limit/NRU6164    | 3     | Ready |
+| M0/limit/NRU6165    | 5     | Ready |
+| M0/limit/NRU6159    | 1     | Ready |
+| M0/limit/NRU6211    | 1     | Ready |
+| M0/limit/NRU6207    | 9     | Ready |
+| M0/limit/NRU6213    | 1     | Ready |
+| M0/limit/NRU6210    | 13    | Ready |
+| M0/limit/NRU6212    | 1     | Ready |
+| M0/limit/NRU6153    | 6     | Ready |
+| M0/limit/NRU6154    | 2     | Ready |
+| M0/limit/NRU6155    | 2     | Ready |
+| M0/limit/NRU6220    | 2     | Ready |
+| M0/limit/NRU6107    | 1     | Ready |
+| M0/limit/NRU6221    | 2     | Ready |
+| M0/limit/NRU6214    | 1     | Ready |
+| M0/limit/NRU6152    | 1     | Ready |
+| M0/limit/NRU6118    | 1     | Ready |
+| M0/limit/NRU6140    | 2     | Ready |
+| M0/limit/NRU6135    | 1     | Ready |
+| M0/limit/NRU6117    | 1     | Ready |
+| M0/limit/NRU6119    | 1     | Ready |
+| M0/limit/NRU6230    | 1     | Ready |
+| M0/limit/NRU6113    | 2     | Ready |
+| M0/limit/NRU6257    | 4     | Ready |
+| M0/limit/NRU6141    | 1     | Ready |
+| M0/limit/NRU6121    | 1     | Ready |
+| M0/limit/NRU6148    | 1     | Ready |
+| M0/limit/NRU6136    | 4     | Ready |
+| M0/limit/NRU6240    | 2     | Ready |
+| M0/limit/NRU6215    | 1     | Ready |
+| M0/limit/NRU6147    | 2     | Ready |
+| M0/limit/NRU6312    | 2     | Ready |
+| M0/limit/NRU6002    | 1     | Ready |
+| M0/limit/NRU6003    | 4     | Ready |
+| M0/limit/NRU6004    | 1     | Ready |
+| M0/limit/NRU6145    | 5     | Ready |
+| M0/limit/NRU6313    | 3     | Ready |
+| M0/limit/NRU6196    | 2     | Ready |
+| M0/limit/NRU6176    | 3     | Ready |
+| M0/limit/NRU6190    | 1     | Ready |
+| M0/limit/NRU6177    | 1     | Ready |
+| M0/limit/NRU6205    | 1     | Ready |
+| M0/limit/NRU6290    | 1     | Ready |
+| M0/limit/NRU6310    | 1     | Ready |
+| M0/limit/NRU6311    | 2     | Ready |
+| M0/limit/NRU6001    | 1     | Ready |
 
 ## Semantic coverage
 

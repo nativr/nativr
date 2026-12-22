@@ -1,3 +1,4 @@
+import { unsupportedSites } from "./unsupported-sites.mjs";
 import { datasetDeclarations } from "./dataset-declarations.mjs";
 import { readReferenceAudit } from "./reference-audit.mjs";
 import { readFile, readdir } from "node:fs/promises";
@@ -49,16 +50,9 @@ async function fingerprint(root, inputs) {
     const bytes = await readFile(path.join(root, file));
     sums.push([file, hash(bytes)]);
     if (!/^packages\/[^/]+\/src\/.*\.ts$/.test(file)) continue;
-    // These are review leads, not a claim that every unsupported path uses this constructor.
-    const source = bytes.toString();
-    let offset = 0,
-      line = 1;
-    for (const match of source.matchAll(/\bnew RUnsupportedFeatureError\(\s*(?:"(NRU\d+)")?/g)) {
-      const key = match[1] ?? "dynamic";
-      if (!limits.has(key)) limits.set(key, []);
-      line += source.slice(offset, match.index).split("\n").length - 1;
-      offset = match.index;
-      limits.get(key).push(file + ":" + line);
+    for (const { code, location } of unsupportedSites(file, bytes.toString())) {
+      if (!limits.has(code)) limits.set(code, []);
+      limits.get(code).push(location);
     }
   }
   return { candidate: hash(JSON.stringify([inputs, sums])), limits };

@@ -1,3 +1,4 @@
+import { unsupportedSites } from "../lib/unsupported-sites.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -43,6 +44,55 @@ test("reference fingerprints include non-callables and formal order independentl
   assert.deepEqual(observe([value, fun]), row);
   assert.notEqual(observe([{ ...fun, formals: ["y", "x"] }, value]).sha256, row.sha256);
   assert.notEqual(observe([fun, { ...value, type: "double" }]).sha256, row.sha256);
+});
+
+test("limitation scan finds Worker errors, aliases, helpers, diagnostics and expression markers", () => {
+  const source = [
+    "import { RUnsupportedFeatureError as Limit } from './errors.js';",
+    "// new RUnsupportedFeatureError('NRU7000')",
+    "const text = 'new RUnsupportedFeatureError()';",
+    "const sample = { kind: 'UnsupportedExpression', feature: 'x' };",
+    "new Limit(code); new Limit('NRU6001');",
+    "new NativRError(",
+    "  'NRU6194', 'process access');",
+    "new Error(`Pattern ${name} is not supported.`);",
+    "new Error('bad input');",
+    "unsupported('form'); options.unsupported('message');",
+    "throw invalidUrlUtf8();",
+    "type Marker = { kind: 'UnsupportedExpression' };",
+  ].join("\r\n");
+  assert.deepEqual(unsupportedSites("source.ts", source), [
+    { code: "expression", location: "source.ts:4:18" },
+    { code: "dynamic", location: "source.ts:5:1" },
+    { code: "NRU6001", location: "source.ts:5:18" },
+    { code: "NRU6194", location: "source.ts:6:1" },
+    { code: "diagnostic", location: "source.ts:8:1" },
+    { code: "helper", location: "source.ts:10:1" },
+    { code: "helper", location: "source.ts:10:22" },
+    { code: "helper", location: "source.ts:11:7" },
+  ]);
+  assert.throws(() => unsupportedSites("broken.ts", "new RUnsupportedFeatureError("), /malformed/);
+});
+
+test("each limitation site requires its own case and a valid M4–M8 destination", () => {
+  const locations = ["a.ts:1:1", "a.ts:1:17"];
+  const limit = { ...task, id: "M0/limit/helper", locations };
+  const proof = {
+    ...run,
+    id: limit.id,
+    cases: locations,
+    mapping: Object.fromEntries(locations.map((x) => [x, task.id])),
+  };
+  const check = (patch) => evaluate([task, limit], context, [{ ...proof, ...patch }]);
+  assert.doesNotThrow(() => check({}));
+  assert.throws(() => check({ cases: locations.slice(1) }), /missing limitation/);
+  assert.throws(() => check({ mapping: { [locations[0]]: task.id } }), /missing limitation/);
+  for (const target of [limit.id, "M5/absent"]) {
+    assert.throws(
+      () => check({ mapping: { ...proof.mapping, [locations[0]]: target } }),
+      /Invalid limitation/,
+    );
+  }
 });
 
 test("coverage of the actual frozen scope", async () => {

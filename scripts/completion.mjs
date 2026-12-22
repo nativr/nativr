@@ -50,10 +50,10 @@ ${rows(leaves.filter((t) => !t.locations && !t.dataset && !t.dimension && !t.pac
 
 ## Explicit runtime limits
 
-The source scan found ${leaves.reduce((n, t) => n + (t.locations?.length ?? 0), 0)} explicit unsupported-feature sites.
+The source scan found ${leaves.reduce((n, t) => n + (t.locations?.length ?? 0), 0)} sites for limitation review.
 Review each group with \`pnpm completion:report --json\` for file locations. This scan supplements the contract audit.
 
-Code | Sites | State
+Marker | Sites | State
 ---|---|---
 ${rows(leaves.filter((t) => t.locations).map((t) => [t.id, t.locations.length, t.state]))}
 
