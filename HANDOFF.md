@@ -19,8 +19,11 @@ below magnitude 11 and use the session power kernel for larger magnitudes.
 
 The Linux diagnostic rerun matched 8/11 observations. The Hessian sine discrepancy persists and the
 other two outputs include nonrepeatable timings. Keep the raw observations and package tier intact.
-Continue the Linux reference and limitation audits, including platform-dependent output and RFC 0007
-deviation handling. Keep the Formula holdout sealed.
+The [Linux reference capture](docs/completion.md#linux-reference-and-datasets) checks 2,699 exports,
+five parsed heads and 108 public objects across 91 topics. Regenerate the log on the exact candidate
+before independent review. M0/reference and M0/data remain open pending admission. Continue with the
+limitation audit, including platform-dependent output and RFC 0007 deviation handling. Keep the
+Formula holdout sealed.
 
 ## Profile 0.544.0
 

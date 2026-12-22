@@ -1,5 +1,6 @@
 # Independently written black-box interface inventory. This records exported names, callable kinds,
-# and formal argument names only; it does not inspect or serialize implementation bodies.
+# and formal argument names. The Linux audit also checks dataset availability and parsed call
+# heads. No implementation bodies or dataset contents are collected.
 packages <- c("base", "stats", "methods", "utils", "grDevices", "graphics", "datasets")
 
 encode_field <- function(value) {
@@ -66,6 +67,23 @@ if ("--datasets" %in% commandArgs(trailingOnly = TRUE)) {
   objects <- sub(" .*", "", items)
   topics <- ifelse(grepl(" ", items), sub("^.*[(](.*)[)]$", "\\1", items), items)
   stopifnot(!anyDuplicated(objects), setequal(objects, ls("package:datasets")))
+  # Check actual loading separately from the catalog. No object contents leave R.
+  stopifnot(length(getNamespaceExports("datasets")) == 0L)
+  verified <- character()
+  for (topic in unique(topics)) {
+    isolated <- new.env(parent = emptyenv())
+    utils::data(list = topic, package = "datasets", envir = isolated)
+    loaded <- ls(isolated, all.names = TRUE)
+    stopifnot(setequal(loaded, objects[topics == topic]))
+    for (name in loaded) {
+      stopifnot(identical(isolated[[name]], as.environment("package:datasets")[[name]]))
+    }
+    verified <- c(verified, loaded)
+  }
+  stopifnot(!anyDuplicated(verified), setequal(verified, objects))
+  cat("META\tlicense\t", encode_field(utils::packageDescription("datasets", fields = "License")), "\n", sep = "")
+  cat("META\ticonv\t", encode_field(extSoftVersion()[["iconv"]]), "\n", sep = "")
+  cat("META\tloadedTopics\t", length(unique(topics)), "\n", sep = "")
   for (i in order(objects, method = "radix")) {
     cat("DATA", encode_field(objects[i]), encode_field(topics[i]), sep = "\t")
     cat("\n")

@@ -16,12 +16,30 @@ Windows snapshot stays intact. The callable inventory uses Linux signatures for 
 retains both platforms' unique exports. Its surface digest covers this combined input. The separate
 name coverage report continues to describe the Windows snapshot.
 
-For M0/reference and M0/data, include every ID in the task's `requiredCases` and record the
-normative oracle details. The data catalog is separate because `getNamespaceExports("datasets")` is
-empty. Each M5/data task shows the declared object and autoload topic. Review redistribution rights
-and record a source reference in `provenance`. Map each recursive case ID to the task ID in
-`probes`. Verify loading, values, attributes and identity before review. Registration alone supplies
-no behavioral credit. M4/data depends on all these checks.
+Generate the redacted M0/reference and M0/data log from the checkout being reviewed. Both commands
+check the Linux delta. Capture also requires a warning-free run, the glibc version reported by R and
+a stable candidate digest across the probe.
+
+```sh
+mkdir -p .tmp/reference
+LC_ALL=C node scripts/collect-r-surface.mjs --capture-linux > .tmp/reference/linux.txt
+sha256sum .tmp/reference/linux.txt
+```
+
+The log records the seven namespace counts, non-callable counts, hashes of the sorted export records
+including formal names, and the five parsed call heads. The collector compares those observations
+with the Linux surface reconstructed from the baseline and delta. The tracker checks the exact
+observations and case IDs again at admission.
+
+The data catalog is separate because `getNamespaceExports("datasets")` is empty. GNU R loads each of
+the 91 topics into a fresh environment and checks the names and equality of the 108 objects against
+the attached package. Only the object and topic names, verification status, outstanding rights
+review IDs and package license field enter the log. The package license field alone does not
+establish redistribution rights for any individual object. Each M5/data task shows the declared
+object and autoload topic. Review redistribution rights and record a source reference in
+`provenance`. Map each recursive case ID to the task ID in `probes`. Verify loading, values,
+attributes and identity before review. Registration alone supplies no behavioral credit. M4/data
+depends on all these checks.
 
 ## Maintaining the backlog
 

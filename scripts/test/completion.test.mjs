@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { referenceObservations } from "../lib/reference-audit.mjs";
 import { loadCompletion } from "../lib/completion-inputs.mjs";
 import { evaluate, projectInventory, hash, verifyRun } from "../lib/completion.mjs";
 import { STAGES } from "../lib/package-evidence.mjs";
@@ -32,6 +33,18 @@ const run = {
   remainingGaps: [],
 };
 
+test("reference fingerprints include non-callables and formal order independently of export order", () => {
+  const fun = { name: "f", type: "closure", callable: true, formals: ["x", "y"] };
+  const value = { name: "v", type: "integer", callable: false, formals: [] };
+  const observe = (exports) =>
+    referenceObservations([{ name: "pkg", exports }], [], [])["M0/reference"]["namespace/pkg"];
+  const row = observe([fun, value]);
+  assert.equal(row.nonCallable, 1);
+  assert.deepEqual(observe([value, fun]), row);
+  assert.notEqual(observe([{ ...fun, formals: ["y", "x"] }, value]).sha256, row.sha256);
+  assert.notEqual(observe([fun, { ...value, type: "double" }]).sha256, row.sha256);
+});
+
 test("coverage of the actual frozen scope", async () => {
   const { tasks, inventory } = await loadCompletion(
     fileURLToPath(new URL("../../", import.meta.url)),
@@ -58,9 +71,56 @@ test("coverage of the actual frozen scope", async () => {
       () => verifyRun(target, { ...run, id, cases: target.requiredCases.slice(1) }, context),
       /incomplete reference/,
     );
-    assert.doesNotThrow(() =>
-      verifyRun(target, { ...run, id, cases: target.requiredCases }, context),
+    const proof = {
+      ...run,
+      id,
+      cases: target.requiredCases,
+      observations: target.requiredObservations,
+      ...(id === "M0/data" ? { packageLicense: "Part of R 4.6.1" } : {}),
+    };
+    assert.doesNotThrow(() => verifyRun(target, proof, context));
+    for (const observations of [undefined, {}, { ...proof.observations, [proof.cases[0]]: null }])
+      assert.throws(
+        () => verifyRun(target, { ...proof, observations }, context),
+        /inconsistent reference/,
+      );
+    assert.throws(
+      () => verifyRun(target, { ...proof, cases: [...proof.cases, "extra"] }, context),
+      /inconsistent reference/,
     );
+    if (id === "M0/data") {
+      assert.throws(
+        () => verifyRun(target, { ...proof, packageLicense: "" }, context),
+        /inconsistent reference/,
+      );
+      for (const change of [
+        { topic: "state.abb" },
+        { loadedIdentically: false },
+        { redistributionReview: "" },
+      ]) {
+        const observations = structuredClone(proof.observations);
+        Object.assign(observations["datasets::state.abb"], change);
+        assert.throws(
+          () => verifyRun(target, { ...proof, observations }, context),
+          /inconsistent reference/,
+        );
+      }
+      assert.deepEqual(proof.observations["datasets::state.abb"], {
+        topic: "state",
+        loadedIdentically: true,
+        redistributionReview: "M5/data/state.abb",
+      });
+    } else {
+      const rows = Object.entries(proof.observations).filter(([name]) =>
+        name.startsWith("namespace/"),
+      );
+      assert.equal(
+        rows.reduce((count, [, row]) => count + row.exports, 0),
+        2699,
+      );
+      assert.equal(proof.observations["syntax/1 ->> x"], "<<-");
+      assert.equal(proof.observations["namespace/base"].exports, 1407);
+    }
   }
   for (const name of ["grDevices::X11Font", "utils::nsl", "base::shell", "base::[<-"]) {
     assert.ok(byId.has("M5/" + name + "/identity"));

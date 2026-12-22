@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { DOMAIN_IDS, BEHAVIORAL_DIMENSIONS } from "./callable-domain-inventory.mjs";
 import { STAGES } from "./package-evidence.mjs";
@@ -25,7 +26,7 @@ export function requirements({
   corpus,
   surface,
   datasets,
-  syntax,
+  observations,
   declarations,
   scope,
   limits = new Map(),
@@ -35,15 +36,11 @@ export function requirements({
     tasks.push({ id, acceptance, needs, ...details });
   }
   for (const [id, acceptance, needs] of scope.tasks) {
-    if (id === "M0/reference")
+    if (id === "M0/reference" || id === "M0/data")
       add(id, acceptance, needs, {
-        requiredCases: [
-          ...surface.packages.map((x) => "namespace/" + x.name),
-          ...syntax.map((x) => "syntax/" + x.expression),
-        ],
+        requiredCases: Object.keys(observations[id]),
+        requiredObservations: observations[id],
       });
-    else if (id === "M0/data")
-      add(id, acceptance, needs, { requiredCases: datasets.map((x) => "datasets::" + x.name) });
     else if (id === "M4/data")
       add(id, acceptance, [...needs, ...datasets.map((x) => "M5/data/" + x.name)]);
     else add(id, acceptance, needs);
@@ -188,6 +185,13 @@ export function verifyRun(task, run, context) {
     invalid("missing limitation mapping");
   if (task.requiredCases && !task.requiredCases.every((id) => run.cases.includes(id)))
     invalid("incomplete reference coverage");
+  if (
+    task.requiredObservations &&
+    (!isDeepStrictEqual(task.requiredObservations, run.observations) ||
+      run.cases.length !== task.requiredCases.length ||
+      (task.id === "M0/data" && run.packageLicense !== "Part of R 4.6.1"))
+  )
+    invalid("inconsistent reference observations");
   if (task.hold) invalid("sealed holdout");
   if (
     task.domain ||

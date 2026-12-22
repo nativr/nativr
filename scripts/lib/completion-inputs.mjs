@@ -66,7 +66,7 @@ async function fingerprint(root, inputs) {
 export async function loadCompletion(root) {
   const json = async (name) =>
     JSON.parse(await readFile(path.join(root, "compatibility", name + ".json"), "utf8"));
-  const { surface, datasets, syntax, auditDigest } = await readReferenceAudit(root);
+  const { surface, datasets, observations, auditDigest } = await readReferenceAudit(root);
   const declarations = datasetDeclarations(
     await readFile(path.join(root, "packages/base/src/core-packages.ts"), "utf8"),
   );
@@ -127,7 +127,16 @@ export async function loadCompletion(root) {
       });
   }
   const tasks = evaluate(
-    requirements({ inventory, corpus, scope, limits, surface, datasets, syntax, declarations }),
+    requirements({
+      inventory,
+      corpus,
+      scope,
+      limits,
+      surface,
+      datasets,
+      observations,
+      declarations,
+    }),
     context,
     records,
     evidence.active,
