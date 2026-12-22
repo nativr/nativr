@@ -1023,7 +1023,7 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "fdc39e4686303fa7a9330cf88c74a03fff74556d7383cb8590198e0444f2c3af",
+    "sha256": "8cad6d30b09b8a2c353c38a2aba87c2dfb73bd3fde4c24113963b720906ad93c",
     "callableBindings": 2667,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,

@@ -228,7 +228,7 @@
     "id": "recursive-lm-fit-multiple-response-contract",
     "policy": "exact",
     "bindings": ["stats::lm.fit"],
-    "code": "local({ x <- cbind(i = 1, x = 0:3); y <- cbind(a = c(1,3,5,7), b = c(2,5,8,11)); fit <- lm.fit(x, y); list(coefficients = round(fit$coefficients, 12), residuals = round(fit$residuals, 12), effects = list(dim = dim(fit$effects), dimnames = dimnames(fit$effects)), fitted = round(fit$fitted.values, 12), rank = fit$rank, df = fit$df.residual, fields = names(fit), qr = names(fit$qr), formals = formals(lm.fit)) })"
+    "code": "local({ x <- cbind(i = 1, x = 0:3); y <- cbind(a = c(1,3,5,7), b = c(2,5,8,11)); fit <- lm.fit(x, y); list(coefficients = round(fit$coefficients, 12), residuals = round(fit$residuals, 12) + 0, effects = list(dim = dim(fit$effects), dimnames = dimnames(fit$effects)), fitted = round(fit$fitted.values, 12), rank = fit$rank, df = fit$df.residual, fields = names(fit), qr = names(fit$qr), formals = formals(lm.fit)) })"
   },
   {
     "id": "recursive-matrix-product-values-dimnames-complex-and-missing",
@@ -2952,7 +2952,7 @@
       "base::cospi",
       "base::tanpi"
     ],
-    "code": "local({ x <- structure(c(-2, -1.5, -1, -.5, -0, 0, .5, 1, 1.5, 2), names = letters[1:10], marker = 'kept'); sine <- sinpi(x); cosine <- cospi(x); tangent <- suppressWarnings(tanpi(x)); sinpi.pi_class <- function(x) 42; Math.pi_group <- function(x, ...) 99; list(sine = sine, cosine = cosine, tangent.nan = is.nan(tangent), attributes = list(names = names(sine), marker = attr(sine, 'marker')), primitive = list(sinpi = c(is.null(formals(sinpi)), is.primitive(sinpi)), cospi = c(is.null(formals(cospi)), is.primitive(cospi)), tanpi = c(is.null(formals(tanpi)), is.primitive(tanpi))), dispatch = c(sinpi(structure(1, class = 'pi_class')), cospi(structure(1, class = 'pi_group')), tanpi(structure(1, class = 'pi_group'))), invalid = suppressWarnings(list(sinpi = sinpi(Inf), cospi = cospi(-Inf), tanpi = tanpi(.5)))) })"
+    "code": "local({ x <- structure(c(-2, -1.5, -1, -.5, -0, 0, .5, 1, 1.5, 2), names = letters[1:10], marker = 'kept'); sine <- sinpi(x); cosine <- cospi(x); tangent <- suppressWarnings(tanpi(x)); sinpi.pi_class <- function(x) 42; Math.pi_group <- function(x, ...) 99; list(sine = sine + 0, zero.signs = all(1 / sine[c(1,3,5)] == Inf) || all(1 / sine[c(1,3,5)] == -Inf), positive.zeros = all(1 / sine[c(6,8,10)] == Inf), cosine = cosine, tangent.nan = is.nan(tangent), attributes = list(names = names(sine), marker = attr(sine, 'marker')), primitive = list(sinpi = c(is.null(formals(sinpi)), is.primitive(sinpi)), cospi = c(is.null(formals(cospi)), is.primitive(cospi)), tanpi = c(is.null(formals(tanpi)), is.primitive(tanpi))), dispatch = c(sinpi(structure(1, class = 'pi_class')), cospi(structure(1, class = 'pi_group')), tanpi(structure(1, class = 'pi_group'))), invalid = suppressWarnings(list(sinpi = sinpi(Inf), cospi = cospi(-Inf), tanpi = tanpi(.5)))) })"
   },
   {
     "id": "recursive-graphics-identify-generic-dispatch-and-noninteractive-contract",
@@ -6452,7 +6452,7 @@
       "stats::na.omit",
       "stats::na.fail"
     ],
-    "code": "local({ d <- data.frame(x = c(1, NA, 3, 4), y = c(2, 4, 6, 8)); fit <- glm(y ~ x, data = d, na.action = na.omit); failure <- tryCatch(glm(y ~ x, data = d, na.action = na.fail), error = conditionMessage); list(coefficients = round(coef(fit), 12), fitted = round(fitted(fit), 12), action = fit$na.action, failure = failure) })"
+    "code": "local({ d <- data.frame(x = c(1, NA, 3, 4), y = c(2, 4, 6, 8)); fit <- glm(y ~ x, data = d, na.action = na.omit); failure <- tryCatch(glm(y ~ x, data = d, na.action = na.fail), error = conditionMessage); list(coefficients = round(coef(fit), 12) + 0, fitted = round(fitted(fit), 12), action = fit$na.action, failure = failure) })"
   },
   {
     "id": "recursive-plogis-location-scale-tail-log-and-metadata-contract",

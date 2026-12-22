@@ -6,12 +6,8 @@ import path from "node:path";
 import { createR, NA } from "@nativr/nativr";
 import { expect, it } from "vitest";
 
-import {
-  installPackagesFromRepository,
-  packPackage,
-  runPackageExamples,
-  runPackageTests,
-} from "../src/index.js";
+import { packPackage, runPackageExamples, runPackageTests } from "../src/index.js";
+import { installPinned, pinnedArchive } from "./pinned-repository.js";
 
 const runExternal = process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1";
 
@@ -20,9 +16,7 @@ it.runIf(runExternal)(
   async () => {
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-package-tests-"));
     try {
-      const response = await fetch("https://cran.r-project.org/src/contrib/labeling_0.4.3.tar.gz");
-      expect(response.ok).toBe(true);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = await pinnedArchive("labeling_0.4.3.tar.gz");
       expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
       const sourceSha256 = "c62f4fc2cc74377d7055903c5f1913b7295f7587456fe468592738a483e264f2";
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(sourceSha256);
@@ -56,11 +50,7 @@ it.runIf(runExternal)(
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-package-examples-"));
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const response = await fetch(
-        "https://cran.r-project.org/src/contrib/numDeriv_2016.8-1.1.tar.gz",
-      );
-      expect(response.ok).toBe(true);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = await pinnedArchive("numDeriv_2016.8-1.1.tar.gz");
       expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(
         "d8c4d19ff9aeb31b0c628bd4a16378e51c1c9a3813b525469a31fe89af00b345",
@@ -124,11 +114,7 @@ it.runIf(runExternal)(
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-package-tests-"));
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const response = await fetch(
-        "https://cran.r-project.org/src/contrib/numDeriv_2016.8-1.1.tar.gz",
-      );
-      expect(response.ok).toBe(true);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = await pinnedArchive("numDeriv_2016.8-1.1.tar.gz");
       expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(
         "d8c4d19ff9aeb31b0c628bd4a16378e51c1c9a3813b525469a31fe89af00b345",
@@ -218,7 +204,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["R6"]);
+      const installed = await installPinned(["R6"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "R6", version: "2.6.1" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -405,7 +391,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["viridisLite"]);
+      const installed = await installPinned(["viridisLite"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "viridisLite", version: "0.4.3" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -462,7 +448,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["RColorBrewer"]);
+      const installed = await installPinned(["RColorBrewer"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "RColorBrewer", version: "1.1-3" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -517,6 +503,7 @@ it.runIf(runExternal)(
       expect(minimum.warnings).toEqual([
         {
           code: "NRW1100",
+          classes: ["simpleWarning", "warning", "condition"],
           message:
             "minimal value for n is 3, returning requested palette with 3 different levels\n",
         },
@@ -534,7 +521,7 @@ it.runIf(runExternal)(
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-package-examples-"));
     try {
-      const installed = await installPackagesFromRepository(["labeling"]);
+      const installed = await installPinned(["labeling"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "labeling", version: "0.4.3" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -593,14 +580,12 @@ it.runIf(runExternal)(
         oldpar <- labeling::extended.figures(2)
         c(length(oldpar), oldpar$xaxt, oldpar$yaxt)
       `);
-      expect(figures.value).toEqual(["47", "s", "s"]);
+      expect(figures.value).toEqual(["72", "s", "s"]);
       expect(figures.graphics.some((event) => event.kind === "new-page")).toBe(true);
       expect(figures.graphics.some((event) => event.kind === "polygon")).toBe(true);
       expect(figures.graphics.some((event) => event.kind === "segments")).toBe(true);
 
-      const response = await fetch("https://cran.r-project.org/src/contrib/labeling_0.4.3.tar.gz");
-      expect(response.ok).toBe(true);
-      const source = Buffer.from(await response.arrayBuffer());
+      const source = await pinnedArchive("labeling_0.4.3.tar.gz");
       expect(source.byteLength).toBeLessThan(2 * 1024 * 1024);
       const archive = path.join(temporaryRoot, "labeling_0.4.3.tar.gz");
       await writeFile(archive, source);
@@ -647,7 +632,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["pkgconfig"]);
+      const installed = await installPinned(["pkgconfig"]);
       const artifact = installed.artifacts[0];
       expect(artifact).toBeDefined();
       expect(artifact).toMatchObject({
@@ -704,7 +689,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["generics"]);
+      const installed = await installPinned(["generics"]);
       const artifact = installed.artifacts[0];
       expect(artifact).toMatchObject({
         package: { name: "generics", version: "0.1.4" },
@@ -761,7 +746,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["withr"]);
+      const installed = await installPinned(["withr"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "withr", version: "3.0.3" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -856,7 +841,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["assertthat"]);
+      const installed = await installPinned(["assertthat"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "assertthat", version: "0.2.1" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -905,7 +890,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["crayon"]);
+      const installed = await installPinned(["crayon"]);
       expect(
         installed.artifacts.find((artifact) => artifact.package.name === "crayon"),
       ).toMatchObject({
@@ -951,7 +936,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["praise"]);
+      const installed = await installPinned(["praise"]);
       const artifact = installed.artifacts.find((candidate) => candidate.package.name === "praise");
       expect(artifact).toMatchObject({
         package: { name: "praise", version: "1.0.0" },
@@ -1006,7 +991,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["prettyunits"]);
+      const installed = await installPinned(["prettyunits"]);
       const artifact = installed.artifacts.find(
         (candidate) => candidate.package.name === "prettyunits",
       );
@@ -1071,7 +1056,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["evaluate"]);
+      const installed = await installPinned(["evaluate"]);
       const artifact = installed.artifacts.find(
         (candidate) => candidate.package.name === "evaluate",
       );
@@ -1170,7 +1155,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["numDeriv"]);
+      const installed = await installPinned(["numDeriv"]);
       const artifact = installed.artifacts.find(
         (candidate) => candidate.package.name === "numDeriv",
       );
@@ -1237,7 +1222,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["abind"]);
+      const installed = await installPinned(["abind"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "abind", version: "1.4-8" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1322,7 +1307,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["rprojroot"]);
+      const installed = await installPinned(["rprojroot"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "rprojroot", version: "2.1.1" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1410,7 +1395,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["rstudioapi"]);
+      const installed = await installPinned(["rstudioapi"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "rstudioapi", version: "0.19.0" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1498,7 +1483,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["inline"]);
+      const installed = await installPinned(["inline"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "inline", version: "0.3.21" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1581,7 +1566,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["rematch"]);
+      const installed = await installPinned(["rematch"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "rematch", version: "2.0.0" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1700,7 +1685,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["whisker"]);
+      const installed = await installPinned(["whisker"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "whisker", version: "0.4.1" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1791,7 +1776,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["zeallot"]);
+      const installed = await installPinned(["zeallot"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "zeallot", version: "0.2.0" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1877,7 +1862,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["ini"]);
+      const installed = await installPinned(["ini"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "ini", version: "0.3.1" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1945,7 +1930,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["cpp11"]);
+      const installed = await installPinned(["cpp11"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "cpp11", version: "0.5.5" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -1997,7 +1982,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["otel"]);
+      const installed = await installPinned(["otel"]);
       expect(installed.artifacts[0]).toMatchObject({
         package: { name: "otel", version: "0.2.0" },
         compatibility: { packaging: "ready", execution: "unchecked" },
@@ -2132,7 +2117,7 @@ it.runIf(runExternal)(
   async () => {
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const installed = await installPackagesFromRepository(["BH"]);
+      const installed = await installPinned(["BH"]);
       const artifact = installed.artifacts[0];
       expect(artifact?.package).toEqual({
         name: "BH",

@@ -7,6 +7,7 @@ import { createR } from "@nativr/nativr";
 import { expect, it } from "vitest";
 
 import { packPackage, runPackageExamples } from "../src/index.js";
+import { pinnedArchive } from "./pinned-repository.js";
 
 it.runIf(process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1")(
   "runs every default-applicable example from the unchanged pinned abind package",
@@ -14,9 +15,7 @@ it.runIf(process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1")(
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-abind-examples-"));
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const response = await fetch("https://cran.r-project.org/src/contrib/abind_1.4-8.tar.gz");
-      expect(response.ok).toBe(true);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = await pinnedArchive("abind_1.4-8.tar.gz");
       expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
       const sourceSha256 = "264a051b523ceae1795a0879e7768949ea55c586ac8db0adf1f5ebeddd2623e1";
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(sourceSha256);

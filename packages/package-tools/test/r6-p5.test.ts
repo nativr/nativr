@@ -7,6 +7,7 @@ import { createR } from "@nativr/nativr";
 import { expect, it } from "vitest";
 
 import { packPackage, runPackageExamples, runPackageTests } from "../src/index.js";
+import { pinnedArchive } from "./pinned-repository.js";
 
 it.runIf(process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1")(
   "runs pinned R6 examples and records its first direct-test blocker",
@@ -14,9 +15,7 @@ it.runIf(process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1")(
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-r6-examples-"));
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const response = await fetch("https://cran.r-project.org/src/contrib/R6_2.6.1.tar.gz");
-      expect(response.ok).toBe(true);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = await pinnedArchive("R6_2.6.1.tar.gz");
       expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
       const sourceSha256 = "59c6eba8b1b912eb7e104f65053235604be853425ee67c152ac4e86a1f2073b4";
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(sourceSha256);
