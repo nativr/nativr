@@ -7,6 +7,7 @@ import { createR } from "@nativr/nativr";
 import { expect, it } from "vitest";
 
 import { packPackage, runPackageExamples, runPackageTests } from "../src/index.js";
+import { pinnedArchive } from "./pinned-repository.js";
 
 it.runIf(process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1")(
   "runs pinned rprojroot examples and records its first direct-test blocker",
@@ -14,9 +15,7 @@ it.runIf(process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1")(
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-rprojroot-examples-"));
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const response = await fetch("https://cran.r-project.org/src/contrib/rprojroot_2.1.1.tar.gz");
-      expect(response.ok).toBe(true);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = await pinnedArchive("rprojroot_2.1.1.tar.gz");
       expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
       const sourceSha256 = "473989bbef45fd9cd68f68dc317b14c9f42de5cea4b55fd6ba9011f25e0517e9";
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(sourceSha256);

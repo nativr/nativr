@@ -7,21 +7,18 @@ import { createR } from "@nativr/nativr";
 import { expect, it } from "vitest";
 
 import { packPackage, runPackageExamples } from "../src/index.js";
+import { pinnedArchive } from "./pinned-repository.js";
 
 const runExternal = process.env.NATIVR_EXTERNAL_PACKAGE_SMOKE === "1";
 
 it.runIf(runExternal)(
-  "records the first P5 blocker across the pinned assertthat 0.2.1 example inventory",
+  "executes the pinned assertthat 0.2.1 example inventory",
   async () => {
     const sourceSha256 = "85cf7fcc4753a8c86da9a6f454e46c2a58ffc70c4f47cac4d3e3bcefda2a9e9f";
     const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nativr-assertthat-examples-"));
     let runtime: Awaited<ReturnType<typeof createR>> | undefined;
     try {
-      const response = await fetch(
-        "https://cran.r-project.org/src/contrib/assertthat_0.2.1.tar.gz",
-      );
-      expect(response.ok).toBe(true);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = await pinnedArchive("assertthat_0.2.1.tar.gz");
       expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(sourceSha256);
       const archive = path.join(temporaryRoot, "assertthat_0.2.1.tar.gz");
@@ -83,7 +80,7 @@ it.runIf(runExternal)(
         ),
       ).toEqual({ applicable: 12, excludedDontrun: 1, excludedDonttest: 0 });
       expect(report).toMatchObject({
-        outcome: "failed",
+        outcome: "completed",
         executed: [
           { path: "man/are_equal.Rd", topic: "are_equal", status: "completed" },
           { path: "man/assert-is.Rd", topic: "assert-is", status: "completed" },
@@ -92,14 +89,12 @@ it.runIf(runExternal)(
           { path: "man/has_args.Rd", topic: "has_args", status: "completed" },
           { path: "man/has_attr.Rd", topic: "has_attr", status: "completed" },
           { path: "man/noNA.Rd", topic: "noNA", status: "completed" },
-          { path: "man/not_empty.Rd", topic: "not_empty", status: "failed" },
+          { path: "man/not_empty.Rd", topic: "not_empty", status: "completed" },
+          { path: "man/on_failure.Rd", topic: "on_failure", status: "completed" },
+          { path: "man/scalar.Rd", topic: "scalar", status: "completed" },
+          { path: "man/validate_that.Rd", topic: "validate_that", status: "completed" },
         ],
-        firstBlocker: {
-          code: "example-error",
-          path: "man/not_empty.Rd",
-          topic: "not_empty",
-          message: "Object 'mtcars' not found.",
-        },
+        firstBlocker: null,
       });
     } finally {
       await runtime?.dispose();

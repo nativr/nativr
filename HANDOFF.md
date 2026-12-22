@@ -22,6 +22,11 @@ For clean source tests, build the pinned Wasm with `node scripts/build-elementar
 before running Vitest. The foundation suite reads its output directly in `.tmp/elementary`. The
 Linux, macOS and Windows CI jobs prepare this asset before testing.
 
+The opt-in external package tests now resolve versions from `compatibility/package-corpus.json` and
+check archive SHA-256 before loading. Set `NATIVR_TEST_ARCHIVE_DIR` to an existing directory of
+pinned tarballs to run offline. Otherwise, the tests try the source URL and then the CRAN archive
+for moved releases. The holdout is excluded.
+
 ### Verification of profile 0.539.0
 
 - `pnpm check` passed with 6,637 tests and 98 skips. Coverage passed the existing gates with 86.66%
