@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.543.0",
+  "semanticProfileVersion": "0.544.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "9bc5bc845ffe20cb109b51b844c921793ce97b04d8b357b6cef85de257b40359",
+    "capabilities": "44f7ae33c564d9efcb4b74a252b1a41b42648de52bb1ec9ec75a2840ff9a5fa0",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "18477f478fec31cc862ec4d239360b05ef644d8e1607ab3be314b06f9533f00d",
-    "oracleV2": "b08955e07b0ff92db77808abfe157ccfd98f6479d7aee58a3d3be522e12df9ce",
+    "foundation": "bca4e02bd7ff999cd463df477b5370685fcd647670dab37fbe6e4b22da16fbbf",
+    "oracleV2": "b75231b9f7c07b90355fa8f2036e614f74c6554d472e960477dbc251009b711e",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "f30f284640af61fe51df88c7c61168b5ac648987636df95dec3dff1cdc4be150"
+    "annotations": "c0ecfab2524c530f9205ba0af074677831affc5b71cc397076070e15c47a32ae"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -52,8 +52,8 @@
     "registeredOutsideExportSnapshot": 142,
     "classifiedBindings": 1367,
     "classificationPendingBindings": 1309,
-    "recursiveLinkedBindings": 191,
-    "bindingsWithDeclaredMatrixEvidence": 51,
+    "recursiveLinkedBindings": 196,
+    "bindingsWithDeclaredMatrixEvidence": 58,
     "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
@@ -109,12 +109,12 @@
       "requirement": "NULL, logical, integer, double, complex, character, raw, list, pairlist, expression, symbol, language, environment, closure, builtin/special, promise, external pointer, weak reference, and S4 shapes.",
       "completion": "incomplete",
       "assignedBindings": 148,
-      "recursiveLinkedBindings": 21,
+      "recursiveLinkedBindings": 23,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 140,
-          "partialDeclaredBindings": 8
+          "pendingBindings": 138,
+          "partialDeclaredBindings": 10
         },
         {
           "dimension": "boundaries",
@@ -138,8 +138,8 @@
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 148,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 146,
+          "partialDeclaredBindings": 2
         },
         {
           "dimension": "identity",
@@ -154,12 +154,12 @@
       "requirement": "Exact/partial/positional matching, missing arguments, dots, defaults, lazy forcing, quote/eval, substitute/match.call, and visibility.",
       "completion": "incomplete",
       "assignedBindings": 166,
-      "recursiveLinkedBindings": 57,
+      "recursiveLinkedBindings": 59,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 146,
-          "partialDeclaredBindings": 20
+          "pendingBindings": 144,
+          "partialDeclaredBindings": 22
         },
         {
           "dimension": "boundaries",
@@ -183,8 +183,8 @@
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 151,
-          "partialDeclaredBindings": 15
+          "pendingBindings": 149,
+          "partialDeclaredBindings": 17
         },
         {
           "dimension": "identity",
@@ -379,22 +379,22 @@
       "requirement": "Behavioral coverage for base, stats, methods, utils, grDevices, graphics, and datasets.",
       "completion": "incomplete",
       "assignedBindings": 453,
-      "recursiveLinkedBindings": 4,
+      "recursiveLinkedBindings": 9,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 452,
-          "partialDeclaredBindings": 1
+          "pendingBindings": 446,
+          "partialDeclaredBindings": 7
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 453,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 448,
+          "partialDeclaredBindings": 5
         },
         {
           "dimension": "errors",
-          "pendingBindings": 453,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 452,
+          "partialDeclaredBindings": 1
         },
         {
           "dimension": "attributes",
@@ -403,13 +403,13 @@
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 453,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 451,
+          "partialDeclaredBindings": 2
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 453,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 451,
+          "partialDeclaredBindings": 2
         },
         {
           "dimension": "identity",
@@ -424,17 +424,17 @@
       "requirement": "Complex arithmetic, special functions, linear algebra, FFT, distributions, optimizers, integration, and deterministic tolerances.",
       "completion": "incomplete",
       "assignedBindings": 310,
-      "recursiveLinkedBindings": 21,
+      "recursiveLinkedBindings": 23,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 302,
-          "partialDeclaredBindings": 8
+          "pendingBindings": 300,
+          "partialDeclaredBindings": 10
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 298,
-          "partialDeclaredBindings": 12
+          "pendingBindings": 295,
+          "partialDeclaredBindings": 15
         },
         {
           "dimension": "errors",
@@ -448,8 +448,8 @@
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 305,
-          "partialDeclaredBindings": 5
+          "pendingBindings": 304,
+          "partialDeclaredBindings": 6
         },
         {
           "dimension": "side-effects",
@@ -604,22 +604,22 @@
       "requirement": "Devices, graphics state, base graphics, colors, fonts, and browser rendering equivalence.",
       "completion": "incomplete",
       "assignedBindings": 229,
-      "recursiveLinkedBindings": 0,
+      "recursiveLinkedBindings": 5,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 229,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 223,
+          "partialDeclaredBindings": 6
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 229,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 224,
+          "partialDeclaredBindings": 5
         },
         {
           "dimension": "errors",
-          "pendingBindings": 229,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 228,
+          "partialDeclaredBindings": 1
         },
         {
           "dimension": "attributes",
@@ -628,13 +628,13 @@
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 229,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 227,
+          "partialDeclaredBindings": 2
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 229,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 227,
+          "partialDeclaredBindings": 2
         },
         {
           "dimension": "identity",
@@ -27711,8 +27711,22 @@
         "domains": ["core-namespaces", "graphics", "numeric-runtime"]
       },
       "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "log-ticks-interior-decades"
+            }
+          ],
+          "remainingGaps": [
+            "Numerical definitions, degenerate and nonfinite inputs, output ordering and attributes, tolerances and integration with plotting require complete evidence."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "No runtime registration is recorded for this binding; implementation and the complete behavioral matrix remain unfinished.",
         "Numerical definitions, degenerate and nonfinite inputs, output ordering and attributes, tolerances and integration with plotting require complete evidence."
       ]
     },
@@ -29550,9 +29564,49 @@
         "domains": ["calls-promises", "core-namespaces", "graphics", "value-types"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["log-replay-graph"],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-replay-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified."
+          ]
+        },
+        {
+          "dimension": "side-effects",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "file-log-replay-x"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "file-log-replay-y"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "svg-log-clip-default"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "svg-log-clip-outside"
+            }
+          ],
+          "remainingGaps": [
+            "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified.",
-        "Registration does not establish compatibility; the complete behavioral matrix remains unaudited and incomplete."
+        "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified."
       ]
     },
     {
@@ -29569,9 +29623,49 @@
         "domains": ["calls-promises", "core-namespaces", "graphics", "value-types"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["log-replay-graph"],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-replay-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified."
+          ]
+        },
+        {
+          "dimension": "side-effects",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "file-log-replay-x"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "file-log-replay-y"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "svg-log-clip-default"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "svg-log-clip-outside"
+            }
+          ],
+          "remainingGaps": [
+            "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified.",
-        "Registration does not establish compatibility; the complete behavioral matrix remains unaudited and incomplete."
+        "Recorded expression environments, object identity, state restoration, cross-device replay and package reload behavior remain incompletely verified."
       ]
     },
     {
@@ -30193,9 +30287,41 @@
         "domains": ["core-namespaces", "graphics", "numeric-runtime"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["log-reversed-graph", "log-window-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "file-log-wide"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-reversed-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-window-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete.",
-        "Registration does not establish compatibility; the complete behavioral matrix remains unaudited and incomplete."
+        "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete."
       ]
     },
     {
@@ -30230,9 +30356,58 @@
         "domains": ["core-namespaces", "graphics", "numeric-runtime"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["log-reversed-graph", "log-window-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "file-log-short"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-reversed-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "file-log-manual"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-window-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-window-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete.",
-        "Registration does not establish compatibility; the complete behavioral matrix remains unaudited and incomplete."
+        "Linear and logarithmic coordinates, units, clipping, font metrics, boundary diagnostics and device dependence remain incomplete."
       ]
     },
     {
@@ -30503,9 +30678,36 @@
         "domains": ["core-namespaces", "graphics"]
       },
       "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "svg-log-clip-manual"
+            }
+          ],
+          "remainingGaps": [
+            "Clipping, coordinate transformations, style recycling, text metrics, missing values and device-rendering equivalence still require bounded evidence and closure."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "svg-log-clip-inside"
+            }
+          ],
+          "remainingGaps": [
+            "Clipping, coordinate transformations, style recycling, text metrics, missing values and device-rendering equivalence still require bounded evidence and closure."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Clipping, coordinate transformations, style recycling, text metrics, missing values and device-rendering equivalence still require bounded evidence and closure.",
-        "No runtime registration is recorded for this binding; implementation and the complete behavioral matrix remain unfinished."
+        "Clipping, coordinate transformations, style recycling, text metrics, missing values and device-rendering equivalence still require bounded evidence and closure."
       ]
     },
     {
@@ -31596,9 +31798,75 @@
         "domains": ["core-namespaces", "graphics"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["log-window-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "log-window-zero-bottom"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "log-window-zero-left"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "log-window-zero-pair"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "log-window-zero-right"
+            }
+          ],
+          "remainingGaps": [
+            "Complete layout and graphics-state transitions, saved state, device switching, invalid state and rendering effects remain incomplete."
+          ]
+        },
+        {
+          "dimension": "errors",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "file-log-negative"
+            }
+          ],
+          "remainingGaps": [
+            "Complete layout and graphics-state transitions, saved state, device switching, invalid state and rendering effects remain incomplete."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-window-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Complete layout and graphics-state transitions, saved state, device switching, invalid state and rendering effects remain incomplete."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "log-window-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Complete layout and graphics-state transitions, saved state, device switching, invalid state and rendering effects remain incomplete."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Complete layout and graphics-state transitions, saved state, device switching, invalid state and rendering effects remain incomplete.",
-        "Registration does not establish compatibility; the complete behavioral matrix remains unaudited and incomplete."
+        "Complete layout and graphics-state transitions, saved state, device switching, invalid state and rendering effects remain incomplete."
       ]
     },
     {

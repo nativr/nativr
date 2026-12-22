@@ -12264,6 +12264,13 @@ interface VirtualZipMemberConnection {
   loaded: boolean;
 }
 
+// Replay needs axis state even though the drawing journal already contains
+// transformed coordinates. Keep this metadata local to recorded commands.
+type RecordedGraphicsEvent = RGraphicsEvent & {
+  readonly logAxes?: string;
+  readonly clip?: readonly [number, number, number, number];
+};
+
 interface GraphicsState {
   readonly number: number;
   readonly name: "NativR" | "pdf" | "cairo_pdf" | "png" | "postscript" | "svg" | "tiff";
@@ -12352,7 +12359,7 @@ interface GraphicsState {
   pending: RGraphicsEvent[];
   pendingBytes: number;
   recordingEnabled: boolean;
-  recordedDisplayList: RGraphicsEvent[];
+  recordedDisplayList: RecordedGraphicsEvent[];
   recordedDisplayListBytes: number;
   displayList: RGraphicsEvent[];
   displayListBytes: number;
@@ -60680,6 +60687,24 @@ function barplotValueLimits(
   return [lower, upper];
 }
 
+function defaultAxisEntries(
+  invocation: BuiltinInvocation,
+  state: GraphicsState,
+  horizontal: boolean,
+): GraphicsAxisEntry[] {
+  const limits = horizontal ? state.xlim : state.ylim;
+  const logarithmic = horizontal ? state.xlog : state.ylog;
+  if (!logarithmic) return [...linearAxisEntries(limits)];
+  const configured = state.parameters.get(horizontal ? "xaxp" : "yaxp");
+  const parameters =
+    configured === undefined
+      ? axisTickParameters(limits, true, 5)
+      : axisParameterNumbers(configured);
+  return axisTickValues(parameters, true, 5, invocation, limits)
+    .map((value, labelIndex) => ({ value, labelIndex, missing: false }))
+    .sort(graphicsAxisOrder);
+}
+
 function linearAxisEntries(limits: readonly [number, number]): readonly GraphicsAxisEntry[] {
   const parameters = linearAxisParameters(limits);
   const intervals = Math.floor(Math.abs(parameters[2]) + 0.25);
@@ -61470,8 +61495,24 @@ async function builtinPlotDefault(invocation: BuiltinInvocation): Promise<RValue
   if (axes && fileLayout) {
     const style = new Map(controls);
     for (const key of ["col", "lty", "lwd"]) style.delete(key);
-    if (!log.x) drawGraphicsAxis(invocation, state, 1, linearAxisEntries(xlim), [], true, style);
-    if (!log.y) drawGraphicsAxis(invocation, state, 2, linearAxisEntries(ylim), [], true, style);
+    drawGraphicsAxis(
+      invocation,
+      state,
+      1,
+      defaultAxisEntries(invocation, state, true),
+      [],
+      true,
+      style,
+    );
+    drawGraphicsAxis(
+      invocation,
+      state,
+      2,
+      defaultAxisEntries(invocation, state, false),
+      [],
+      true,
+      style,
+    );
   }
   if (ann) {
     const annotations = new Map<string, RValue>();
@@ -61747,8 +61788,9 @@ function plotScaledWindowLimits(
 
 function capLogarithmicWindow(limits: readonly [number, number]): readonly [number, number] {
   const cap = 308.2503507545143;
+  const lower = 10 ** limits[0] === 0 ? -307.6483341948061 : limits[0];
   return limits[0] <= limits[1]
-    ? [limits[0], Math.min(limits[1], cap)]
+    ? [lower, Math.min(limits[1], cap)]
     : [Math.min(limits[0], cap), limits[1]];
 }
 
@@ -61812,6 +61854,11 @@ function plotDefaultGeometry(
   controls: ReadonlyMap<string, RValue>,
 ): void {
   if (type === "n" || coordinates.x.length === 0) return;
+  const xpd = controls.get("xpd") ?? state.parameters.get("xpd");
+  const clip =
+    state.kind === "svg" && !graphicsAxisFlag(xpd, true)
+      ? { clip: state.clip ?? ([...state.xlim, ...state.ylim] as const) }
+      : {};
   const colors = graphicsSegmentColours(controls.get("col"), invocation);
   const lineTypes = graphicsSegmentLineTypes(controls.get("lty"));
   const lineWidths = graphicsSegmentLineWidths(controls.get("lwd"));
@@ -61867,7 +61914,8 @@ function plotDefaultGeometry(
       }
     }
   }
-  if (segments.length > 0) writeGraphics(invocation, state, { kind: "segments", segments });
+  if (segments.length > 0)
+    writeGraphics(invocation, state, { kind: "segments", segments, ...clip });
 
   if (type !== "p" && type !== "b" && type !== "o") return;
   const symbols = graphicsPointSymbols(controls.get("pch"), invocation);
@@ -61906,7 +61954,7 @@ function plotDefaultGeometry(
       lineWidth,
     });
   }
-  if (points.length > 0) writeGraphics(invocation, state, { kind: "points", points });
+  if (points.length > 0) writeGraphics(invocation, state, { kind: "points", points, ...clip });
 }
 
 interface GraphicsTitleStyle {
@@ -62538,25 +62586,40 @@ async function builtinPlotWindow(invocation: BuiltinInvocation): Promise<RValue>
   const values = new Map<string, RValue>();
   for (const [name, argument] of matched)
     values.set(name, await invocation.force(argument.promise));
-  for (const argument of dots) await invocation.force(argument.promise);
-  const state = graphicsState(invocation, "plot.window");
-  const xlim = graphicsLimits(required(values, "xlim", "plot.window"), "xlim");
-  const ylim = graphicsLimits(required(values, "ylim", "plot.window"), "ylim");
-  const log = values.get("log");
-  if (log !== undefined && characterScalar(log, "log") !== "") {
-    throw new RUnsupportedFeatureError(
-      "NRU6145",
-      "plot.window(log=) currently supports linear axes only.",
-    );
+  for (const argument of dots) {
+    const v = await invocation.force(argument.promise);
+    if (argument.name === "xaxs" || argument.name === "yaxs") values.set(argument.name, v);
   }
-  // GNU R treats NA, NaN, non-positive, and non-finite asp values as the
-  // no-fixed-aspect sentinel. Positive-aspect window expansion is handled by
-  // the higher-level plotting path; plot.window must still accept the sentinel.
-  state.xlim = xlim;
-  state.ylim = ylim;
-  state.xlog = false;
-  state.ylog = false;
-  state.parameters.set("usr", doubleVector([xlim[0], xlim[1], ylim[0], ylim[1]]));
+  const state = graphicsState(invocation, "plot.window");
+  const log = plotLogAxes(values.get("log"));
+  const limits = (name: "xlim" | "ylim", style: "xaxs" | "yaxs", logarithmic: boolean) => {
+    const supplied = required(values, name, "plot.window");
+    if (!log.x && !log.y) return graphicsLimits(supplied, name);
+    const expansion = plotAxisExpansion(values.get(style) ?? state.parameters.get(style), style);
+    if (logarithmic) {
+      const source = graphicsNumbers(supplied, name);
+      if (source.some((x) => x < 0))
+        throw new RTypeMismatchError("NRT3353", "Logarithmic axis must have positive limits");
+      if (source.length === 2 && source.includes(0)) {
+        const transformed = source.map((x) => Math.log10(x));
+        const label = transformed
+          .map((x) => (Number.isFinite(x) ? formatPrintNumber(x, 6) : "-inf"))
+          .join(",");
+        invocation.context.warn({
+          code: "NRW1161",
+          message: `nonfinite axis=${name === "xlim" ? 1 : 2} limits [GScale(${label},..); log=TRUE] -- corrected now`,
+        });
+        // The window correction precedes the regular four-percent expansion.
+        const corrected = doubleVector(transformed.map((x) => (x === -Infinity ? -320 : x)));
+        return capLogarithmicWindow(plotWindowLimits(corrected, doubleVector([]), name, expansion));
+      }
+    }
+    return plotScaledWindowLimits(supplied, doubleVector([]), logarithmic, name, expansion);
+  };
+  const xlim = limits("xlim", "xaxs", log.x);
+  const ylim = limits("ylim", "yaxs", log.y);
+  state.xlog = log.x;
+  state.ylog = log.y;
   writeGraphics(invocation, state, { kind: "window", xlim, ylim });
   return R_NULL;
 }
@@ -64575,7 +64638,7 @@ function axisTickParameters(
       ? [linear[1], linear[0], -Math.abs(linear[2])]
       : [linear[0], linear[1], -Math.abs(linear[2])];
   }
-  const lowerExponent = Math.max(-323, Math.ceil(lowerUsr - 1e-12));
+  const lowerExponent = Math.max(-307, Math.ceil(lowerUsr - 1e-12));
   const upperExponent = Math.min(308, Math.floor(upperUsr + 1e-12));
   const decades = Math.max(0, upperExponent - lowerExponent);
   const code = decades <= 2 ? 3 : decades <= 3 ? 2 : 1;
@@ -64633,11 +64696,12 @@ function axisTickValues(
   const upperExponent = Math.ceil(Math.log10(upper) - 1e-12);
   const values: number[] = [];
   if (code === 1) {
-    const exponentStep = Math.max(
-      1,
-      Math.round(Math.max(0, upperExponent - lowerExponent) / intervalCount),
-    );
-    for (let exponent = lowerExponent; exponent <= upperExponent; exponent += exponentStep) {
+    // Thin the complete decades selected by axp. Fractional viewport
+    // margins should neither shift the first tick nor increase the stride.
+    const first = Math.round(Math.log10(Math.min(start, end)));
+    const last = Math.round(Math.log10(Math.max(start, end)));
+    const exponentStep = Math.max(1, Math.floor((last - first) / intervalCount));
+    for (let exponent = first; exponent <= last; exponent += exponentStep) {
       const value = 10 ** exponent;
       if (value >= lower * (1 - 1e-12) && value <= upper * (1 + 1e-12)) values.push(value);
     }
@@ -64736,17 +64800,7 @@ async function builtinGraphicsAxis(invocation: BuiltinInvocation): Promise<RValu
   const atValue = await value("at");
   let entries: GraphicsAxisEntry[];
   if (!atSupplied || atValue === undefined || atValue.type === "null") {
-    const parameters = linearAxisParameters(side === 1 || side === 3 ? state.xlim : state.ylim);
-    const intervals = Math.floor(Math.abs(parameters[2]) + 0.25);
-    const step = intervals === 0 ? 0 : (parameters[1] - parameters[0]) / intervals;
-    entries = Array.from({ length: intervals + 1 }, (_, index) => ({
-      value:
-        index === intervals
-          ? parameters[1]
-          : Number((parameters[0] + step * index).toPrecision(15)),
-      missing: false,
-      labelIndex: index,
-    }));
+    entries = defaultAxisEntries(invocation, state, side === 1 || side === 3);
   } else {
     if (!isAtomic(atValue)) {
       throw new RTypeMismatchError("NRT3408", "axis() 'at' must be coercible to numeric.");
@@ -65241,7 +65295,13 @@ function drawGraphicsAxis(
   const limits = horizontal ? state.xlim : state.ylim;
   const lower = Math.min(limits[0], limits[1]);
   const upper = Math.max(limits[0], limits[1]);
-  const drawable = entries.filter(
+  // Keep labels and the invisible return value in data units. Only drawing
+  // coordinates use the log10 window, including explicit tick positions.
+  const logarithmic = horizontal ? state.xlog : state.ylog;
+  const positions = logarithmic
+    ? entries.map((entry) => ({ ...entry, value: Math.log10(entry.value) }))
+    : entries;
+  const drawable = positions.filter(
     (entry) =>
       !entry.missing &&
       Number.isFinite(entry.value) &&
@@ -65259,7 +65319,9 @@ function drawGraphicsAxis(
       : undefined;
   const position =
     suppliedPosition !== undefined && Number.isFinite(suppliedPosition)
-      ? suppliedPosition
+      ? (horizontal ? state.ylog : state.xlog)
+        ? Math.log10(suppliedPosition)
+        : suppliedPosition
       : horizontal
         ? side === 1
           ? state.ylim[0]
@@ -65267,6 +65329,7 @@ function drawGraphicsAxis(
         : side === 2
           ? state.xlim[0]
           : state.xlim[1];
+  if (!Number.isFinite(position)) return;
   const lineTypes = graphicsSegmentLineTypes(controls.get("lty"));
   const lineType = lineTypes[0] ?? "solid";
   const lineWidth = graphicsAxisLineWidth(controls.get("lwd"), invocation, 1);
@@ -65375,7 +65438,7 @@ function drawGraphicsAxis(
   const rotation = las === 2 ? 90 : las === 1 || las === 3 ? 0 : horizontal ? 0 : 90;
   const text: RGraphicsText[] = [];
   for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index]!;
+    const entry = positions[index]!;
     if (
       entry.missing ||
       !Number.isFinite(entry.value) ||
@@ -66494,7 +66557,17 @@ async function builtinGraphicsClip(invocation: BuiltinInvocation): Promise<RValu
     return first;
   };
   const state = graphicsState(invocation, "clip");
-  state.clip = [coordinate("x1"), coordinate("x2"), coordinate("y1"), coordinate("y2")];
+  const x1 = coordinate("x1"),
+    x2 = coordinate("x2"),
+    y1 = coordinate("y1"),
+    y2 = coordinate("y2");
+  const rect = [
+    state.xlog ? Math.log10(x1) : x1,
+    state.xlog ? Math.log10(x2) : x2,
+    state.ylog ? Math.log10(y1) : y1,
+    state.ylog ? Math.log10(y2) : y2,
+  ] as const;
+  if (rect.every(Number.isFinite)) state.clip = rect;
   invocation.setResultVisibility("invisible");
   return R_NULL;
 }
@@ -67967,7 +68040,7 @@ async function builtinPoints(invocation: BuiltinInvocation): Promise<RValue> {
     values.set(name, await invocation.force(argument.promise));
   }
   const controls = new Map<string, RValue>();
-  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty"]);
+  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty", "xpd"]);
   for (const argument of dots) {
     if (
       argument.name &&
@@ -68061,7 +68134,7 @@ async function builtinLinesDefault(
   };
 
   const controls = new Map<string, RValue>();
-  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty"]);
+  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty", "xpd"]);
   for (const argument of dots) {
     if (
       argument.name &&
@@ -73356,6 +73429,8 @@ async function builtinReplayPlot(invocation: BuiltinInvocation): Promise<RValue>
   for (const event of commands) {
     invocation.context.checkpoint();
     if (event.kind === "window") {
+      state.xlog = event.logAxes?.includes("x") ?? false;
+      state.ylog = event.logAxes?.includes("y") ?? false;
       state.xlim = event.xlim;
       state.ylim = event.ylim;
     }
@@ -73384,7 +73459,7 @@ function recordedPlotAttribute(value: RList, name: "load" | "attach"): RCharacte
   return attribute;
 }
 
-function graphicsEventValue(event: RGraphicsEvent): RList {
+function graphicsEventValue(event: RecordedGraphicsEvent): RList {
   if (event.kind === "new-page") {
     return listValue(
       [characterVector(["new-page"]), graphicsDisplayCall("C_plot_new", [])],
@@ -73398,14 +73473,15 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
         graphicsDisplayCall("C_plot_window", [
           doubleVector(event.xlim),
           doubleVector(event.ylim),
-          characterVector([""]),
+          characterVector([event.logAxes ?? ""]),
           logicalVector([false], [1]),
         ]),
         doubleVector(event.xlim),
         doubleVector(event.ylim),
         event.viewport === undefined ? R_NULL : doubleVector(event.viewport),
+        ...(event.logAxes ? [characterVector([event.logAxes])] : []),
       ],
-      ["kind", "display", "xlim", "ylim", "viewport"],
+      ["kind", "display", "xlim", "ylim", "viewport", ...(event.logAxes ? ["log"] : [])],
     );
   }
   if (event.kind === "segments") {
@@ -73439,8 +73515,20 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
         characterVector(colors),
         characterVector(lineTypes),
         doubleVector(lineWidths),
+        ...(event.clip ? [doubleVector(event.clip)] : []),
       ],
-      ["kind", "display", "x0", "y0", "x1", "y1", "col", "lty", "lwd"],
+      [
+        "kind",
+        "display",
+        "x0",
+        "y0",
+        "x1",
+        "y1",
+        "col",
+        "lty",
+        "lwd",
+        ...(event.clip ? ["clip"] : []),
+      ],
     );
   }
   if (event.kind === "points") {
@@ -73485,8 +73573,9 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
             ),
           ),
         ),
+        ...(event.clip ? [doubleVector(event.clip)] : []),
       ],
-      ["kind", "display", "points"],
+      ["kind", "display", "points", ...(event.clip ? ["clip"] : [])],
     );
   }
   if (event.kind === "text") {
@@ -73751,7 +73840,7 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
   );
 }
 
-function graphicsEventValues(event: RGraphicsEvent): RList[] {
+function graphicsEventValues(event: RecordedGraphicsEvent): RList[] {
   if (event.kind !== "boxplot") return [graphicsEventValue(event)];
   return lowerRecordedBoxplot(event).map(graphicsEventValue);
 }
@@ -73941,7 +74030,10 @@ function graphicsDisplayCall(
   );
 }
 
-function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): RGraphicsEvent {
+function graphicsEventFromValue(
+  value: RValue,
+  invocation: BuiltinInvocation,
+): RecordedGraphicsEvent {
   if (value.type !== "list") {
     throw new RTypeMismatchError("NRT3333", "A recorded plot command is malformed.");
   }
@@ -73978,8 +74070,18 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
     ) {
       throw new RTypeMismatchError("NRT3333", "A recorded plot viewport is malformed.");
     }
+    const log = field("log");
+    if (
+      log !== undefined &&
+      (log.type !== "character" ||
+        log.length !== 1 ||
+        isMissing(log, 0) ||
+        !["", "x", "y", "xy"].includes(log.values[0] ?? "?"))
+    )
+      throw new RTypeMismatchError("NRT3333", "A recorded plot logarithmic axis is malformed.");
     return {
       kind: "window",
+      ...(log === undefined ? {} : { logAxes: log.values[0]! }),
       xlim: recordedPlotPair(field("xlim"), "xlim"),
       ylim: recordedPlotPair(field("ylim"), "ylim"),
       ...(viewport === undefined
@@ -73989,6 +74091,11 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
           }),
     };
   }
+  const rectangle = field("clip");
+  const bounds = rectangle === undefined ? undefined : recordedPlotNumbers(rectangle, "clip");
+  if (bounds && bounds.length !== 4)
+    throw new RTypeMismatchError("NRT3333", "A recorded plot clipping rectangle is malformed.");
+  const clip = bounds ? { clip: [bounds[0]!, bounds[1]!, bounds[2]!, bounds[3]!] as const } : {};
   if (kind.values[0] === "segments") {
     const x0 = recordedPlotNumbers(field("x0"), "x0");
     const y0 = recordedPlotNumbers(field("y0"), "y0");
@@ -74014,6 +74121,7 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
     invocation.context.allocate(count * 7);
     return {
       kind: "segments",
+      ...clip,
       segments: Array.from({ length: count }, (_, index) => ({
         x0: x0[index] ?? 0,
         y0: y0[index] ?? 0,
@@ -74032,7 +74140,7 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
     }
     const points = pointsValue.values.map(recordedGraphicsPoint);
     invocation.context.allocate(points.length * 7);
-    return { kind: "points", points };
+    return { kind: "points", points, ...clip };
   }
   if (kind.values[0] === "text") {
     const labelsValue = field("labels");
@@ -74885,7 +74993,7 @@ function configurePlotMargins(
 function writeGraphics(
   invocation: BuiltinInvocation,
   state: GraphicsState,
-  event: RGraphicsEvent,
+  event: RecordedGraphicsEvent,
 ): void {
   if (event.kind === "segments") {
     const configured = state.parameters.get("lend");
@@ -74907,6 +75015,7 @@ function writeGraphics(
     }
   }
   if (event.kind === "window") {
+    delete state.clip;
     synchronizeGraphicsWindowParameters(state, event.xlim, event.ylim);
     if (state.kind !== "browser" && !event.viewport) {
       const [l, r, b, t] = graphicsParameterNumbers(state.parameters.get("plt")!, "plt");
@@ -74970,7 +75079,11 @@ function writeGraphics(
       state.recordedDisplayList = [event];
       state.recordedDisplayListBytes = 0;
     } else {
-      state.recordedDisplayList.push(event);
+      const recorded =
+        event.kind === "window" && (state.xlog || state.ylog)
+          ? { ...event, logAxes: (state.xlog ? "x" : "") + (state.ylog ? "y" : "") }
+          : event;
+      state.recordedDisplayList.push(recorded);
       state.recordedDisplayListBytes += bytes;
     }
   }

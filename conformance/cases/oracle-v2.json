@@ -11422,5 +11422,26 @@
     "bindings": ["base::trigamma"],
     "code": "local({ list(type=tryCatch(trigamma(1i),error=conditionMessage),pole=tryCatch(trigamma(1e-310),warning=conditionMessage)) })",
     "bindingEvidence": ["base::trigamma"]
+  },
+  {
+    "id": "log-window-graph",
+    "policy": "exact",
+    "bindings": ["graphics::plot.window", "graphics::axis", "graphics::axTicks"],
+    "bindingEvidence": ["graphics::plot.window", "graphics::axis", "graphics::axTicks"],
+    "code": "local({ f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();a<-withVisible(plot.window(c(1,100),c(1,10),log=\"xy\",xaxs=\"i\",yaxs=\"i\"));out<-list(window=a,usr=par(\"usr\"),x=axTicks(1),y=axTicks(2),axis=withVisible(axis(3)),clip=withVisible(clip(2,50,2,5)));dev.off();out })"
+  },
+  {
+    "id": "log-reversed-graph",
+    "policy": "exact",
+    "bindings": ["graphics::axis", "graphics::axTicks"],
+    "bindingEvidence": ["graphics::axis", "graphics::axTicks"],
+    "code": "local({ f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);x<-c(1,10,100);plot(x,x,log=\"xy\",xlim=c(100,1),xaxs=\"i\",yaxs=\"i\");out<-list(usr=par(\"usr\"),x=par(\"xaxp\"),ticks=axTicks(1),axis=axis(1),manual=axis(2,at=c(10,0,.1,100,1)));dev.off();out })"
+  },
+  {
+    "id": "log-replay-graph",
+    "policy": "exact",
+    "bindings": ["grDevices::recordPlot", "grDevices::replayPlot"],
+    "bindingEvidence": ["grDevices::recordPlot", "grDevices::replayPlot"],
+    "code": "local({ f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");x<-c(1,10,100);plot(x,x,log=\"xy\",xaxs=\"i\",yaxs=\"i\");z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);out<-list(x=par(\"xlog\"),y=par(\"ylog\"),usr=par(\"usr\"),ticks=axTicks(1),axis=axis(4));dev.off();out })"
   }
 ]

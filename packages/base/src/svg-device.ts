@@ -7,7 +7,9 @@ export interface SvgRenderOptions {
   readonly background: string;
   readonly pointsize: number;
   readonly family: string;
-  readonly events: readonly RGraphicsEvent[];
+  readonly events: readonly (RGraphicsEvent & {
+    readonly clip?: readonly [number, number, number, number];
+  })[];
   readonly checkpoint: () => void;
   readonly unsupported?: (message: string) => never;
 }
@@ -22,6 +24,31 @@ class SvgCanvas extends VectorGraphicsCanvas {
       pointsize: options.pointsize,
       checkpoint: options.checkpoint,
     });
+  }
+  // Scope clipping to each data layer. Axes, legends and titles use the
+  // same coordinate transform but may intentionally extend into margins.
+  public renderLayers(events: SvgRenderOptions["events"]): void {
+    let id = 0;
+    for (const event of events) {
+      if (event.clip) {
+        const [l, r, b, t] = event.clip;
+        const x0 = this.x(l),
+          x1 = this.x(r),
+          y0 = this.y(b),
+          y1 = this.y(t);
+        const x = Math.min(x0, x1),
+          y = this.options.height - Math.max(y0, y1);
+        const width = Math.abs(x1 - x0),
+          height = Math.abs(y1 - y0);
+        id++;
+        this.body.push(
+          `<defs><clipPath id="plot-${id}"><rect x="${fixed(x)}" y="${fixed(y)}" width="${fixed(width)}" height="${fixed(height)}"/></clipPath></defs>`,
+          `<g clip-path="url(#plot-${id})">`,
+        );
+      }
+      super.render([event]);
+      if (event.clip) this.body.push("</g>");
+    }
   }
   protected line(
     x0: number,
@@ -131,7 +158,7 @@ export function renderGraphicsSvg(options: SvgRenderOptions): Uint8Array {
     );
   }
 
-  new SvgCanvas(options, body).render(options.events);
+  new SvgCanvas(options, body).renderLayers(options.events);
   const document = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" width="${fixed(options.width / 72)}in" height="${fixed(options.height / 72)}in" viewBox="0 0 ${fixed(options.width)} ${fixed(options.height)}">`,

@@ -4,10 +4,22 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 22 December 2026. The source reports semantic profile **0.543.0** and targets
+Linux snapshot of 22 December 2026. The source reports semantic profile **0.544.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.544.0
+
+[Logarithmic axes and SVG clipping](docs/compatibility-contract.md#logarithmic-axes-and-svg-clipping-in-profile-05440)
+cover default file axes, explicit ticks, logarithmic windows and recorded axis state. Keep tick
+values in data units until drawing. The SVG renderer applies clipping only to data layers from
+`plot.default()`, `points()` and `lines()`. More primitives, non-SVG clipping, layout changes during
+replay and cross-device fidelity remain open. Use the integration geometry checks and the live
+oracle cases together.
+
+Next run the pinned development corpus and reduce the first unchanged package blocker. Keep the
+Formula holdout sealed.
 
 ## Profile 0.543.0
 

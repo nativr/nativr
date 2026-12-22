@@ -9,6 +9,22 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Logarithmic axes and SVG clipping in profile 0.544.0
+
+GNU R 4.6.1 black-box comparisons cover `plot.window()` with one or both axes logarithmic, internal
+and regular expansion, reversed limits, zero-limit corrections and negative-limit errors. File plots
+use the same tick calculations as `axTicks()`. The drawing path transforms the tick locations while
+`axis()` returns sorted values in data units. Tests include short spans, complete decades within
+fractional limits, and wide spans. Mixed linear/logarithmic panels with fixed aspect ratios, extreme
+subnormal ranges and automatic label spacing remain open.
+
+Recorded windows preserve axis modes through `recordPlot()` and `replayPlot()`. SVG point and line
+layers can carry a clipping rectangle in transformed coordinates. Default plot bounds, manual
+`clip()`, and relaxed `xpd` settings have executable examples. A six-by-four-inch SVG probe checks
+the midpoint tick, clipping bounds within 0.005 points of the reference and equality between the
+original and replayed NativR pages. Other graphics primitives, device backends, cross-device layout,
+font metrics and general display-list equivalence require more evidence.
+
 ## Polynomial roots and gamma derivatives in profile 0.543.0
 
 GNU R 4.6.1 black-box comparisons cover `polyroot()` on constant and invalid inputs, leading and

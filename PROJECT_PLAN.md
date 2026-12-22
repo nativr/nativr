@@ -1,6 +1,6 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.543.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.544.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
@@ -89,7 +89,7 @@ dependency, gap and evidence reference.
 
 ## Explicit runtime limits
 
-The source scan found 396 explicit unsupported-feature sites. Review each group with
+The source scan found 395 explicit unsupported-feature sites. Review each group with
 `pnpm completion:report --json` for file locations. This scan supplements the contract audit.
 
 | Code             | Sites | State |
@@ -156,7 +156,6 @@ The source scan found 396 explicit unsupported-feature sites. Review each group 
 | M0/limit/NRU6237 | 4     | Ready |
 | M0/limit/NRU6195 | 5     | Ready |
 | M0/limit/NRU6162 | 17    | Ready |
-| M0/limit/NRU6145 | 6     | Ready |
 | M0/limit/NRU6167 | 3     | Ready |
 | M0/limit/NRU6161 | 1     | Ready |
 | M0/limit/NRU6163 | 4     | Ready |
@@ -195,6 +194,7 @@ The source scan found 396 explicit unsupported-feature sites. Review each group 
 | M0/limit/NRU6002 | 1     | Ready |
 | M0/limit/NRU6003 | 4     | Ready |
 | M0/limit/NRU6004 | 1     | Ready |
+| M0/limit/NRU6145 | 5     | Ready |
 | M0/limit/NRU6313 | 3     | Ready |
 | M0/limit/NRU6176 | 3     | Ready |
 | M0/limit/NRU6190 | 1     | Ready |
@@ -215,18 +215,18 @@ run evidence. Assigned domains overlap.
 | Domain             | Assigned | Causal links declared | Completion |
 | ------------------ | -------- | --------------------- | ---------- |
 | Language syntax    | 32       | 13                    | incomplete |
-| Value types        | 148      | 21                    | incomplete |
-| Calls and promises | 166      | 57                    | incomplete |
+| Value types        | 148      | 23                    | incomplete |
+| Calls and promises | 166      | 59                    | incomplete |
 | Environments       | 204      | 20                    | incomplete |
 | Vector semantics   | 427      | 73                    | incomplete |
 | Conditions         | 27       | 17                    | incomplete |
 | Object systems     | 431      | 63                    | incomplete |
-| Core namespaces    | 453      | 4                     | incomplete |
-| Numeric runtime    | 310      | 21                    | incomplete |
+| Core namespaces    | 453      | 9                     | incomplete |
+| Numeric runtime    | 310      | 23                    | incomplete |
 | Data and time      | 315      | 46                    | incomplete |
 | I/O and platform   | 212      | 10                    | incomplete |
 | Package execution  | 68       | 6                     | incomplete |
-| Graphics           | 229      | 0                     | incomplete |
+| Graphics           | 229      | 5                     | incomplete |
 
 ## Public datasets
 

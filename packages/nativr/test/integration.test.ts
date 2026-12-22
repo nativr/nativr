@@ -23713,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.543.0",
-      languageSubsetVersion: "0.543.0",
+      semanticProfileVersion: "0.544.0",
+      languageSubsetVersion: "0.544.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -33699,6 +33699,65 @@ NeedsCompilation: no
       `);
       expect(result.output.map((event) => event.text).join("")).toBe("lastfinished");
       expect(await runtime.eval("1+1")).toBe(2);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("places logarithmic ticks in device coordinates and replays scoped SVG clipping", async () => {
+    const runtime = await session();
+    try {
+      const pages = await runtime.eval(`
+        f<-tempfile(fileext=".svg")
+        svg(f,width=6,height=4)
+        dev.control("enable")
+        x<-c(1,10,100)
+        plot(x,x,log="xy",xaxs="i",yaxs="i",ann=FALSE)
+        clip(2,50,2,50)
+        lines(c(.5,200),c(10,10),col="red")
+        z<-recordPlot()
+        dev.off()
+        g<-tempfile(fileext=".svg")
+        svg(g,width=6,height=4)
+        replayPlot(z)
+        dev.off()
+        c(paste(readLines(f),collapse=""),paste(readLines(g),collapse=""))
+      `);
+      expect(Array.isArray(pages)).toBe(true);
+      const [first, replay] = pages as string[];
+      expect(replay).toEqual(first);
+      // The 6 by 4 inch reference device has a 59.04 to 401.76 point plot region.
+      expect(first).toMatch(/<text x="230\.4"[^>]*>10<\/text>/);
+      expect(first).toContain(">100</text>");
+      const clips = [
+        ...first!.matchAll(
+          /<clipPath [^>]*><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g,
+        ),
+      ];
+      expect(clips).toHaveLength(2);
+      const [, left, , width] = clips[1]!;
+      expect(Number(left)).toBeCloseTo(110.625, 2);
+      expect(Number(left) + Number(width)).toBeCloseTo(350.176, 2);
+      expect(first).toMatch(/<g clip-path="url\(#plot-2\)"><line [^>]*stroke="#FF0000"/i);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("keeps manual log axis labels outside SVG data clipping", async () => {
+    const runtime = await session();
+    try {
+      const drawing = await runtime.eval(`
+        f<-tempfile(fileext=".svg");svg(f,width=6,height=4)
+        plot(c(1,100),c(1,100),log="xy",type="n",xaxs="i",yaxs="i",axes=FALSE,ann=FALSE)
+        axis(1,at=c(100,10,1,0),labels=c("high","mid","low","invalid"))
+        lines(c(.5,200),c(10,10),xpd=TRUE)
+        dev.off()
+        paste(readLines(f),collapse="")
+      `);
+      expect(drawing).toMatch(/<text x="230\.4"[^>]*>mid<\/text>/);
+      expect(drawing).not.toContain("invalid");
+      expect(drawing).not.toContain("<clipPath");
     } finally {
       await runtime.dispose();
     }

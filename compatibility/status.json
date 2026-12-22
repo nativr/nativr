@@ -5,14 +5,14 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.543.0",
-  "capabilityManifestHash": "e32e30645061ed58001e1c594337c28ead5bbd249eccecd4d644a1a69aecd3ec",
+  "semanticProfileVersion": "0.544.0",
+  "capabilityManifestHash": "cac99d7559d87be954f442b5f933caf486a8c943308363ac901f597cef287edc",
   "evidence": {
-    "checkedInConformanceCases": 2471,
-    "liveREligibleCases": 2379,
+    "checkedInConformanceCases": 2494,
+    "liveREligibleCases": 2402,
     "packageLoaderCases": 23,
-    "recursiveOracleV2Cases": 920,
-    "recursiveBehaviorallyProvenBindings": 191,
+    "recursiveOracleV2Cases": 923,
+    "recursiveBehaviorallyProvenBindings": 196,
     "recursiveBindingEvidence": [
       {
         "binding": "base::.row_names_info",
@@ -1019,6 +1019,11 @@
         "binding": "base::withVisible",
         "cases": ["evaluation-control-visibility", "expression-evaluation-visibility-and-na-graph"]
       },
+      { "binding": "graphics::axis", "cases": ["log-reversed-graph", "log-window-graph"] },
+      { "binding": "graphics::axTicks", "cases": ["log-reversed-graph", "log-window-graph"] },
+      { "binding": "graphics::plot.window", "cases": ["log-window-graph"] },
+      { "binding": "grDevices::recordPlot", "cases": ["log-replay-graph"] },
+      { "binding": "grDevices::replayPlot", "cases": ["log-replay-graph"] },
       { "binding": "stats::AIC", "cases": ["aic-unequal-sizes-graph"] },
       { "binding": "stats::cor.test", "cases": ["rank-constant-graph"] },
       { "binding": "stats::lm", "cases": ["lm-empty-offset-graph"] },
@@ -1044,7 +1049,7 @@
       },
       { "binding": "utils::str", "cases": ["str-nested-visibility-and-output-graph"] }
     ],
-    "recursiveEvidencedBindings": 709,
+    "recursiveEvidencedBindings": 711,
     "note": "Recursive binding counts include only explicit oracle-v2 associations to behavioral or numeric registry entries; name overlap remains inventory only."
   },
   "nameInventory": {
@@ -1055,7 +1060,7 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "69621179545f88e6dd7eb674571fa114839823adda9171e639355197e9b698b3",
+    "sha256": "6bdc3bc1633c1bbc20186352e9d7932dfc902e4a7df02aca020016d80145760d",
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
@@ -1064,8 +1069,8 @@
     "registeredOutsideExportSnapshot": 142,
     "classifiedBindings": 1367,
     "classificationPendingBindings": 1309,
-    "recursiveLinkedBindings": 191,
-    "bindingsWithDeclaredMatrixEvidence": 51,
+    "recursiveLinkedBindings": 196,
+    "bindingsWithDeclaredMatrixEvidence": 58,
     "incompleteBindings": 2676,
     "incompleteDomains": 13,
     "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."
