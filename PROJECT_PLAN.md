@@ -89,8 +89,10 @@ dependency, gap and evidence reference.
 
 ## Explicit runtime limits
 
-The source scan found 475 sites for limitation review. Review each group with
-`pnpm completion:report --json` for file locations. This scan supplements the contract audit.
+The source scan found 475 sites for limitation review. The
+[mapping](compatibility/limitation-mapping.json) assigns review questions and destination tasks.
+Review each group with `pnpm completion:report --json` for file locations. This scan supplements the
+contract audit.
 
 | Marker              | Sites | State |
 | ------------------- | ----- | ----- |

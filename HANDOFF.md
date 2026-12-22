@@ -24,11 +24,10 @@ five parsed heads and 108 public objects across 91 topics. Regenerate the log on
 before independent review. M0/reference and M0/data remain open pending admission.
 
 The [limitation inventory](docs/completion.md#limitation-inventory) now includes Worker errors,
-helper calls, syntax markers and other diagnostics. Use the one-based positions in
-`pnpm completion:report --json` to map each location to a task. Check the message and enclosing
-operation. For example, NRU6210 covers both native calls and nonlinear models. Continue with the
-contract review, platform-dependent output and RFC 0007 deviation handling. Keep the Formula holdout
-sealed.
+helper calls, syntax markers and other diagnostics. All 475 locations have proposed destinations and
+review questions. Use `node scripts/completion.mjs capture-limits` to reconcile them against the
+current source. Mapping evidence awaits independent review. Continue with the contract review,
+platform-dependent output and RFC 0007 deviation handling. Keep the Formula holdout sealed.
 
 ## Profile 0.544.0
 

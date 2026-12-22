@@ -1,4 +1,4 @@
-import { unsupportedSites } from "../lib/unsupported-sites.mjs";
+import { mapLimitations, unsupportedSites } from "../lib/unsupported-sites.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -61,17 +61,68 @@ test("limitation scan finds Worker errors, aliases, helpers, diagnostics and exp
     "throw invalidUrlUtf8();",
     "type Marker = { kind: 'UnsupportedExpression' };",
   ].join("\r\n");
-  assert.deepEqual(unsupportedSites("source.ts", source), [
-    { code: "expression", location: "source.ts:4:18" },
-    { code: "dynamic", location: "source.ts:5:1" },
-    { code: "NRU6001", location: "source.ts:5:18" },
-    { code: "NRU6194", location: "source.ts:6:1" },
-    { code: "diagnostic", location: "source.ts:8:1" },
-    { code: "helper", location: "source.ts:10:1" },
-    { code: "helper", location: "source.ts:10:22" },
-    { code: "helper", location: "source.ts:11:7" },
-  ]);
+  assert.deepEqual(
+    unsupportedSites("source.ts", source).map(({ code, location }) => ({ code, location })),
+    [
+      { code: "expression", location: "source.ts:4:18" },
+      { code: "dynamic", location: "source.ts:5:1" },
+      { code: "NRU6001", location: "source.ts:5:18" },
+      { code: "NRU6194", location: "source.ts:6:1" },
+      { code: "diagnostic", location: "source.ts:8:1" },
+      { code: "helper", location: "source.ts:10:1" },
+      { code: "helper", location: "source.ts:10:22" },
+      { code: "helper", location: "source.ts:11:7" },
+    ],
+  );
   assert.throws(() => unsupportedSites("broken.ts", "new RUnsupportedFeatureError("), /malformed/);
+});
+
+test("limitation routing survives line shifts and distinguishes operations sharing a code", () => {
+  const file = "packages/runtime/src/io.ts";
+  const source = [
+    "function open(){throw new RUnsupportedFeatureError('NRU6100','open');}",
+    "class Host { #read = () => { throw new NativRError('NRU6100','read'); }; }",
+  ].join("\n");
+  const rules = [
+    {
+      task: "M4/io-platform",
+      review: "Check opening.",
+      sites: [["runtime/io", "open", "NRU6100", 1]],
+    },
+    {
+      task: "M7/adapters",
+      review: "Check reading.",
+      sites: [["runtime/io", "#read", "NRU6100", 1]],
+    },
+  ];
+  const sites = unsupportedSites(file, "\n" + source);
+  const limits = mapLimitations(sites, rules).get("NRU6100");
+  assert.equal(limits.locations.length, 2);
+  assert.ok(limits.locations[0].startsWith(file + ":2:"));
+  assert.deepEqual(
+    Object.values(limits.requiredMapping),
+    rules.map((r) => r.task),
+  );
+  assert.deepEqual(
+    Object.values(limits.reviews).map((r) => r.review),
+    rules.map((r) => r.review),
+  );
+  assert.throws(() => mapLimitations(sites.slice(1), rules), /Stale limitation/);
+  assert.throws(() => mapLimitations(sites, rules.slice(1)), /Unmapped limitation/);
+  assert.throws(() => mapLimitations(sites, [...rules, rules[0]]), /duplicate limitation/);
+  assert.throws(() => mapLimitations([...sites, sites[0]], rules), /Invalid limitation location/);
+  assert.throws(
+    () => mapLimitations([...sites, { ...sites[0], location: file + ":9:1" }], rules),
+    /Unmapped limitation/,
+  );
+  const limit = { ...task, id: "M0/limit/NRU6100", ...limits };
+  const targets = rules.map((r) => ({ ...task, id: r.task }));
+  const proof = { ...run, id: limit.id, cases: limit.locations, mapping: limit.requiredMapping };
+  assert.throws(() => evaluate([limit, targets[0]], context), /Invalid limitation destination/);
+  assert.equal(evaluate([limit, ...targets], context)[0].state, "Ready");
+  assert.doesNotThrow(() => evaluate([limit, ...targets], context, [proof]));
+  const wrong = { ...proof, mapping: { ...proof.mapping, [limit.locations[0]]: targets[1].id } };
+  assert.throws(() => evaluate([limit, ...targets], context, [wrong]), /missing limitation/);
 });
 
 test("each limitation site requires its own case and a valid M4–M8 destination", () => {

@@ -7,8 +7,12 @@ import { loadCompletion } from "./lib/completion-inputs.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const [mode, flag, extra] = process.argv.slice(2);
-if (!["report", "check", "next", "gate"].includes(mode) || extra || (flag && flag !== "--json"))
-  throw new Error("Expected report, check, next or gate and optional --json");
+if (
+  !["report", "check", "next", "gate", "capture-limits"].includes(mode) ||
+  extra ||
+  (flag && (flag !== "--json" || mode === "capture-limits"))
+)
+  throw new Error("Expected capture-limits, or report, check, next or gate with optional --json");
 const { candidate, inventory, tasks } = await loadCompletion(root);
 const groups = tasks.filter((t) => t.group),
   leaves = tasks.filter((t) => !t.group);
@@ -51,7 +55,7 @@ ${rows(leaves.filter((t) => !t.locations && !t.dataset && !t.dimension && !t.pac
 ## Explicit runtime limits
 
 The source scan found ${leaves.reduce((n, t) => n + (t.locations?.length ?? 0), 0)} sites for limitation review.
-Review each group with \`pnpm completion:report --json\` for file locations. This scan supplements the contract audit.
+The [mapping](compatibility/limitation-mapping.json) assigns review questions and destination tasks. Review each group with \`pnpm completion:report --json\` for file locations. This scan supplements the contract audit.
 
 Marker | Sites | State
 ---|---|---
@@ -79,7 +83,27 @@ ${rows(leaves.filter((t) => t.package).map((t) => [t.id, t.package.version, t.pa
 `,
   { ...options, filepath: pathOut },
 );
-if (flag)
+if (mode === "capture-limits") {
+  // This records only the source-to-task reconciliation. The independent review and
+  // the implementation checks on the destination tasks remain separate obligations.
+  const results = leaves
+    .filter((t) => t.locations)
+    .map((t) => ({
+      id: t.id,
+      result: "passed",
+      failed: 0,
+      skipped: 0,
+      cases: t.locations,
+      mapping: t.requiredMapping,
+    }));
+  console.log(
+    JSON.stringify(
+      { candidate, command: "node scripts/completion.mjs capture-limits", exitCode: 0, results },
+      null,
+      2,
+    ),
+  );
+} else if (flag)
   console.log(
     JSON.stringify({ candidate, totals, tasks: mode === "next" ? queue : tasks }, null, 2),
   );

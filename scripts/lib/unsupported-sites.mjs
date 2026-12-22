@@ -47,13 +47,23 @@ export function unsupportedSites(file, source) {
     return undefined;
   }
 
-  function visit(node) {
+  function visit(node, operation) {
+    if (
+      (ts.isFunctionLike(node) ||
+        (!operation && (ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)))) &&
+      node.name
+    )
+      operation = node.name.getText(tree);
     const code = classify(node);
     if (code) {
       const { line, character } = tree.getLineAndCharacterOfPosition(node.getStart(tree));
-      sites.push({ code, location: file + ":" + (line + 1) + ":" + (character + 1) });
+      sites.push({
+        code,
+        operation: operation ?? "<module>",
+        location: file + ":" + (line + 1) + ":" + (character + 1),
+      });
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, operation));
   }
   visit(tree);
   return sites;
@@ -67,4 +77,50 @@ function messageMentionsLimit(arg) {
     (pattern.test(arg.head.text) ||
       arg.templateSpans.some((span) => pattern.test(span.literal.text)))
   );
+}
+
+// Validate declared groups against the scan, resolving them to the current line and column.
+// Moving a function preserves its routing. Added and removed sites require explicit reconciliation.
+export function mapLimitations(sites, declarations) {
+  const rules = new Map();
+  for (const { task, review, sites: entries } of declarations) {
+    if (!/^M[4-8]\//.test(task) || !review?.trim() || !entries?.length)
+      throw new Error("Invalid limitation review group");
+    for (const entry of entries) {
+      const [module, operation, code, count] = entry;
+      const key = JSON.stringify([module, operation, code]);
+      if (entry.length !== 4 || !Number.isSafeInteger(count) || count < 1 || rules.has(key))
+        throw new Error("Invalid or duplicate limitation rule " + key);
+      rules.set(key, { task, review, remaining: count });
+    }
+  }
+  const limits = new Map();
+  const seen = new Set();
+  for (const { code, operation, location } of sites) {
+    const module = /^packages\/([^/]+)\/src\/(.+)\.ts:\d+:\d+$/.exec(location);
+    if (!module || seen.has(location)) throw new Error("Invalid limitation location " + location);
+    seen.add(location);
+    const key = JSON.stringify([module[1] + "/" + module[2], operation, code]);
+    const rule = rules.get(key);
+    if (!rule?.remaining)
+      throw new Error(
+        "Unmapped limitation " +
+          key +
+          " at " +
+          location +
+          ". Update compatibility/limitation-mapping.json.",
+      );
+    rule.remaining--;
+    if (!limits.has(code)) limits.set(code, { locations: [], requiredMapping: {}, reviews: {} });
+    const group = limits.get(code);
+    group.locations.push(location);
+    group.requiredMapping[location] = rule.task;
+    group.reviews[location] = { operation, review: rule.review };
+  }
+  for (const [key, rule] of rules)
+    if (rule.remaining)
+      throw new Error(
+        "Stale limitation rule " + key + ". Update compatibility/limitation-mapping.json.",
+      );
+  return limits;
 }

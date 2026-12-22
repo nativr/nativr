@@ -45,16 +45,16 @@ export function requirements({
       add(id, acceptance, [...needs, ...datasets.map((x) => "M5/data/" + x.name)]);
     else add(id, acceptance, needs);
   }
-  for (const [code, locations] of limits) {
+  for (const [code, group] of limits) {
     add(
       "M0/limit/" + code,
       "Audit " +
-        locations.length +
+        group.locations.length +
         " " +
         code +
         " sites and map each to a semantic task or tested boundary.",
       [],
-      { locations },
+      group,
     );
   }
   const packages = new Map(corpus.packages.map((p) => [p.package, p]));
@@ -180,7 +180,9 @@ export function verifyRun(task, run, context) {
   if (!digest(run.report) || !digest(run.logHash)) invalid("missing run artifact");
   if (
     task.locations &&
-    !task.locations.every((x) => run.cases.includes(x) && run.mapping?.[x]?.length)
+    (!task.locations.every((x) => run.cases.includes(x) && run.mapping?.[x]?.length) ||
+      run.cases.length !== task.locations.length ||
+      (task.requiredMapping && !isDeepStrictEqual(task.requiredMapping, run.mapping)))
   )
     invalid("missing limitation mapping");
   if (task.requiredCases && !task.requiredCases.every((id) => run.cases.includes(id)))
@@ -278,6 +280,16 @@ export function verifyRun(task, run, context) {
 export function evaluate(tasks, context, records = [], active = []) {
   const index = new Map(tasks.map((t) => [t.id, t]));
   requireThat(index.size === tasks.length, "Duplicate task");
+  for (const task of tasks) {
+    if (!task.requiredMapping) continue;
+    for (const id of Object.values(task.requiredMapping)) {
+      const target = index.get(id);
+      requireThat(
+        target && !target.group && target.automatic === undefined && /^M[4-8]\//.test(id),
+        "Invalid limitation destination " + id,
+      );
+    }
+  }
   const evidence = new Map();
   for (const run of records) {
     const t = index.get(run.id);

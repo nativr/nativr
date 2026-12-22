@@ -1,4 +1,4 @@
-import { unsupportedSites } from "./unsupported-sites.mjs";
+import { mapLimitations, unsupportedSites } from "./unsupported-sites.mjs";
 import { datasetDeclarations } from "./dataset-declarations.mjs";
 import { readReferenceAudit } from "./reference-audit.mjs";
 import { readFile, readdir } from "node:fs/promises";
@@ -45,17 +45,14 @@ async function fingerprint(root, inputs) {
     "docs/compatibility-contract.md",
   );
   const sums = [];
-  const limits = new Map();
+  const sites = [];
   for (const file of files.sort()) {
     const bytes = await readFile(path.join(root, file));
     sums.push([file, hash(bytes)]);
     if (!/^packages\/[^/]+\/src\/.*\.ts$/.test(file)) continue;
-    for (const { code, location } of unsupportedSites(file, bytes.toString())) {
-      if (!limits.has(code)) limits.set(code, []);
-      limits.get(code).push(location);
-    }
+    sites.push(...unsupportedSites(file, bytes.toString()));
   }
-  return { candidate: hash(JSON.stringify([inputs, sums])), limits };
+  return { candidate: hash(JSON.stringify([inputs, sums])), sites };
 }
 export async function loadCompletion(root) {
   const json = async (name) =>
@@ -75,7 +72,9 @@ export async function loadCompletion(root) {
     !Array.isArray(evidence.reports)
   )
     throw new Error("Invalid completion evidence");
-  const { candidate, limits } = await fingerprint(root, [
+  const mapping = await json("limitation-mapping");
+  const { candidate, sites } = await fingerprint(root, [
+    mapping,
     inventory.sourceDigests,
     auditDigest,
     scope,
@@ -125,7 +124,7 @@ export async function loadCompletion(root) {
       inventory,
       corpus,
       scope,
-      limits,
+      limits: mapLimitations(sites, mapping),
       surface,
       datasets,
       observations,

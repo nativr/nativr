@@ -1,0 +1,711 @@
+[
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Compare autoregressive estimators, conditional fitting controls and integrated simulation with seeded innovations.",
+    "sites": [
+      ["base/autoregression", "builtinAutoregression", "NRU6130", 2],
+      ["base/autoregression", "builtinArimaZero", "NRU6132", 2],
+      ["base/autoregression", "requireNullArgument", "NRU6132", 1],
+      ["base/autoregression", "builtinArimaSimulation", "NRU6131", 1]
+    ]
+  },
+  {
+    "task": "M4/language-syntax",
+    "review": "Probe reflective calls, quotation splicing and missing expression elements.",
+    "sites": [
+      ["base/builtins", "REFLECTIVE_SYNTAX_BUILTINS", "NRU6199", 1],
+      ["base/builtins", "builtinBquote", "NRU6193", 1],
+      ["base/builtins", "builtinExpression", "diagnostic", 1]
+    ]
+  },
+  {
+    "task": "M7/adapters",
+    "review": "Check save prompts and workspace persistence under browser termination controls.",
+    "sites": [["base/builtins", "builtinDefinitions", "NRU6258", 1]]
+  },
+  {
+    "task": "M4/vector-semantics",
+    "review": "Exercise custom Kronecker combiners and non-atomic concatenation with attributes.",
+    "sites": [
+      ["base/builtins", "builtinKronecker", "NRU6151", 1],
+      ["base/builtins", "combineAtomicEntries", "NRU6101", 1]
+    ]
+  },
+  {
+    "task": "M4/calls-promises",
+    "review": "Check active bindings, missing arguments and reconstruction of lazy or supplied calls.",
+    "sites": [
+      ["base/builtins", "substituteIdentifier", "NRU6222", 1],
+      ["base/builtins", "promiseAst", "expression", 1],
+      ["runtime/evaluator", "promiseCallAst", "expression", 1],
+      ["runtime/evaluator", "promiseCallAst", "NRU6130", 1],
+      ["base/callback-frames", "APPLY_SLICE_EXPRESSION", "expression", 1],
+      ["runtime/arguments", "unusedArgumentsMessage", "expression", 1]
+    ]
+  },
+  {
+    "task": "M4/core-namespaces",
+    "review": "Test dictionaries and text filters through the spelling interface.",
+    "sites": [["base/builtins", "builtinAspell", "NRU6218", 2]]
+  },
+  {
+    "task": "M4/io-platform",
+    "review": "Compare process timeouts, pipe directions, binary input and socket options.",
+    "sites": [
+      ["base/builtins", "builtinSystem", "diagnostic", 1],
+      ["base/builtins", "builtinSystem2", "diagnostic", 1],
+      ["base/builtins", "builtinPipe", "NRU6206", 1],
+      ["base/builtins", "socketOptions", "diagnostic", 1],
+      ["base/builtins", "executePipeWriteConnection", "NRU6206", 1],
+      ["base/builtins", "builtinOpen", "NRU6206", 1]
+    ]
+  },
+  {
+    "task": "M4/io-platform",
+    "review": "Check writable targets, connection modes, compression, package immutability and output routing.",
+    "sites": [
+      ["base/builtins", "builtinFileShow", "NRU6208", 1],
+      ["base/builtins", "builtinFileShow", "NRU6181", 1],
+      ["base/builtins", "builtinTempFile", "NRU6168", 1],
+      ["base/builtins", "builtinFile", "NRU6183", 1],
+      ["base/builtins", "builtinBzFile", "NRU6208", 1],
+      ["base/builtins", "builtinGzFile", "NRU6209", 1],
+      ["base/builtins", "builtinGzFile", "NRU6181", 1],
+      ["base/builtins", "builtinTextConnection", "NRU6201", 1],
+      ["base/builtins", "builtinGzcon", "NRU6203", 1],
+      ["base/builtins", "finalizeGzipConnection", "NRU6181", 1],
+      ["base/builtins", "writeBinaryTarget", "NRU6181", 2],
+      ["base/builtins", "builtinWriteLines", "NRU6181", 1],
+      ["base/builtins", "openVirtualTextConnection", "NRU6206", 1],
+      ["base/builtins", "openVirtualTextConnection", "NRU6197", 1],
+      ["base/builtins", "openVirtualTextConnection", "NRU6181", 1],
+      ["base/builtins", "writeClosedVirtualTextConnection", "NRU6197", 1],
+      ["base/builtins", "writeClosedVirtualTextConnection", "NRU6181", 1],
+      ["base/builtins", "writeVirtualTextConnection", "NRU6197", 1],
+      ["base/builtins", "writeVirtualTextConnection", "NRU6181", 1],
+      ["base/builtins", "writeVirtualTextTarget", "NRU6197", 1],
+      ["base/builtins", "writeVirtualTextTarget", "NRU6181", 1],
+      ["base/builtins", "writeSerializationTarget", "NRU6197", 1],
+      ["base/builtins", "writeSerializationTarget", "NRU6181", 2],
+      ["base/builtins", "requireVirtualTextPath", "NRU6169", 1],
+      ["base/builtins", "builtinCaptureOutput", "NRU6181", 2],
+      ["base/builtins", "builtinCaptureOutput", "NRU6156", 1]
+    ]
+  },
+  {
+    "task": "M4/io-platform",
+    "review": "Verify URL and download modes, repository access and transport method selection.",
+    "sites": [
+      ["base/builtins", "builtinUrl", "NRU6197", 1],
+      ["base/builtins", "builtinDownloadFile", "NRU6197", 2],
+      ["base/builtins", "availablePackagesMethod", "NRU6197", 1]
+    ]
+  },
+  {
+    "task": "M4/data-time",
+    "review": "Exercise Latin-1 and UTF-8 conversion, percent escapes and malformed byte handling.",
+    "sites": [
+      ["base/builtins", "encodeVirtualTextBytes", "NRU6182", 1],
+      ["base/builtins", "virtualTextEncoding", "NRU6182", 1],
+      ["base/builtins", "decodeUrlPercentBytes", "NRU6149", 1],
+      ["base/builtins", "decodeUtf8Bytes", "helper", 3],
+      ["base/builtins", "invalidUrlUtf8", "NRU6150", 1]
+    ]
+  },
+  {
+    "task": "M7/adapters",
+    "review": "Verify console input with and without an explicit streaming adapter.",
+    "sites": [
+      ["base/builtins", "builtinReadBin", "NRU6202", 1],
+      ["base/builtins", "builtinReadChar", "NRU6202", 1],
+      ["base/builtins", "builtinReadLines", "NRU6180", 1],
+      ["base/builtins", "builtinReadLines", "NRU6202", 1],
+      ["base/builtins", "parseFileInput", "NRU6133", 3]
+    ]
+  },
+  {
+    "task": "M4/data-time",
+    "review": "Check object graph serialization, encodings, reference hooks, promise state, save controls and text reconstruction.",
+    "sites": [
+      ["base/builtins", "validateSerializationRefHook", "NRU6192", 1],
+      ["base/builtins", "validateXdrSerializationControls", "NRU6192", 2],
+      ["base/builtins", "serializationCompression", "NRU6192", 1],
+      ["base/builtins", "builtinSave", "NRU6173", 1],
+      ["base/builtins", "validateSaveControls", "NRU6192", 2],
+      ["base/builtins", "validateSaveControls", "NRU6174", 1],
+      ["base/builtins", "validateSaveControls", "NRU6175", 1],
+      ["base/builtins", "validateDputControl", "NRU6170", 1],
+      ["base/builtins", "serializeDputValue", "NRU6171", 1],
+      ["base/builtins", "serializeDputBaseValue", "NRU6172", 1],
+      ["runtime/serialization", "#writeItem", "NRU6192", 1],
+      ["runtime/serialization", "#writeEnvironment", "NRU6192", 2],
+      ["runtime/serialization", "read", "NRU6192", 3],
+      ["runtime/serialization", "#readItem", "NRU6192", 5],
+      ["runtime/serialization", "#readEnvironment", "NRU6192", 1],
+      ["runtime/serialization", "#readBuiltin", "NRU6192", 1],
+      ["runtime/serialization", "#readPersistentNamespace", "NRU6192", 1],
+      ["runtime/serialization", "#readPairlist", "NRU6192", 1],
+      ["runtime/serialization", "#readAltrep", "NRU6192", 1],
+      ["runtime/serialization", "#requiredEnvironment", "NRU6192", 1],
+      ["runtime/serialization", "#decodeBytes", "NRU6192", 1]
+    ]
+  },
+  {
+    "task": "M7/adapters",
+    "review": "Check host command restrictions and archive creation in an isolated session.",
+    "sites": [
+      ["base/builtins", "builtinToolsRcmd", "NRU6256", 1],
+      ["base/builtins", "builtinTar", "NRU6178", 1]
+    ]
+  },
+  {
+    "task": "M8/security",
+    "review": "Verify virtual path confinement, package paths and working-directory isolation.",
+    "sites": [
+      ["base/builtins", "normalizeOwnedPathSuffix", "NRU6191", 1],
+      ["base/builtins", "resolveOwnedVirtualPath", "NRU6191", 2],
+      ["base/builtins", "resolveOwnedVirtualPath", "NRU6169", 1]
+    ]
+  },
+  {
+    "task": "M4/package-execution",
+    "review": "Compare installation, version checks, package descriptions, attachment and session enumeration.",
+    "sites": [
+      ["base/builtins", "builtinUpdatePackages", "NRU6178", 1],
+      ["base/builtins", "packageDescriptionEncoding", "NRU6197", 1],
+      ["base/builtins", "builtinSessionInfo", "NRU6149", 1],
+      ["base/builtins", "builtinInstallPackages", "NRU6178", 1],
+      ["base/builtins", "builtinPackageSkeleton", "NRU6178", 1],
+      ["base/builtins", "builtinRequireNamespace", "NRU6178", 1],
+      ["base/builtins", "validatePackageAttachControls", "NRU6178", 1]
+    ]
+  },
+  {
+    "task": "M4/conditions",
+    "review": "Check custom condition classes, output routing, source continuation and abort restarts.",
+    "sites": [
+      ["base/builtins", "builtinTry", "NRU6137", 1],
+      ["base/builtins", "conditionConstructorClasses", "NRU6151", 1],
+      ["base/builtins", "builtinSource", "NRU6202", 1],
+      ["runtime/evaluator", "#invokeRestart", "NRU6290", 1]
+    ]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Compare formula panels, conditional plots and dual-coordinate displays with subset and axis controls.",
+    "sites": [
+      ["base/builtins", "builtinBiplot", "NRU6130", 1],
+      ["base/builtins", "builtinPairs", "NRU6146", 1],
+      ["base/builtins", "builtinCoplot", "NRU6237", 4],
+      ["base/builtins", "builtinPlotFormula", "NRU6162", 2],
+      ["base/builtins", "builtinPointsFormula", "NRU6162", 2],
+      ["base/builtins", "builtinInteractionPlot", "diagnostic", 1]
+    ]
+  },
+  {
+    "task": "M4/language-syntax",
+    "review": "Check normalized syntax, escapes, dynamic and retained parsing, source references and parse data.",
+    "sites": [
+      ["base/builtins", "builtinSysSource", "NRU6134", 2],
+      ["runtime/evaluator", "#invokeCallableResult", "NRU6132", 1],
+      ["runtime/evaluator", "#invokeCallableResult", "NRU6134", 1],
+      ["runtime/evaluator", "unsupported", "NRU6001", 1],
+      ["parser/normalize", "normalizeNode", "expression", 2],
+      ["parser/normalize", "normalizeBinary", "expression", 3],
+      ["parser/normalize", "normalizeArguments", "expression", 2],
+      ["parser/string-literal", "decodeStringLiteral", "diagnostic", 1],
+      ["base/retained-source", "retainParsedSource", "NRU6134", 1]
+    ]
+  },
+  {
+    "task": "M4/vector-semantics",
+    "review": "Test dimensional selection, expression columns, split replacement and new data-frame columns.",
+    "sites": [
+      ["base/builtins", "builtinInternalSubset", "NRU6260", 1],
+      ["base/builtins", "builtinSplitReplacement", "NRU6197", 1],
+      ["base/builtins", "builtinUnsplit", "NRU6137", 2],
+      ["base/builtins", "splitSubset", "diagnostic", 1],
+      ["runtime/subset", "replaceDataFrameCoordinates", "diagnostic", 1],
+      ["runtime/subset", "subsetExpressionRows", "NRU6184", 1],
+      ["runtime/subset", "replaceDataFrameSubset", "NRU6188", 1]
+    ]
+  },
+  {
+    "task": "M4/language-syntax",
+    "review": "Compare derivative expressions, formula labels, variable extraction and update call reconstruction.",
+    "sites": [
+      ["base/builtins", "derivativeBodyAst", "expression", 1],
+      ["base/builtins", "builtinUpdate", "NRU6166", 1],
+      ["runtime/evaluator", "formulaLabel", "helper", 1],
+      ["runtime/evaluator", "collectFormulaVariables", "helper", 1]
+    ]
+  },
+  {
+    "task": "M4/conditions",
+    "review": "Verify tracing, signature selection and debugging commands at the interactive boundary.",
+    "sites": [
+      ["base/builtins", "builtinTrace", "NRU6204", 2],
+      ["base/builtins", "rejectDebugSignature", "NRU6204", 1],
+      ["runtime/evaluator", "#readDebugCommand", "NRU6205", 1]
+    ]
+  },
+  {
+    "task": "M4/value-types",
+    "review": "Check missingness and type predicates, mode conversion, class attributes and empty replacement.",
+    "sites": [
+      ["base/builtins", "retainModeAttributes", "NRU6250", 2],
+      ["base/builtins", "builtinIsNa", "NRU6103", 1],
+      ["base/builtins", "anyMissingValue", "diagnostic", 1],
+      ["base/builtins", "builtinNumericPredicate", "diagnostic", 1],
+      ["base/builtins", "replaceCommentAttribute", "NRU6160", 1],
+      ["base/builtins", "builtinRepClass", "NRU6251", 1],
+      ["base/builtins", "emptyReplaceTarget", "NRU6166", 1]
+    ]
+  },
+  {
+    "task": "M4/environments",
+    "review": "Exercise removal by search position and explicit environment.",
+    "sites": [["base/builtins", "builtinRemove", "NRU6120", 1]]
+  },
+  {
+    "task": "M4/data-time",
+    "review": "Compare calendar limits, locale tokens, timezone transitions and time differences.",
+    "sites": [
+      ["base/builtins", "isoDateFromDays", "NRU6156", 1],
+      ["base/builtins", "builtinAsDate", "NRU6230", 1],
+      ["base/builtins", "posixTimezoneValue", "NRU6113", 1],
+      ["base/builtins", "builtinAsPosixNumeric", "NRU6257", 2],
+      ["base/builtins", "posixLtTimezone", "NRU6257", 1],
+      ["base/builtins", "posixLtTimezone", "NRU6113", 1],
+      ["base/builtins", "posixLtNormalizedSeconds", "NRU6257", 1],
+      ["base/builtins", "builtinAsPosixLt", "NRU6142", 1],
+      ["base/builtins", "builtinRoundPosix", "NRU6142", 1],
+      ["base/builtins", "builtinWeekdaysPosix", "NRU6142", 1],
+      ["base/builtins", "buildIsoDateTime", "NRU6141", 1],
+      ["base/builtins", "builtinStrptime", "NRU6120", 1],
+      ["base/builtins", "parseFormattedDateTime", "NRU6121", 1],
+      ["base/builtins", "builtinStrftime", "NRU6154", 1],
+      ["base/builtins", "strftimeToken", "NRU6155", 1],
+      ["base/builtins", "builtinUnitsDifftimeReplacement", "NRU6255", 1],
+      ["base/builtins", "parseDifftimeCharacter", "NRU6195", 2]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Check complex sign, classed rounding, noncentral F quantiles and multivariate polynomial bases.",
+    "sites": [
+      ["base/builtins", "builtinSign", "NRU6254", 1],
+      ["base/builtins", "builtinCeiling", "diagnostic", 1],
+      ["base/builtins", "builtinFQuantile", "NRU6131", 1],
+      ["base/builtins", "builtinPoly", "NRU6255", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Compare generator selection, seed restoration, normal generation and weighted long-vector sampling.",
+    "sites": [
+      ["base/builtins", "validateImplementedRandomKinds", "NRU6143", 2],
+      ["base/builtins", "builtinSampleInt", "NRU6144", 1],
+      ["base/random", "decodeRandomSeed", "diagnostic", 1],
+      ["base/random", "nextNormal", "NRU6143", 1],
+      ["base/random", "createRandomEngine", "NRU6143", 1]
+    ]
+  },
+  {
+    "task": "M4/core-namespaces",
+    "review": "Check formatting controls, justification, supported value types and factor level truncation.",
+    "sites": [
+      ["base/builtins", "formatCUnsupported", "NRU6256", 1],
+      ["base/builtins", "builtinFormatC", "diagnostic", 1],
+      ["base/builtins", "builtinFormatDataFrame", "diagnostic", 1],
+      ["base/builtins", "formatFactorBody", "NRU6201", 1],
+      ["base/builtins", "factorPrintLevelLimit", "NRU6202", 1]
+    ]
+  },
+  {
+    "task": "M4/data",
+    "review": "Compare dataset discovery and loading with explicit library paths.",
+    "sites": [["base/builtins", "builtinData", "NRU6184", 1]]
+  },
+  {
+    "task": "M4/data-time",
+    "review": "Verify typed scan templates, escapes, line handling, table imports, encodings and list columns.",
+    "sites": [
+      ["base/builtins", "builtinScan", "NRU6204", 4],
+      ["base/builtins", "rejectUnsupportedReadTableControls", "NRU6186", 1],
+      ["base/builtins", "rejectUnsupportedReadTableControls", "NRU6187", 1],
+      ["base/builtins", "tableEncoding", "NRU6188", 1],
+      ["base/builtins", "tabularValue", "NRU6189", 1]
+    ]
+  },
+  {
+    "task": "M4/vector-semantics",
+    "review": "Probe byte matching, POSIX bracket expressions, inverted match replacement and substitution.",
+    "sites": [
+      ["base/builtins", "builtinGrep", "NRU6142", 1],
+      ["base/builtins", "builtinRegexLocations", "NRU6142", 1],
+      ["base/builtins", "builtinRegexExec", "NRU6142", 1],
+      ["base/builtins", "builtinRegexMatchesReplacement", "NRU6194", 1],
+      ["base/builtins", "builtinStringSubstitute", "NRU6142", 1],
+      ["base/builtins", "builtinStrsplit", "NRU6142", 1],
+      ["runtime/regex", "translatePosixCharacterClasses", "diagnostic", 2]
+    ]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Check histogram, bar, strip and box plots with log axes, nonfinite observations, formula subsets and legends.",
+    "sites": [
+      ["base/builtins", "builtinHistogramDefault", "NRU6195", 1],
+      ["base/builtins", "builtinPlotHistogram", "NRU6195", 1],
+      ["base/builtins", "drawHistogram", "NRU6195", 1],
+      ["base/builtins", "builtinBarplotDefault", "NRU6201", 2],
+      ["base/builtins", "barplotLegend", "NRU6201", 1],
+      ["base/builtins", "builtinStripchartFormula", "NRU6162", 3],
+      ["base/builtins", "builtinStripchartDefault", "NRU6162", 3],
+      ["base/builtins", "stripchartNumericValues", "NRU6162", 1],
+      ["base/builtins", "builtinBoxplot", "NRU6162", 3],
+      ["base/builtins", "boxplotFormulaInput", "NRU6162", 2],
+      ["base/builtins", "boxplotNumericValues", "NRU6162", 1]
+    ]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Verify axis and margin state, text metrics, line and symbol geometry, layer composition and legend controls.",
+    "sites": [
+      ["base/builtins", "builtinPlotDefault", "NRU6170", 2],
+      ["base/builtins", "plotAxisStyle", "NRU6170", 1],
+      ["base/builtins", "plotAxisExpansion", "NRU6170", 1],
+      ["base/builtins", "plotDefaultGap", "NRU6170", 1],
+      ["base/builtins", "graphicsTitleFont", "NRU6199", 1],
+      ["base/builtins", "builtinGraphicsStringMetric", "NRU6208", 2],
+      ["base/builtins", "builtinMatplot", "NRU6167", 2],
+      ["base/builtins", "matplotLineEnds", "NRU6167", 1],
+      ["base/builtins", "renderTimeSeriesPlot", "NRU6197", 1],
+      ["base/builtins", "builtinGraphicsAxis", "NRU6197", 1],
+      ["base/builtins", "graphicsAxisLabels", "NRU6197", 1],
+      ["base/builtins", "builtinGraphicsBox", "NRU6161", 1],
+      ["base/builtins", "builtinPoints", "NRU6164", 1],
+      ["base/builtins", "builtinLinesDefault", "NRU6171", 1],
+      ["base/builtins", "builtinGraphicsText", "NRU6165", 2],
+      ["base/builtins", "graphicsTextFonts", "NRU6165", 1],
+      ["base/builtins", "graphicsPointSymbols", "NRU6164", 2],
+      ["base/builtins", "builtinSymbols", "NRU6201", 2],
+      ["base/builtins", "builtinPolygon", "NRU6165", 1],
+      ["base/builtins", "builtinRect", "NRU6165", 1],
+      ["base/builtins", "builtinGraphicsGrid", "NRU6206", 1],
+      ["base/builtins", "builtinLegend", "NRU6159", 1],
+      ["base/builtins", "builtinPlotEmpiricalCdf", "NRU6170", 1]
+    ]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Compare image axes, raster colors, perspective projection, surface shading and ticks.",
+    "sites": [
+      ["base/builtins", "builtinPerspective", "NRU6163", 2],
+      ["base/builtins", "perspectiveUnshaded", "NRU6163", 1],
+      ["base/builtins", "perspectiveTickControls", "NRU6163", 1],
+      ["base/builtins", "builtinImageDefault", "NRU6171", 2],
+      ["base/builtins", "imageAxisStyle", "NRU6171", 1],
+      ["base/builtins", "rasterColor", "NRU6146", 1]
+    ]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Check file encoders, font mappings, raster embedding, hatching and transparency across devices.",
+    "sites": [
+      ["base/builtins", "builtinCairoPdf", "NRU6206", 1],
+      ["base/builtins", "openPdfDevice", "NRU6206", 3],
+      ["base/builtins", "builtinJpeg", "NRU6209", 1],
+      ["base/builtins", "builtinPostscript", "NRU6206", 3],
+      ["base/builtins", "builtinPostscript", "NRU6211", 1],
+      ["base/builtins", "builtinTiff", "NRU6213", 1],
+      ["base/builtins", "writePostScriptDocument", "NRU6210", 1],
+      ["base/builtins", "renderSvgPage", "NRU6212", 1],
+      ["base/postscript-device", "requireOpaque", "helper", 1],
+      ["base/postscript-device", "raster", "helper", 1],
+      ["base/postscript-device", "unsupported", "helper", 1],
+      ["base/svg-device", "raster", "helper", 1],
+      ["base/svg-device", "renderPolygon", "helper", 1],
+      ["base/svg-device", "unsupported", "helper", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Compare local polynomial fitting and prediction with uncertainty estimates.",
+    "sites": [
+      ["base/builtins", "builtinLoessUnsupported", "NRU6131", 1],
+      ["base/models", "builtinPredictLoess", "NRU6130", 2]
+    ]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Test model diagnostic panels and replay with package restoration.",
+    "sites": [
+      ["base/builtins", "builtinPlotLinearModel", "NRU6207", 2],
+      ["base/builtins", "builtinReplayPlot", "NRU6150", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Verify complex decomposition, triangular solves, matrix norms and reusable QR objects.",
+    "sites": [
+      ["base/builtins", "qrNumericMatrix", "NRU6153", 1],
+      ["base/builtins", "browserQr", "NRU6154", 1],
+      ["base/builtins", "builtinQrTransform", "NRU6153", 1],
+      ["base/builtins", "builtinTriangularSolve", "NRU6153", 2],
+      ["base/builtins", "qrCoefficientValue", "NRU6153", 1],
+      ["base/builtins", "builtinSvd", "NRU6155", 1],
+      ["base/builtins", "builtinMatrixNorm", "NRU6220", 1]
+    ]
+  },
+  {
+    "task": "M4/data-time",
+    "review": "Check data-frame binding, joins, name repair, summaries, table permutations, proportions and factor labels.",
+    "sites": [
+      ["base/builtins", "bindDataFrameRowInput", "NRU6203", 1],
+      ["base/builtins", "bindDataFrameColumns", "NRU6203", 2],
+      ["base/builtins", "builtinDataFrameSummary", "diagnostic", 1],
+      ["base/builtins", "builtinDataFrameSummary", "NRU6101", 1],
+      ["base/builtins", "timeSeriesDataShape", "diagnostic", 1],
+      ["base/builtins", "builtinOpsDataFrame", "NRU6220", 1],
+      ["base/builtins", "builtinFlatTable", "NRU6130", 1],
+      ["base/builtins", "builtinPropTable", "NRU6118", 1],
+      ["base/builtins", "builtinMerge", "NRU6140", 1],
+      ["base/builtins", "repairedTibbleNames", "NRU6135", 1],
+      ["base/builtins", "explicitCutLabels", "NRU6117", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Test omission handling, covariance methods, noncentral distributions, extreme tails and bounded large inputs.",
+    "sites": [
+      ["base/builtins", "builtinRunningMedian", "NRU6107", 1],
+      ["base/builtins", "builtinVariance", "NRU6132", 1],
+      ["base/builtins", "builtinStudentTDensity", "NRU6131", 1],
+      ["base/builtins", "noncentralBetaLogProbability", "NRU6222", 1],
+      ["base/builtins", "noncentralBetaLogDensity", "NRU6221", 2],
+      ["base/builtins", "hypergeometricLogProbability", "NRU6214", 1],
+      ["base/builtins", "builtinBinomialQuantile", "NRU6152", 1],
+      ["base/builtins", "standardNormalQuantile", "NRU6153", 1],
+      ["base/builtins", "builtinStudentTDistribution", "NRU6131", 1],
+      ["base/builtins", "builtinCovariance", "NRU6132", 1]
+    ]
+  },
+  {
+    "task": "M4/vector-semantics",
+    "review": "Check apply result simplification, margins, expression types, partial sorting, complex ordering and ties.",
+    "sites": [
+      ["base/builtins", "builtinVapply", "diagnostic", 1],
+      ["base/builtins", "applyMarginAxes", "NRU6119", 1],
+      ["base/builtins", "simplifyApplyResult", "NRU6140", 1],
+      ["base/builtins", "builtinSortInt", "diagnostic", 3],
+      ["base/builtins", "builtinSortList", "diagnostic", 1],
+      ["base/builtins", "builtinRank", "diagnostic", 1]
+    ]
+  },
+  {
+    "task": "M4/object-systems",
+    "review": "Verify old-class bridges, inheritance metadata and extension queries.",
+    "sites": [
+      ["base/builtins", "builtinSetOldClass", "NRU6132", 1],
+      ["base/builtins", "builtinMethodsExtends", "NRU6149", 1]
+    ]
+  },
+  {
+    "task": "M4/core-namespaces",
+    "review": "Exercise model terms, response dimensions, contrast generators, missing rows and sparse cross-tabulation.",
+    "sites": [
+      ["base/models", "builtinContrasts", "NRU6130", 2],
+      ["base/models", "rejectSparseContrasts", "NRU6130", 1],
+      ["base/models", "builtinModelFrame", "NRU6130", 2],
+      ["base/models", "modelFrameNaAction", "NRU6130", 1],
+      ["base/models", "builtinTermsFormula", "NRU6312", 2],
+      ["base/models", "builtinCrossTabulation", "NRU6131", 1],
+      ["base/models", "xtabsNaAction", "NRU6131", 1],
+      ["base/models", "evaluateModelLabel", "NRU6130", 1],
+      ["base/models", "subsetModelResponse", "NRU6130", 1],
+      ["base/models", "encodeMatrixModelComponent", "NRU6130", 1],
+      ["base/models", "modelContrastMatrix", "NRU6130", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Compare regression fitting and links, multiple models, strata, predictions, intervals and summary controls.",
+    "sites": [
+      ["base/models", "builtinLinearModel", "NRU6130", 2],
+      ["base/models", "buildGlmFamilyObject", "diagnostic", 1],
+      ["base/models", "glmLinkFunctionSource", "diagnostic", 1],
+      ["base/models", "glmMuEtaSource", "diagnostic", 1],
+      ["base/models", "builtinGeneralizedLinearModel", "NRU6130", 2],
+      ["base/models", "glmFamilyDescriptor", "NRU6130", 1],
+      ["base/models", "builtinLeastSquaresFit", "NRU6147", 2],
+      ["base/models", "builtinLinearModelFit", "NRU6130", 1],
+      ["base/models", "builtinGlmSummary", "NRU6130", 2],
+      ["base/models", "builtinGlmAnova", "NRU6130", 2],
+      ["base/models", "builtinLinearModelSummary", "NRU6130", 1],
+      ["base/models", "builtinAovSummary", "NRU6130", 1],
+      ["base/models", "builtinAovListSummary", "NRU6130", 1],
+      ["base/models", "builtinLinearModelAnova", "NRU6130", 1],
+      ["base/models", "builtinModelPredict", "NRU6130", 3],
+      ["base/models", "builtinModelConfidenceIntervals", "NRU6130", 1],
+      ["base/models", "stratifiedAovErrorTerm", "NRU6130", 1],
+      ["base/models", "fitStratifiedAov", "NRU6130", 2]
+    ]
+  },
+  {
+    "task": "M4/language-syntax",
+    "review": "Check evaluator dispatch, nested replacement roots, pairlist coordinates, named indices and replacement functions.",
+    "sites": [
+      ["runtime/evaluator", "#evaluateNode", "helper", 4],
+      ["runtime/evaluator", "#evaluateNestedSubsetReplacement", "helper", 1],
+      ["runtime/evaluator", "#prepareNestedSubsetOperation", "helper", 1],
+      ["runtime/evaluator", "#applyCallReplacement", "helper", 2],
+      ["runtime/evaluator", "#applyCallReplacementToSubset", "helper", 1],
+      ["runtime/evaluator", "#invokeReplacementFunction", "helper", 1]
+    ]
+  },
+  {
+    "task": "M4/language-syntax",
+    "review": "Verify native pipe target validation and placeholder substitution.",
+    "sites": [["runtime/evaluator", "#evaluatePipe", "helper", 2]]
+  },
+  {
+    "task": "M7/adapters",
+    "review": "Probe explicit process, console, native, URL and socket capabilities in the evaluator and Worker.",
+    "sites": [
+      ["runtime/evaluator", "#invokeCallableResult", "NRU6196", 1],
+      ["runtime/evaluator", "#invokeCallableResult", "NRU6207", 1],
+      ["runtime/evaluator", "#invokeCallableResult", "NRU6194", 1],
+      ["runtime/evaluator", "#invokeCallableResult", "NRU6210", 1],
+      ["nativr/api", "#handleSystemCommand", "NRU6194", 1],
+      ["nativr/api", "#handleNativeCall", "NRU6210", 1],
+      ["nativr/api", "#handleReadline", "NRU6195", 1],
+      ["nativr/api", "#handleUrl", "NRU6196", 1],
+      ["nativr/api", "#handleSocket", "NRU6207", 1]
+    ]
+  },
+  {
+    "task": "M4/environments",
+    "review": "Check attachment state, static namespaces and unloading during loading.",
+    "sites": [
+      ["runtime/evaluator", "#detachPackage", "NRU6310", 1],
+      ["runtime/evaluator", "#unloadNamespace", "NRU6311", 2]
+    ]
+  },
+  {
+    "task": "M4/package-execution",
+    "review": "Check archive entries, encoding, namespace directives, compiled dependency declarations and documentation calls.",
+    "sites": [
+      ["package-tools/rd-check", "syntaxCall", "expression", 1],
+      ["package-tools/index", "normalizePackageEncoding", "diagnostic", 1],
+      ["package-tools/index", "inspectPackageDependencyDeclarations", "diagnostic", 1],
+      ["package-tools/index", "namespaceDeclarationLiteral", "diagnostic", 1],
+      ["package-tools/source", "readPackageArchive", "diagnostic", 1],
+      ["nativr/pure-r-package", "compilePureRPackages", "NRU6176", 2],
+      ["nativr/pure-r-package", "packageTextEncoding", "NRU6190", 1],
+      ["nativr/pure-r-package", "parseNamespace", "NRU6176", 1],
+      ["nativr/pure-r-package", "parseNamespace", "NRU6177", 1]
+    ]
+  },
+  {
+    "task": "M4/value-types",
+    "review": "Check language names, embedded values, display storage and missing argument markers.",
+    "sites": [
+      ["runtime/language-subset", "materializeLanguageEntries", "expression", 1],
+      ["runtime/language-subset", "replaceLanguageNames", "diagnostic", 1],
+      ["runtime/language-subset", "embeddedValueAst", "expression", 1],
+      ["runtime/language-subset", "displayStorageAst", "expression", 1],
+      ["runtime/language", "languageValueAst", "expression", 1]
+    ]
+  },
+  {
+    "task": "M4/value-types",
+    "review": "Verify host value conversion and rejection of unsupported inputs.",
+    "sites": [["nativr/conversion", "inputToSnapshot", "diagnostic", 1]]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Verify grob dispatch, unit conversions, viewport dimensions and current transforms.",
+    "sites": [
+      ["base/grid", "builtinUnit", "NRU6180", 1],
+      ["base/grid", "drawGridObject", "NRU6215", 1],
+      ["base/grid", "toInches", "NRU6180", 1],
+      ["base/grid", "fromInches", "NRU6180", 1],
+      ["base/grid", "viewportUnitScalar", "NRU6180", 1]
+    ]
+  },
+  {
+    "task": "M4/io-platform",
+    "review": "Check serialization compression, stream availability, archive formats, encryption and ZIP limits.",
+    "sites": [
+      ["runtime/serialization", "unwrapRCompression", "NRU6192", 3],
+      ["runtime/serialization", "decompressBrowserStreamBytes", "NRU6192", 1],
+      ["runtime/serialization", "compressGzipBytes", "NRU6192", 1],
+      ["base/zip", "extractZipMember", "NRU6207", 2],
+      ["base/zip", "extractLocatedMember", "NRU6207", 2]
+    ]
+  },
+  {
+    "task": "M4/graphics",
+    "review": "Compare color space transforms, named colors and ramp conversion.",
+    "sites": [
+      ["base/colour-ramp", "builtinConvertColor", "NRU6149", 1],
+      ["base/colour-ramp", "conversionTarget", "NRU6149", 1],
+      ["base/colour-ramp", "unavailableColourConverter", "NRU6149", 1],
+      ["base/colour-ramp", "parseRampColour", "NRU6148", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Check optimization controls, bounds, trace output and interpolation tie reduction.",
+    "sites": [
+      ["base/optimization-controls", "parseOptimControls", "helper", 2],
+      ["base/optimization", "builtinUniroot", "NRU6207", 1],
+      ["base/optimization", "nlminbOptimControl", "NRU6145", 1],
+      ["base/optimization", "builtinOptim", "NRU6145", 4],
+      ["base/optimization", "nlmControls", "NRU6144", 1],
+      ["base/interpolation", "approxTies", "NRU6142", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Exercise nonlinear model algorithms, bounds, subsets, trace output and predictive uncertainty.",
+    "sites": [
+      ["base/nls", "builtinNls", "NRU6210", 3],
+      ["base/nls", "builtinPredictNls", "NRU6210", 5],
+      ["base/nls", "requireDefaultAlgorithm", "NRU6210", 1],
+      ["base/nls", "requireUnbounded", "NRU6210", 1]
+    ]
+  },
+  {
+    "task": "M4/numeric-runtime",
+    "review": "Check density kernels, bandwidth selectors, nonfinite mass and factor score options.",
+    "sites": [
+      ["base/density", "builtinDensityDefault", "NRU6136", 2],
+      ["base/density", "densityKernelRoughness", "NRU6136", 1],
+      ["base/density", "densityBandwidth", "NRU6136", 1],
+      ["base/factor-analysis", "builtinFactanal", "NRU6240", 1],
+      ["base/factor-analysis", "rejectSupplied", "NRU6240", 1]
+    ]
+  },
+  {
+    "task": "M4/vector-semantics",
+    "review": "Verify unary, binary, comparison and complex operator dispatch including invalid combinations.",
+    "sites": [
+      ["base/operators", "unary", "NRU6002", 1],
+      ["base/operators", "binary", "NRU6003", 1],
+      ["base/operators", "binary", "NRU6004", 1],
+      ["base/operators", "applyComparison", "NRU6003", 1],
+      ["base/operators", "applyArithmetic", "NRU6003", 1],
+      ["base/operators", "applyComplexArithmetic", "NRU6003", 1]
+    ]
+  },
+  {
+    "task": "M4/core-namespaces",
+    "review": "Verify person field coercion, styles and researcher identifier formatting.",
+    "sites": [
+      ["base/person", "clean", "NRU6313", 1],
+      ["base/person", "formatPerson", "NRU6313", 2]
+    ]
+  }
+]

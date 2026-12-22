@@ -75,6 +75,20 @@ literals with an `UnsupportedExpression` marker and error constructors with lite
 mention unsupported or unimplemented behavior. A helper and its callers can expose distinct
 constraints, and a code can refer to unrelated behaviors in different modules.
 
+The [mapping](../compatibility/limitation-mapping.json) groups sites by the behavior to check. Each
+entry lists the module relative to `packages/<package>/src` with the package name prefixed, the
+enclosing operation, the marker and the number of occurrences. The tracker resolves these entries to
+current source positions. When adding or removing a marker, update the matching group after checking
+the enclosing operation. Moving a function within its file preserves the assignment. The candidate
+digest covers both the source and the mapping.
+
+Use `pnpm completion:report --json` for per-location review questions and destinations. Run
+`node scripts/completion.mjs capture-limits > .tmp/reference/limits.txt` to capture the
+reconciliation after creating the directory. A passing capture establishes that each scanned
+location maps to one declared M4–M8 task and the expected counts agree. Before admitting it,
+independently verify every assignment against the source at that candidate. The capture grants no
+automatic credit, leaves the destination tasks open and does not cover the separate M0/limits audit.
+
 Review each location against the relevant public contract. Some markers represent internal
 placeholders or errors that GNU R also raises. Keep those in the audit and map each to a task with a
 behavioral check. Separately inspect the compatibility contract, reviewer findings, computed
