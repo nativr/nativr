@@ -252,7 +252,7 @@ import {
 } from "./hexmode.js";
 import { jsReferenceOperators, recycledLength } from "./operators.js";
 import { ROMAN_BUILTIN_SPECS, asCharacterRoman, formatRoman, isRomanValue } from "./roman.js";
-import { MODEL_BUILTIN_SPECS } from "./models.js";
+import { MODEL_BUILTIN_SPECS, modelAsset } from "./model-specs.js";
 import { NLS_BUILTIN_SPECS, nlsAsset } from "./nls-specs.js";
 import { LOWESS_BUILTIN_SPEC } from "./lowess.js";
 import { SUPSMU_BUILTIN_SPEC } from "./supsmu.js";
@@ -314,6 +314,7 @@ export async function preloadBaseRuntimeAssets(): Promise<void> {
     factorAnalysisAsset,
     chiSquareTestAsset,
     nlsAsset,
+    modelAsset,
     filledContourAsset,
     noncentralStudentTAsset,
     md5Asset,
@@ -6787,149 +6788,37 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     definePackageBuiltin(
       "grDevices",
       "png",
-      [
-        "filename",
-        "width",
-        "height",
-        "units",
-        "pointsize",
-        "bg",
-        "res",
-        "family",
-        "restoreConsole",
-        "type",
-        "antialias",
-        "symbolfamily",
-      ],
+      bitmapFormals("png").map(({ name }) => name),
       "behavioral",
       builtinPng,
       "invisible",
       "regular",
     ),
-    [
-      {
-        name: "filename",
-        defaultValue: { kind: "StringLiteral", value: "Rplot%03d.png", span: SYNTHETIC_SPAN },
-      },
-      { name: "width", defaultValue: { kind: "DoubleLiteral", value: 480, span: SYNTHETIC_SPAN } },
-      { name: "height", defaultValue: { kind: "DoubleLiteral", value: 480, span: SYNTHETIC_SPAN } },
-      { name: "units", defaultValue: { kind: "StringLiteral", value: "px", span: SYNTHETIC_SPAN } },
-      {
-        name: "pointsize",
-        defaultValue: { kind: "DoubleLiteral", value: 12, span: SYNTHETIC_SPAN },
-      },
-      { name: "bg", defaultValue: { kind: "StringLiteral", value: "white", span: SYNTHETIC_SPAN } },
-      {
-        name: "res",
-        defaultValue: { kind: "MissingLiteral", declaredType: "logical", span: SYNTHETIC_SPAN },
-      },
-      {
-        name: "family",
-        defaultValue: { kind: "StringLiteral", value: "sans", span: SYNTHETIC_SPAN },
-      },
-      {
-        name: "restoreConsole",
-        defaultValue: { kind: "LogicalLiteral", value: true, span: SYNTHETIC_SPAN },
-      },
-      {
-        name: "type",
-        defaultValue: callAst("c", [
-          {
-            value: { kind: "StringLiteral", value: "windows", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-          {
-            value: { kind: "StringLiteral", value: "cairo", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-          {
-            value: { kind: "StringLiteral", value: "cairo-png", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-        ]),
-      },
-      {
-        name: "antialias",
-        defaultValue: callAst("c", [
-          {
-            value: { kind: "StringLiteral", value: "default", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-          {
-            value: { kind: "StringLiteral", value: "none", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-          {
-            value: { kind: "StringLiteral", value: "cleartype", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-          {
-            value: { kind: "StringLiteral", value: "gray", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-          {
-            value: { kind: "StringLiteral", value: "subpixel", span: SYNTHETIC_SPAN },
-            span: SYNTHETIC_SPAN,
-          },
-        ]),
-      },
-      {
-        name: "symbolfamily",
-        defaultValue: { kind: "StringLiteral", value: "default", span: SYNTHETIC_SPAN },
-      },
-    ],
+    bitmapFormals("png"),
   ),
   withBuiltinFormals(
     definePackageBuiltin(
       "grDevices",
       "jpeg",
-      [
-        "filename",
-        "width",
-        "height",
-        "units",
-        "pointsize",
-        "quality",
-        "bg",
-        "res",
-        "family",
-        "restoreConsole",
-        "type",
-        "antialias",
-        "symbolfamily",
-      ],
+      bitmapFormals("jpeg").map(({ name }) => name),
       "api",
       builtinJpeg,
       "invisible",
       "regular",
     ),
-    jpegFormals(),
+    bitmapFormals("jpeg"),
   ),
   withBuiltinFormals(
     definePackageBuiltin(
       "grDevices",
       "tiff",
-      [
-        "filename",
-        "width",
-        "height",
-        "units",
-        "pointsize",
-        "compression",
-        "bg",
-        "res",
-        "family",
-        "restoreConsole",
-        "type",
-        "antialias",
-        "symbolfamily",
-      ],
+      bitmapFormals("tiff").map(({ name }) => name),
       "behavioral",
       builtinTiff,
       "invisible",
       "regular",
     ),
-    tiffFormals(),
+    bitmapFormals("tiff"),
   ),
   definePackageBuiltin("grDevices", "dev.hold", ["level"], "behavioral", (invocation) =>
     builtinDeviceHoldFlush(invocation, "hold"),
@@ -9900,6 +9789,18 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     formals: definition.formals,
   })),
   ...CLUSTERING_BUILTIN_SPECS.map((definition) => {
+    if (definition.name === "as.dendrogram.hclust")
+      return {
+        ...definePackageBuiltin(
+          "stats",
+          definition.name,
+          definition.parameters,
+          definition.compatibility,
+          definition.implementation,
+        ),
+        ...(definition.formals ? { formals: definition.formals } : {}),
+        exported: false,
+      };
     const builtin = defineBuiltin(
       definition.name,
       definition.parameters,
@@ -11595,24 +11496,14 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     definePackageBuiltin("methods", "prototype", ["..."], "behavioral", builtinPrototype),
     [{ name: "..." }],
   ),
-  {
-    ...withBuiltinFormals(
-      definePackageBuiltin(
-        "methods",
-        "asS4",
-        ["object", "flag", "complete"],
-        "behavioral",
-        builtinAsS4,
-      ),
-      [
-        { name: "object" },
-        { name: "flag", defaultValue: logicalAst(true) },
-        { name: "complete", defaultValue: logicalAst(true) },
-      ],
-    ),
-    // Imported by full methods imports, but not an exported methods:: binding.
-    exported: false,
-  },
+  withBuiltinFormals(
+    defineBuiltin("asS4", ["object", "flag", "complete"], "behavioral", builtinAsS4),
+    [
+      { name: "object" },
+      { name: "flag", defaultValue: logicalAst(true) },
+      { name: "complete", defaultValue: logicalAst(true) },
+    ],
+  ),
   withBuiltinFormals(
     definePackageBuiltin("methods", "signature", ["..."], "behavioral", builtinSignature),
     [{ name: "..." }],
@@ -13038,61 +12929,20 @@ function svgFormals(): readonly { readonly name: string; readonly defaultValue?:
   ];
 }
 
-function jpegFormals(): readonly { readonly name: string; readonly defaultValue?: AstNode }[] {
-  const stringChoices = (values: readonly string[]): AstNode =>
-    callAst(
-      "c",
-      values.map((value) => ({
-        value: { kind: "StringLiteral", value, span: SYNTHETIC_SPAN },
-        span: SYNTHETIC_SPAN,
-      })),
-    );
-  return [
-    {
-      name: "filename",
-      defaultValue: { kind: "StringLiteral", value: "Rplot%03d.jpg", span: SYNTHETIC_SPAN },
-    },
-    { name: "width", defaultValue: { kind: "DoubleLiteral", value: 480, span: SYNTHETIC_SPAN } },
-    { name: "height", defaultValue: { kind: "DoubleLiteral", value: 480, span: SYNTHETIC_SPAN } },
-    { name: "units", defaultValue: { kind: "StringLiteral", value: "px", span: SYNTHETIC_SPAN } },
-    { name: "pointsize", defaultValue: { kind: "DoubleLiteral", value: 12, span: SYNTHETIC_SPAN } },
-    { name: "quality", defaultValue: { kind: "DoubleLiteral", value: 75, span: SYNTHETIC_SPAN } },
-    { name: "bg", defaultValue: { kind: "StringLiteral", value: "white", span: SYNTHETIC_SPAN } },
-    {
-      name: "res",
-      defaultValue: { kind: "MissingLiteral", declaredType: "logical", span: SYNTHETIC_SPAN },
-    },
-    {
-      name: "family",
-      defaultValue: { kind: "StringLiteral", value: "sans", span: SYNTHETIC_SPAN },
-    },
-    {
-      name: "restoreConsole",
-      defaultValue: { kind: "LogicalLiteral", value: true, span: SYNTHETIC_SPAN },
-    },
-    { name: "type", defaultValue: stringChoices(["windows", "cairo"]) },
-    {
-      name: "antialias",
-      defaultValue: stringChoices(["default", "none", "cleartype", "gray", "subpixel"]),
-    },
-    {
-      name: "symbolfamily",
-      defaultValue: { kind: "StringLiteral", value: "default", span: SYNTHETIC_SPAN },
-    },
-  ];
-}
-
-function tiffFormals(): readonly { readonly name: string; readonly defaultValue?: AstNode }[] {
-  return [
-    {
-      name: "filename",
-      defaultValue: { kind: "StringLiteral", value: "Rplot%03d.tif", span: SYNTHETIC_SPAN },
-    },
+function bitmapFormals(
+  kind: "png" | "jpeg" | "tiff",
+): readonly { readonly name: string; readonly defaultValue?: AstNode }[] {
+  const text = (value: string): AstNode => ({ kind: "StringLiteral", value, span: SYNTHETIC_SPAN });
+  const common = [
+    { name: "filename", defaultValue: text(`Rplot%03d.${kind}`) },
     { name: "width", defaultValue: cauchyDefaultNumber(480) },
     { name: "height", defaultValue: cauchyDefaultNumber(480) },
-    { name: "units", defaultValue: { kind: "StringLiteral", value: "px", span: SYNTHETIC_SPAN } },
+    { name: "units", defaultValue: text("px") },
     { name: "pointsize", defaultValue: cauchyDefaultNumber(12) },
-    {
+  ];
+  if (kind === "jpeg") common.push({ name: "quality", defaultValue: cauchyDefaultNumber(75) });
+  if (kind === "tiff")
+    common.push({
       name: "compression",
       defaultValue: characterChoicesAst([
         "none",
@@ -13107,26 +12957,22 @@ function tiffFormals(): readonly { readonly name: string; readonly defaultValue?
         "zstd",
         "webp",
       ]),
-    },
-    { name: "bg", defaultValue: { kind: "StringLiteral", value: "white", span: SYNTHETIC_SPAN } },
+    });
+  return [
+    ...common,
+    { name: "bg", defaultValue: text("white") },
     {
       name: "res",
       defaultValue: { kind: "MissingLiteral", declaredType: "logical", span: SYNTHETIC_SPAN },
     },
+    { name: "..." },
     {
-      name: "family",
-      defaultValue: { kind: "StringLiteral", value: "sans", span: SYNTHETIC_SPAN },
+      name: "type",
+      defaultValue: characterChoicesAst(
+        kind === "png" ? ["cairo", "cairo-png", "Xlib", "quartz"] : ["cairo", "Xlib", "quartz"],
+      ),
     },
-    { name: "restoreConsole", defaultValue: logicalAst(true) },
-    { name: "type", defaultValue: characterChoicesAst(["windows", "cairo"]) },
-    {
-      name: "antialias",
-      defaultValue: characterChoicesAst(["default", "none", "cleartype", "gray", "subpixel"]),
-    },
-    {
-      name: "symbolfamily",
-      defaultValue: { kind: "StringLiteral", value: "default", span: SYNTHETIC_SPAN },
-    },
+    { name: "antialias" },
   ];
 }
 
@@ -16468,7 +16314,13 @@ async function builtinSystemUnsetEnvironment(
 
 async function builtinSystemWhich(invocation: BuiltinInvocation): Promise<RCharacterVector> {
   const matched = await matchExact(invocation, ["names"]);
-  const requested = systemWhichCharacters(required(matched, "names", "Sys.which"), invocation);
+  const names = required(matched, "names", "Sys.which");
+  const requested = systemWhichCharacters(
+    names.type === "symbol" || names.type === "language"
+      ? await invocation.evaluate(names, invocation.currentEnvironment())
+      : names,
+    invocation,
+  );
   const executablePaths = systemWhichState(invocation);
   const output = new Array<string>(requested.length);
   const missing = new Uint8Array(requested.length);
@@ -28791,6 +28643,10 @@ async function builtinBiplot(invocation: BuiltinInvocation, dispatch: boolean): 
   if (dispatch) {
     const dispatched = await invocation.dispatchS3IfPresent("biplot", x, invocation.arguments);
     if (dispatched !== undefined) return dispatched;
+  }
+  const args = dispatch ? await matchBuiltinArguments(invocation, ["x", "y", "..."]) : parsed;
+  if (!args.matched.has("y") || args.matched.get("y")?.promise.missing) {
+    throw new REvaluationError("NRE2103", 'argument "y" is missing, with no default');
   }
   throw new RUnsupportedFeatureError(
     "NRU6130",
@@ -48048,6 +47904,25 @@ async function builtinAbbreviate(invocation: BuiltinInvocation): Promise<RValue>
     if (isMissing(input, index)) return "";
     return abbreviateString(value, minimum, useClasses, dot, strict, method);
   });
+  if (!strict) {
+    // Lengthen only colliding abbreviations. Identical source names may share a label.
+    let pending = input.values.map((_, i) => i);
+    for (let width = minimum + 1; pending.length > 0; width++) {
+      const labels = new Map<string, Set<string>>();
+      for (const [index, label] of output.entries()) {
+        invocation.context.checkpoint();
+        if (isMissing(input, index)) continue;
+        const originals = labels.get(label) ?? new Set<string>();
+        originals.add(input.values[index]!);
+        labels.set(label, originals);
+      }
+      pending = pending.filter(
+        (i) => (labels.get(output[i]!)?.size ?? 0) > 1 && width <= input.values[i]!.length,
+      );
+      for (const i of pending)
+        output[i] = abbreviateString(input.values[i]!, width, useClasses, dot, false, method);
+    }
+  }
   invocation.context.allocate(output.length);
   let result = characterVector(output, missing);
   if (named) result = withAttribute(result, "names", characterVector(input.values, missing));
@@ -48062,7 +47937,7 @@ function abbreviateString(
   strict: boolean,
   method: "left.kept" | "both.sides",
 ): string {
-  const target = strict ? minimum : Math.max(minimum, 4);
+  const target = minimum;
   if (source.length === 0 || (!strict && [...source].length <= target)) return source;
   const characters: { value: string; protected: boolean }[] = [];
   let atWordStart = true;
@@ -63231,6 +63106,7 @@ async function renderTimeSeriesPlot(
   invocation: BuiltinInvocation,
   series: readonly TimeSeriesPlotSeries[],
   controls: Map<string, RValue>,
+  panel?: { state: GraphicsState; viewport: readonly [number, number, number, number] },
 ): Promise<RValue> {
   const union = timeSeriesPlotUnion(series, invocation);
   const supportedControls = new Set([
@@ -63284,12 +63160,17 @@ async function renderTimeSeriesPlot(
   plotAxisStyle(controls.get("yaxt"), "yaxt");
   const type = timeSeriesPlotType(controls.get("type"), series.length, invocation);
 
-  const state = await beginGraphicsPage(invocation);
+  const state = panel?.state ?? (await beginGraphicsPage(invocation));
   state.xlim = xlim;
   state.ylim = ylim;
   state.xlog = log.x;
   state.ylog = log.y;
-  writeGraphics(invocation, state, { kind: "window", xlim, ylim });
+  writeGraphics(invocation, state, {
+    kind: "window",
+    xlim,
+    ylim,
+    ...(panel ? { viewport: panel.viewport } : {}),
+  });
   if (axes) {
     writeGraphics(invocation, state, {
       kind: "box",
@@ -64873,9 +64754,21 @@ async function builtinGraphicsAxisDate(invocation: BuiltinInvocation): Promise<R
   let ticks: RDoubleVector;
   let retained: readonly number[] | undefined;
   if (suppliedAt !== undefined) {
-    retained = Array.from({ length: suppliedAt.length }, (_, index) => index).filter(
-      (index) => !isMissing(suppliedAt, index) && Number.isFinite(numberAt(suppliedAt, index)),
-    );
+    const state = graphicsState(invocation, "axis.Date");
+    const sideNumber = numericScalar(side, "side");
+    const limits = sideNumber === 1 || sideNumber === 3 ? state.xlim : state.ylim;
+    retained = Array.from({ length: suppliedAt.length }, (_, index) => index).filter((index) => {
+      const value = numberAt(suppliedAt, index);
+      return (
+        !isMissing(suppliedAt, index) &&
+        value >= Math.min(...limits) &&
+        value <= Math.max(...limits)
+      );
+    });
+    if (!retained.length) {
+      invocation.setResultVisibility("invisible");
+      return R_NULL;
+    }
     ticks = doubleVector(retained.map((index) => numberAt(suppliedAt, index)));
   } else {
     const state = graphicsState(invocation, "axis.Date");
@@ -67934,6 +67827,13 @@ async function builtinPoints(invocation: BuiltinInvocation): Promise<RValue> {
   const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty"]);
   for (const argument of dots) {
     if (
+      argument.name &&
+      ["main", "sub", "xlab", "ylab", "xlim", "ylim", "ann"].includes(argument.name)
+    ) {
+      if (!argument.promise.missing) await invocation.force(argument.promise);
+      continue;
+    }
+    if (
       argument.name === undefined ||
       !supportedControls.has(argument.name) ||
       controls.has(argument.name)
@@ -68020,6 +67920,13 @@ async function builtinLinesDefault(
   const controls = new Map<string, RValue>();
   const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty"]);
   for (const argument of dots) {
+    if (
+      argument.name &&
+      ["main", "sub", "xlab", "ylab", "xlim", "ylim", "ann"].includes(argument.name)
+    ) {
+      if (!argument.promise.missing) await invocation.force(argument.promise);
+      continue;
+    }
     if (
       argument.name === undefined ||
       !supportedControls.has(argument.name) ||
@@ -70564,7 +70471,13 @@ async function builtinLegend(invocation: BuiltinInvocation): Promise<RValue> {
     ...(title === undefined ? {} : { title }),
   };
   if (plot) writeGraphics(invocation, state, event);
-  return legendGeometry(state, event);
+  const bounds =
+    y === undefined &&
+    (x.type === "integer" || x.type === "double" || x.type === "logical") &&
+    x.length === 2
+      ? ([1, Math.abs(x.values[1]! - x.values[0]!)] as const)
+      : undefined;
+  return legendGeometry(state, event, bounds);
 }
 
 function legendLabels(value: RValue, invocation: BuiltinInvocation): readonly string[] {
@@ -70652,8 +70565,9 @@ function legendPosition(
   ) {
     return {
       kind: "coordinates",
-      x: x.values[0] ?? 0,
-      y: x.values[1] ?? 0,
+      // xy.coords(y) uses indices as x when a single numeric vector is supplied.
+      x: 1,
+      y: Math.max(x.values[0]!, x.values[1]!),
       xJust: legendJustification(xJustValue, 0, "xjust"),
       yJust: legendJustification(yJustValue, 1, "yjust"),
     };
@@ -70852,6 +70766,7 @@ function legendTitle(value: RValue | undefined, invocation: BuiltinInvocation): 
 function legendGeometry(
   state: GraphicsState,
   event: Extract<RGraphicsEvent, { readonly kind: "legend" }>,
+  bounds?: readonly [number, number],
 ): RList {
   const xMinimum = Math.min(...state.xlim);
   const xMaximum = Math.max(...state.xlim);
@@ -70868,8 +70783,8 @@ function legendGeometry(
       0.012 *
       event.cex *
       Math.max(1, ...event.entries.map((entry) => [...entry.label].length));
-  const width = columnWidth * event.columns;
-  const height = rowHeight * (rows + (event.title === undefined ? 0 : 1));
+  const width = bounds?.[0] ?? columnWidth * event.columns;
+  const height = bounds?.[1] ?? rowHeight * (rows + (event.title === undefined ? 0 : 1));
   const [left, top] = legendTopLeft(event.position, width, height, [
     xMinimum,
     xMaximum,
@@ -72198,13 +72113,6 @@ async function builtinPlotTs(invocation: BuiltinInvocation): Promise<RValue> {
     yArgument === undefined || yArgument.promise.missing
       ? R_NULL
       : await invocation.force(yArgument.promise);
-  if (y.type !== "null") {
-    throw new RUnsupportedFeatureError(
-      "NRU6206",
-      "plot.ts() phase plots with a second time series are not implemented yet.",
-    );
-  }
-
   const series = timeSeriesPlotSeries(x, xArgument, invocation);
   const plotTypeArgument = matched.get("plot.type");
   const plotType = plotTsType(
@@ -72212,13 +72120,6 @@ async function builtinPlotTs(invocation: BuiltinInvocation): Promise<RValue> {
       ? undefined
       : await invocation.force(plotTypeArgument.promise),
   );
-  if (plotType === "multiple" && series.length > 1) {
-    throw new RUnsupportedFeatureError(
-      "NRU6206",
-      "plot.ts() multi-panel time-series rendering is not implemented yet.",
-    );
-  }
-
   const controls = new Map<string, RValue>();
   for (const argument of dots) {
     if (argument.promise.missing) {
@@ -72235,6 +72136,51 @@ async function builtinPlotTs(invocation: BuiltinInvocation): Promise<RValue> {
   const axesArgument = matched.get("axes");
   if (axesArgument !== undefined && !axesArgument.promise.missing) {
     controls.set("axes", await invocation.force(axesArgument.promise));
+  }
+  if (y.type !== "null" && yArgument) {
+    const responses = timeSeriesPlotSeries(y, yArgument, invocation);
+    if (series.length !== 1 || responses.length !== 1)
+      throw new RTypeMismatchError("NRT3413", "phase plots require two univariate series");
+    const union = timeSeriesPlotUnion([...series, ...responses], invocation);
+    controls.set("x", timeSeriesPlotCoordinates(union.columns[0]!));
+    if (!controls.has("xlab")) controls.set("xlab", characterVector([series[0]!.label]));
+    const lines = matched.get("xy.lines");
+    if (!controls.has("type"))
+      controls.set(
+        "type",
+        characterVector([
+          lines && !logicalFlag(await invocation.force(lines.promise), true, "xy.lines")
+            ? "p"
+            : "b",
+        ]),
+      );
+    return renderTimeSeriesPlot(
+      invocation,
+      [{ ...responses[0]!, values: union.columns[1]!, start: 1, end: union.rows, frequency: 1 }],
+      controls,
+    );
+  }
+  if (plotType === "multiple" && series.length > 1) {
+    const nc = matched.get("nc");
+    const columns = nc ? Math.trunc(numericScalar(await invocation.force(nc.promise), "nc")) : 1;
+    if (!Number.isFinite(columns) || columns < 1)
+      throw new RTypeMismatchError("NRT3413", "invalid number of columns");
+    const rows = Math.ceil(series.length / columns);
+    const state = await beginGraphicsPage(invocation);
+    for (const [i, item] of series.entries()) {
+      const column = Math.floor(i / rows);
+      const row = rows - 1 - (i % rows);
+      await renderTimeSeriesPlot(invocation, [item], controls, {
+        state,
+        viewport: [
+          (column + 0.12) / columns,
+          (column + 0.95) / columns,
+          (row + 0.14) / rows,
+          (row + 0.94) / rows,
+        ],
+      });
+    }
+    return R_NULL;
   }
   return renderTimeSeriesPlot(invocation, series, controls);
 }
@@ -72309,9 +72255,7 @@ async function builtinPng(invocation: BuiltinInvocation): Promise<RValue> {
   if (matched.get("restoreConsole") !== undefined) {
     logicalFlag(matched.get("restoreConsole"), true, "restoreConsole");
   }
-  const type = pngChoice(matched.get("type"), "windows", ["windows", "cairo", "cairo-png"], "type");
-  // The Windows PNG din observation excludes 0.0001 pixel from each extent.
-  const inset = type === "windows" ? 0.0001 : 0;
+  pngChoice(matched.get("type"), "cairo", ["cairo", "cairo-png"], "type");
   pngChoice(
     matched.get("antialias"),
     "default",
@@ -72324,8 +72268,8 @@ async function builtinPng(invocation: BuiltinInvocation): Promise<RValue> {
   const number = nextGraphicsDeviceNumber(registry);
   const parameters = defaultGraphicsParameters();
   configureBrowserGraphicsParameters(parameters, {
-    width: (pixelWidth - inset) / (resolution ?? 72),
-    height: (pixelHeight - inset) / (resolution ?? 72),
+    width: pixelWidth / (resolution ?? 72),
+    height: pixelHeight / (resolution ?? 72),
     pointsize,
     backgroundSource,
   });
@@ -72381,7 +72325,7 @@ async function builtinTiff(invocation: BuiltinInvocation): Promise<RValue> {
     "antialias",
     "symbolfamily",
   ]);
-  const filename = pngFilename(matched.get("filename") ?? characterVector(["Rplot%03d.tif"]));
+  const filename = pngFilename(matched.get("filename") ?? characterVector(["Rplot%03d.tiff"]));
   const width = pngPositiveNumber(matched.get("width"), 480, "width");
   const height = pngPositiveNumber(matched.get("height"), 480, "height");
   const units = pngChoice(matched.get("units"), "px", ["px", "in", "cm", "mm"], "units");
@@ -72417,7 +72361,7 @@ async function builtinTiff(invocation: BuiltinInvocation): Promise<RValue> {
   if (matched.get("restoreConsole") !== undefined) {
     logicalFlag(matched.get("restoreConsole"), true, "restoreConsole");
   }
-  pngChoice(matched.get("type"), "windows", ["windows", "cairo"], "type");
+  pngChoice(matched.get("type"), "cairo", ["cairo"], "type");
   pngChoice(
     matched.get("antialias"),
     "default",
@@ -75489,7 +75433,7 @@ async function builtinPalette(invocation: BuiltinInvocation): Promise<RValue> {
       invocation.state.set(GRAPHICS_PALETTE_STATE_KEY, Object.freeze(next));
     }
   }
-  invocation.setResultVisibility("invisible");
+  invocation.setResultVisibility(value === undefined ? "visible" : "invisible");
   return characterVector(previous);
 }
 
@@ -76047,31 +75991,23 @@ function replaceDimensionAttribute(
 async function builtinDimension(invocation: BuiltinInvocation, index: 0 | 1): Promise<RValue> {
   const matched = await matchExact(invocation, ["x"]);
   const value = required(matched, "x", index === 0 ? "nrow" : "ncol");
-  if (!isAttributedSequence(value)) return R_NULL;
-  if (isDataFrame(value)) {
-    return integerVector([index === 0 ? dataFrameRowCount(value) : value.length]);
-  }
-  const dimensions = vectorDimensions(value);
-  const dimension = dimensions?.[index];
-  return dimension === undefined ? R_NULL : integerVector([dimension]);
+  const dimensions = await builtinDim(simplifyGlobalInvocation(invocation, [value]));
+  return isAtomic(dimensions)
+    ? subsetVector(dimensions, integerVector([index + 1]), invocation.context)
+    : R_NULL;
 }
 
 async function builtinLongDimension(invocation: BuiltinInvocation, index: 0 | 1): Promise<RValue> {
   const matched = await matchExact(invocation, ["x"]);
   const value = required(matched, "x", index === 0 ? "NROW" : "NCOL");
-  const dimensions = ordinaryDimensions(value);
-  const extent =
-    dimensions === undefined
-      ? index === 0
-        ? valueLength(value)
-        : value.type === "null"
-          ? 0
-          : 1
-      : index === 0
-        ? (dimensions[0] ?? 0)
-        : (dimensions[1] ?? 1);
+  const call = simplifyGlobalInvocation(invocation, [value]);
+  const dimensions = await builtinDim(call);
+  if (isAtomic(dimensions) && dimensions.length > index) {
+    return subsetVector(dimensions, integerVector([index + 1]), invocation.context);
+  }
+  if (index === 0) return builtinLength(call);
   invocation.context.allocate(1);
-  return integerVector([extent]);
+  return integerVector([value.type === "null" ? 0 : 1]);
 }
 
 function ordinaryDimensions(value: RValue): readonly number[] | undefined {
@@ -78412,6 +78348,18 @@ async function builtinBind(
     values.some(
       (value) => isVector(value) && value.s4 === true && vectorDimensions(value)?.length === 2,
     ) && s4DispatchStack(invocation).some((frame) => frame.generic === binaryGeneric);
+  if (allowS3Dispatch) {
+    const s3 = await invocation.dispatchS3IfPresent(
+      axis === "row" ? "rbind" : "cbind",
+      values[0] as RValue,
+      invocation.arguments,
+      false,
+      invocation.arguments.indexOf(entries[0]?.argument as BuiltinCallArgument),
+      undefined,
+      invocation.globalEnvironment(),
+    );
+    if (s3 !== undefined) return s3;
+  }
   if (values.length === 2 && hasFormalS4 && !resumesFromBinaryMethod) {
     const dispatched = await dispatchRegisteredS4GenericIfPresent(
       binaryGeneric,
@@ -78422,16 +78370,6 @@ async function builtinBind(
       invocation,
     );
     if (dispatched !== undefined) return dispatched;
-  }
-  if (allowS3Dispatch && (!hasFormalS4 || resumesFromBinaryMethod)) {
-    const s3 = await invocation.dispatchS3IfPresent(
-      axis === "row" ? "rbind" : "cbind",
-      values[0] as RValue,
-      invocation.arguments,
-      false,
-      invocation.arguments.indexOf(entries[0]?.argument as BuiltinCallArgument),
-    );
-    if (s3 !== undefined) return s3;
   }
   if (axis === "row" && values.some(isDataFrame)) {
     return bindDataFrameRows(
@@ -85140,7 +85078,14 @@ async function builtinPoissonDensity(invocation: BuiltinInvocation): Promise<RVa
     } else if (rate === 0) {
       logDensity = quantile === 0 ? 0 : Number.NEGATIVE_INFINITY;
     } else {
-      logDensity = quantile * Math.log(rate) - rate - logGamma(quantile + 1);
+      // Small factorials are exactly representable. Avoid cancelling the approximation
+      // error of logGamma against the other terms in the logarithmic density.
+      let factorial = 1;
+      if (quantile <= 18) for (let k = 2; k <= quantile; k++) factorial *= k;
+      logDensity =
+        quantile * Math.log(rate) -
+        rate -
+        (quantile <= 18 ? Math.log(factorial) : logGamma(quantile + 1));
     }
     output[index] = logarithmic ? logDensity : Math.exp(logDensity);
   }
@@ -94741,8 +94686,7 @@ function posixLtSeconds(value: RList, invocation: BuiltinInvocation): RDoubleVec
   }
   invocation.context.allocate(length);
   const seconds = doubleVector(values, compactMask(missing));
-  const names = typed[0] === undefined ? undefined : vectorNames(typed[0]);
-  return names === undefined ? seconds : withNames(seconds, names);
+  return posixLtYearNames(seconds, typed[5]!, invocation);
 }
 
 async function builtinAsPosixLt(invocation: BuiltinInvocation): Promise<RValue> {
@@ -95169,7 +95113,7 @@ function createPosixLt(
     integerComponents[4] = withNames(integerComponents[4], names);
   }
   const components: RValue[] = [
-    names === undefined ? secondVector : withNames(secondVector, names),
+    secondVector,
     ...integerComponents,
     characterVector(zones),
     integerVector(offsets),
@@ -95708,8 +95652,8 @@ async function strftimeDigits(
 
 function strftimeInputNames(input: RValue): readonly string[] | undefined {
   if (isPosixLt(input)) {
-    const seconds = input.values[0];
-    return seconds !== undefined && isVector(seconds) ? vectorNames(seconds) : undefined;
+    const year = input.values[5];
+    return year !== undefined && isVector(year) ? vectorNames(year) : undefined;
   }
   return isVector(input) ? vectorNames(input) : undefined;
 }
@@ -97123,6 +97067,17 @@ async function builtinSortList(invocation: BuiltinInvocation): Promise<RValue> {
   const naLast = sortListNaLast(matched.get("na.last"));
   const decreasing = coercibleLogicalFlag(matched.get("decreasing"), false, "decreasing");
   if (method === "quick") {
+    if (
+      input.type === "integer" &&
+      !decreasing &&
+      input.values.every((value, i) => {
+        invocation.context.checkpoint();
+        return !isMissing(input, i) && (i === 0 || value >= input.values[i - 1]!);
+      })
+    ) {
+      invocation.context.allocate(input.length);
+      return integerVector(Int32Array.from(input.values, (_, i) => i + 1));
+    }
     if (naLast !== undefined) {
       throw new RTypeMismatchError("NRT3470", "'index.return' only for 'na.last = NA'");
     }
@@ -98783,8 +98738,7 @@ function posixLtObservationSelection(
   invocation: BuiltinInvocation,
 ): RIntegerVector {
   const length = posixLtLength(input, invocation);
-  const seconds = input.values[0];
-  const names = seconds !== undefined && isVector(seconds) ? vectorNames(seconds) : undefined;
+  const names = strftimeInputNames(input);
   const sequence = integerVector(Array.from({ length }, (_, position) => position + 1));
   const namedSequence = names === undefined ? sequence : withNames(sequence, names);
   const selected = subsetVector(namedSequence, index, invocation.context);
@@ -99122,6 +99076,17 @@ async function builtinGetElement(invocation: BuiltinInvocation): Promise<RValue>
   const name = required(matched, "name", "getElement");
 
   if (object.type === "null") return R_NULL;
+  if (objectClasses(object) !== undefined && !(isVector(object) && object.s4)) {
+    const call = simplifyGlobalInvocation(invocation, [object, name]);
+    const dispatched = await call.dispatchS3IfPresent("[[", object, [
+      ...call.arguments,
+      {
+        name: "exact",
+        promise: createForcedPromise(logicalVector([true]), invocation.globalEnvironment()),
+      },
+    ]);
+    if (dispatched !== undefined) return dispatched;
+  }
   if (object.type === "environment") {
     const bindingName = characterScalar(name, "name");
     const binding = object.bindings.get(bindingName);

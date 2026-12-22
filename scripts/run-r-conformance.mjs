@@ -82,6 +82,8 @@ try {
         testCase.rOracleWithoutCallingHandlers === true,
         testCase.rOracleIgnoreOutput === true,
         testCase.rOracleWithoutSinks === true,
+        testCase.rOracleUtf8 === true,
+        testCase.rOracleTopLevel === true,
       );
     } catch (error) {
       failures += 1;
@@ -113,13 +115,25 @@ function runOracle(
   withoutCallingHandlers = false,
   ignoreOutput = false,
   withoutSinks = false,
+  utf8 = false,
+  topLevel = false,
 ) {
   const conditionSetup = withoutCallingHandlers
     ? "before_warnings <- warnings();"
     : "warnings <- character();";
+  // Each case already has a private process. Evaluate in its global environment so
+  // S3 lookup, setMethod() and assignments see the same bindings as an R session.
+  // A top-level observation of nargs() also needs to avoid the eval() frame.
+  // Handler-sensitive cases need a top-level warning flush between evaluation
+  // and warnings(). Keep their bindings private from the top-level recorder.
+  const program = topLevel
+    ? `{\n${code}\n}`
+    : withoutCallingHandlers
+      ? 'eval(parse(text = Sys.getenv("NATIVR_CASE")), envir = new.env(parent=globalenv()))'
+      : 'eval(parse(text = Sys.getenv("NATIVR_CASE")), envir = globalenv())';
   const evaluation = withoutCallingHandlers
-    ? 'result <- withVisible(eval(parse(text = Sys.getenv("NATIVR_CASE")), envir = new.env(parent = globalenv()))); warning_seen <- !identical(before_warnings, warnings());'
-    : 'result <- withVisible(withCallingHandlers(eval(parse(text = Sys.getenv("NATIVR_CASE")), envir = new.env(parent = globalenv())), warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })); warning_seen <- length(warnings) > 0;';
+    ? `result <- withVisible(${program}); warning_seen <- !identical(before_warnings, warnings());`
+    : `result <- withVisible(withCallingHandlers(${program}, warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })); warning_seen <- length(warnings) > 0;`;
   const outputSetup = withoutSinks
     ? 'output <- "";'
     : 'output_path <- tempfile(); output_connection <- file(output_path, open = "wt", encoding = "UTF-8"); sink(output_connection, type = "output"); sink(output_connection, type = "message");';
@@ -128,16 +142,22 @@ function runOracle(
     : 'sink(type = "message"); sink(type = "output"); close(output_connection); output_size <- file.info(output_path)$size; output <- if (output_size > 0L) readChar(output_path, nchars = output_size, useBytes = TRUE) else ""; unlink(output_path); output <- gsub("\\r\\n", "\\n", output, fixed = TRUE);';
   const wrapper = [
     'invisible(suppressWarnings(Sys.setlocale("LC_ALL", "C")));',
-    "options(device = function(...) pdf(NULL));",
+    utf8 ? 'stopifnot(nzchar(Sys.setlocale("LC_CTYPE", "C.UTF-8")));' : "",
+    "options(device = function(width=7, height=7, ...) pdf(NULL, width=width, height=height));",
+    topLevel || withoutCallingHandlers ? "" : "local({",
+
     conditionSetup,
     outputSetup,
-    evaluation,
+    withoutCallingHandlers || withoutSinks
+      ? evaluation
+      : `tryCatch({ ${evaluation} }, error=function(e) { sink(type="message"); sink(type="output"); stop(e) });`,
     outputTeardown,
     'output_hex <- paste(sprintf("%02x", as.integer(charToRaw(enc2utf8(output)))), collapse = "");',
     "value <- result$value;",
-    'encode <- function(x) { vapply(seq_along(x), function(i) { if (is.na(x[[i]])) "NA" else if (is.complex(x[[i]])) paste(format(Re(x[[i]]), scientific = FALSE, trim = TRUE, digits = 17), format(Im(x[[i]]), scientific = FALSE, trim = TRUE, digits = 17), sep = ":") else if (is.nan(x[[i]])) "NaN" else if (is.logical(x[[i]])) if (x[[i]]) "TRUE" else "FALSE" else if (is.character(x[[i]])) gsub("\\r\\n", "\\n", x[[i]], fixed = TRUE) else format(x[[i]], scientific = FALSE, trim = TRUE, digits = 17) }, character(1)) };',
+    'encode <- function(x) { vapply(seq_along(x), function(i) { if (typeof(x) == "list") paste(typeof(x[[i]]), length(x[[i]]), paste(encode_hex(x[[i]]), collapse=","), sep=":") else if (is.na(x[[i]])) "NA" else if (is.complex(x[[i]])) paste(format(Re(x[[i]]), scientific = FALSE, trim = TRUE, digits = 17), format(Im(x[[i]]), scientific = FALSE, trim = TRUE, digits = 17), sep = ":") else if (is.nan(x[[i]])) "NaN" else if (is.logical(x[[i]])) if (x[[i]]) "TRUE" else "FALSE" else if (is.character(x[[i]])) gsub("\\r\\n", "\\n", x[[i]], fixed = TRUE) else format(x[[i]], scientific = FALSE, trim = TRUE, digits = 17) }, character(1)) };',
     'encode_hex <- function(x) { vapply(encode(x), function(item) paste(sprintf("%02x", as.integer(charToRaw(enc2utf8(item)))), collapse = ""), character(1), USE.NAMES = FALSE) };',
     'cat(typeof(value), length(value), if (result$visible) "1" else "0", paste(encode_hex(value), collapse = ","), if (warning_seen) "1" else "0", output_hex, sep = "\\t")',
+    topLevel || withoutCallingHandlers ? "" : "})",
   ].join(" ");
   return new Promise((resolve, reject) => {
     // Rscript 4.6 on Windows can crash when a multiline `-e` argument starts with a newline.
@@ -174,14 +194,25 @@ function runOracle(
         type,
         length: declaredLength,
         visible: visible === "1",
-        values:
-          declaredLength === 0
-            ? []
-            : valueHexes.split(",").map((value) => Buffer.from(value, "hex").toString("utf8")),
+        values: decodeValues(type, declaredLength, valueHexes),
         warned: warned === "1",
         output: ignoreOutput ? "" : Buffer.from(outputHex, "hex").toString("utf8"),
       });
     });
+  });
+}
+
+function decodeValues(type, length, encoded) {
+  if (length === 0) return [];
+  return encoded.split(",").map((hex) => {
+    const token = Buffer.from(hex, "hex").toString("utf8");
+    if (type !== "list") return token;
+    const [childType, size, contents] = token.split(":");
+    return {
+      type: childType,
+      length: Number(size),
+      values: decodeValues(childType, Number(size), contents),
+    };
   });
 }
 
@@ -190,7 +221,8 @@ function snapshotCanonical(snapshot, visible, warned, output) {
     return { type: "NULL", length: 0, visible, values: [], warned, output };
   }
   if (snapshot.type === "list") {
-    throw new Error("List conformance is outside the foundation cases.");
+    const values = snapshot.values.map((item) => snapshotCanonical(item));
+    return { type: "list", length: values.length, values, visible, warned, output };
   }
   if (snapshot.type === "complex") {
     const values = [];
@@ -221,6 +253,11 @@ function canonicalEqual(actual, oracle, tolerance = { absolute: 0, relative: 0 }
     actual.values.length !== oracle.values.length
   ) {
     return false;
+  }
+  if (actual.type === "list") {
+    return actual.values.every((value, index) =>
+      canonicalEqual(value, oracle.values[index], tolerance),
+    );
   }
   if (actual.type === "double" || actual.type === "integer") {
     return actual.values.every((value, index) =>

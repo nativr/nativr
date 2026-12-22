@@ -1173,7 +1173,7 @@
       "stats::dist",
       "stats::hclust",
       "stats::as.dendrogram",
-      "base::as.dendrogram.hclust",
+      "stats::as.dendrogram.hclust",
       "stats::order.dendrogram"
     ],
     "code": "local({ observe <- function(node) { if (isTRUE(attr(node, 'leaf'))) return(list(label = attr(node, 'label'), members = attr(node, 'members'), height = attr(node, 'height'), leaf = attr(node, 'leaf'))); list(members = attr(node, 'members'), midpoint = attr(node, 'midpoint'), height = attr(node, 'height'), children = lapply(node, observe)) }; x <- matrix(c(0, 0, 1, 0, 0, 2, 3, 0), 4, 2, byrow = TRUE, dimnames = list(c('a', 'b', 'c', 'd'), NULL)); d <- dist(x); z <- hclust(d, method = 'complete'); tree <- as.dendrogram(z); list(distance = list(values = round(as.vector(d), 12), size = attr(d, 'Size'), labels = attr(d, 'Labels'), diag = attr(d, 'Diag'), upper = attr(d, 'Upper'), method = attr(d, 'method')), cluster = list(merge = z$merge, height = round(z$height, 12), order = z$order, labels = z$labels, method = z$method, dist.method = z$dist.method), dendrogram = observe(tree), leaf.order = order.dendrogram(tree)) })"
@@ -1582,9 +1582,9 @@
       "base::isS4",
       "base::get",
       "base::asNamespace",
-      "methods::asS4"
+      "base::asS4"
     ],
-    "code": "local({ asS4 <- get('asS4', envir = asNamespace('methods')); x <- structure(list(value = 3), class = 'asS4_probe', note = 'kept'); y <- asS4(x); z <- asS4(y, FALSE, complete = FALSE); list(flags = list(before = isS4(x), enabled = isS4(y), disabled = isS4(z)), class = class(y), note = attr(y, 'note'), names = names(y), formals = names(formals(asS4))) })"
+    "code": "local({ x <- structure(list(value = 3), class = 'asS4_probe', note = 'kept'); y <- asS4(x); z <- asS4(y, FALSE, complete = FALSE); list(flags = list(before = isS4(x), enabled = isS4(y), disabled = isS4(z)), class = class(y), note = attr(y, 'note'), names = names(y), formals = names(formals(asS4))) })"
   },
   {
     "id": "recursive-methods-set-data-part-generic-contract",
@@ -3942,9 +3942,10 @@
       "base::grepl",
       "base::names",
       "base::formals",
-      "methods::setRefClass"
+      "methods::setRefClass",
+      "base::suppressMessages"
     ],
-    "code": "local({ RefCallSuperBaseOracle0403 <- methods::setRefClass('RefCallSuperBaseOracle0403', fields = c(x = 'numeric'), methods = list(initialize = function(value = 1) { x <<- value; invisible(.self) }, describe = function(delta = 0) c('base', x + delta), nested = function(delta = 0) c('base', x + delta))); RefCallSuperChildOracle0403 <- methods::setRefClass('RefCallSuperChildOracle0403', contains = 'RefCallSuperBaseOracle0403', methods = list(initialize = function(value = 2) callSuper(value), describe = function(delta = 0) c('child', callSuper(delta + 1)), nested = function(delta = 0) local(function() callSuper(delta + 2))())); RefCallSuperRootOracle0403 <- methods::setRefClass('RefCallSuperRootOracle0403', fields = c(x = 'numeric', label = 'character'), methods = list(initialize = function(...) callSuper(...), naked = function() callSuper())); child <- RefCallSuperChildOracle0403(4); root <- RefCallSuperRootOracle0403(x = 3, label = 'item'); missing.super <- tryCatch({ root$naked(); FALSE }, error = function(e) grepl('no superclass', conditionMessage(e), fixed = TRUE)); list(child = list(class = as.character(class(child)), field = child$x, describe = child$describe(3), nested = child$nested(3), public.callSuper = exists('callSuper', envir = child, inherits = FALSE)), root = list(class = as.character(class(root)), fields = c(x = root$x, label = root$label), missing.super = missing.super), formals = names(formals(methods::setRefClass))) })"
+    "code": "suppressMessages(local({ RefCallSuperBaseOracle0403 <- methods::setRefClass('RefCallSuperBaseOracle0403', fields = c(x = 'numeric'), methods = list(initialize = function(value = 1) { x <<- value; invisible(.self) }, describe = function(delta = 0) c('base', x + delta), nested = function(delta = 0) c('base', x + delta))); RefCallSuperChildOracle0403 <- methods::setRefClass('RefCallSuperChildOracle0403', contains = 'RefCallSuperBaseOracle0403', methods = list(initialize = function(value = 2) callSuper(value), describe = function(delta = 0) c('child', callSuper(delta + 1)), nested = function(delta = 0) local(function() callSuper(delta + 2))())); RefCallSuperRootOracle0403 <- methods::setRefClass('RefCallSuperRootOracle0403', fields = c(x = 'numeric', label = 'character'), methods = list(initialize = function(...) callSuper(...), naked = function() callSuper())); child <- RefCallSuperChildOracle0403(4); root <- RefCallSuperRootOracle0403(x = 3, label = 'item'); missing.super <- tryCatch({ root$naked(); FALSE }, error = function(e) grepl('no superclass', conditionMessage(e), fixed = TRUE)); list(child = list(class = as.character(class(child)), field = child$x, describe = child$describe(3), nested = child$nested(3), public.callSuper = exists('callSuper', envir = child, inherits = FALSE)), root = list(class = as.character(class(root)), fields = c(x = root$x, label = root$label), missing.super = missing.super), formals = names(formals(methods::setRefClass))) }))"
   },
   {
     "id": "recursive-mapply-language-and-expression-vector-contract",
@@ -5969,9 +5970,13 @@
       "base::La_library",
       "base::formals",
       "base::bindingIsLocked",
-      "base::baseenv"
+      "base::baseenv",
+      "base::grepl",
+      "base::is.character",
+      "base::length",
+      "base::is.na"
     ],
-    "code": "local({ list(version = La_version(), library = La_library(), version.formals = formals(La_version), library.formals = formals(La_library), version.locked = bindingIsLocked('La_version', baseenv()), library.locked = bindingIsLocked('La_library', baseenv())) })"
+    "code": "local({ list(version = grepl('^[0-9]+[.][0-9]+[.][0-9]+$', La_version()), library = is.character(La_library()) && length(La_library()) == 1L && !is.na(La_library()), version.formals = formals(La_version), library.formals = formals(La_library), version.locked = bindingIsLocked('La_version', baseenv()), library.locked = bindingIsLocked('La_library', baseenv())) })"
   },
   {
     "id": "recursive-pcre-config-unicode-jit-stack-contract",
@@ -5982,9 +5987,11 @@
       "base::pcre_config",
       "base::formals",
       "base::bindingIsLocked",
-      "base::baseenv"
+      "base::baseenv",
+      "base::is.logical",
+      "base::is.na"
     ],
-    "code": "local({ list(config = pcre_config(), formals = formals(pcre_config), locked = bindingIsLocked('pcre_config', baseenv())) })"
+    "code": "local({ config <- pcre_config(); list(config = config[-3L], jit.flag = is.logical(config[['JIT']]) && !is.na(config[['JIT']]), formals = formals(pcre_config), locked = bindingIsLocked('pcre_config', baseenv())) })"
   },
   {
     "id": "recursive-core-datasets-esoph-complete-values-factors-and-identity-contract",

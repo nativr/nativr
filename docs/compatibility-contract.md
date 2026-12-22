@@ -9,6 +9,37 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Oracle and runtime alignment in profile 0.539.0
+
+The flat oracle uses a separate GNU R 4.6.1 process for each case. Ordinary cases run in its global
+environment so that method registration and lookup work across calls. Handler-sensitive cases run
+without a surrounding condition handler. Two Unicode display cases explicitly request the UTF-8
+character locale. List comparison recurses over element types, lengths and values. The separate
+recursive oracle checks attributes, references and conditions. LAPACK versions, library paths and
+PCRE JIT availability describe the host. Their cross-host checks cover the shape of those fields.
+Browser-specific values remain covered by inline tests. The virtual directory tests cover the
+documentation directory even when the oracle installation omits it.
+
+- Base exports `asS4`. The stats namespace owns the internal `as.dendrogram.hclust` method. Matrix
+  binding looks for global S3 methods before registered S4 binary methods. A local function of the
+  same name does not override the global lookup. `getElement` forwards `exact = TRUE` to global S3
+  extraction methods. Row and column counts use dimension methods and `NROW` falls back to the
+  length method for undimensioned values.
+- POSIXlt observation names reside on the year component and propagate through formatting, selection
+  and time conversion. `R.version` exposes the 14-field Linux shape with browser identity.
+  `Sys.which` evaluates language inputs within the runtime's existing host boundary.
+- Integer quick sorting accepts already ordered inputs. Non-strict abbreviations lengthen colliding
+  labels. Small integer Poisson log densities use exact factorials through 18.
+- PNG, JPEG and TIFF expose Linux bitmap formals. Browser encoders remain bounded to PNG and TIFF.
+  JPEG encoding, Xlib and Quartz remain unsupported. Palette reads are visible, explicit Date ticks
+  are filtered to the current limits, and numeric legend pairs use the indexed coordinate rectangle.
+  Time-series plots support separate viewports for multiple columns and phase plots for paired
+  univariate series. Native typography, automatic phase labels and arbitrary panel callbacks remain
+  outside this subset.
+- Model implementations load as part of session startup. The inline host caches the trusted base
+  syntax for the most recent grammar. Each session still installs fresh closures and owns its
+  evaluator, package state, virtual files and graphics devices.
+
 ## File graphics, statistical methods and display in profile 0.538.0
 
 The 23 new foundation cases compare public results with GNU R 4.6.1 under the C locale. The

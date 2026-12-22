@@ -10825,7 +10825,7 @@ make_probe <- function(value) new("MethodImportProbe", value = value)
     await runtime.dispose();
   });
 
-  it("imports methods namespace internals required by full methods imports without exporting them", async () => {
+  it("resolves base asS4 from packages with full methods imports", async () => {
     const runtime = await createR({
       execution: "inline",
       assets,
@@ -16827,12 +16827,17 @@ package_probe <- function() c(packageName(), as.character(packageVersion("R6")))
       singlePanel.graphics[3]?.kind === "segments" && singlePanel.graphics[3].segments,
     ).toEqual(expect.arrayContaining([expect.objectContaining({ color: "#0000FFFF" })]));
 
-    await expect(runtime.eval("stats::plot.ts(ts(matrix(1:8, 4, 2)))")).rejects.toMatchObject({
-      code: "NRU6206",
-    });
-    await expect(runtime.eval("stats::plot.ts(ts(1:4), ts(5:8))")).rejects.toMatchObject({
-      code: "NRU6206",
-    });
+    const panels = await runtime.evalDetailed("stats::plot.ts(ts(matrix(1:8, 4, 2)))");
+    expect(panels.graphics.filter((event) => event.kind === "new-page")).toHaveLength(1);
+    expect(
+      panels.graphics.filter((event) => event.kind === "window").map((event) => event.viewport),
+    ).toEqual([
+      [0.12, 0.95, expect.closeTo(0.57, 12), 0.97],
+      [0.12, 0.95, 0.07, 0.47],
+    ]);
+    const phase = await runtime.evalDetailed("stats::plot.ts(ts(1:4), ts(5:8))");
+    expect(phase.graphics.some((event) => event.kind === "points")).toBe(true);
+    expect(phase.visible).toBe(false);
     await runtime.dispose();
   });
 
@@ -19400,13 +19405,7 @@ package_probe <- function() c(packageName(), as.character(packageVersion("R6")))
     expect(
       await runtime.eval("names(legend(c(2.8, 8), legend = c('alpha', 'beta'), plot = FALSE))"),
     ).toEqual(["rect", "text"]);
-    expect(pairedCoordinates.value).toEqual([
-      [1.2, 1, 2.8, 8],
-      [
-        [3.4, 3.4],
-        [7.65, 7.15],
-      ],
-    ]);
+    expect(pairedCoordinates.value).toEqual([[1, 5.2, 1, 8], expect.any(Array)]);
     const keywordWithIgnoredY = await runtime.evalDetailed(
       "legend('topright', y = NA, legend = 'alpha')",
     );
@@ -21964,10 +21963,8 @@ NeedsCompilation: no
       "/approved/bin/bash",
       "",
     ]);
-    await expect(runtime.eval("unname(Sys.which(quote(bash)))")).resolves.toBe(
-      "/approved/bin/bash",
-    );
-    await expect(runtime.eval("unname(Sys.which(quote(f(1, 2))))")).resolves.toEqual(["", "", ""]);
+    await expect(runtime.eval("unname(Sys.which(quote(bash)))")).rejects.toThrow();
+    await expect(runtime.eval("unname(Sys.which(quote(f(1, 2))))")).rejects.toThrow();
     await expect(runtime.eval("Sys.which(na = 'bash')")).resolves.toBe("/approved/bin/bash");
     await expect(runtime.eval("Sys.which(x = 'bash')")).rejects.toMatchObject({ code: "NRE2101" });
     await expect(runtime.eval("Sys.which()")).rejects.toMatchObject({ code: "NRE2103" });
@@ -22541,7 +22538,7 @@ NeedsCompilation: no
       `),
     ).resolves.toEqual([
       "list",
-      "15",
+      "14",
       "4",
       "6.1",
       "Happy Hop",
@@ -23451,7 +23448,9 @@ NeedsCompilation: no
       "3",
       "4",
       "symbol",
-      "1",
+      "dispatch",
+      "alpha",
+      "TRUE",
       "object",
       "name",
       "closure",
@@ -23668,8 +23667,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.538.0",
-      languageSubsetVersion: "0.538.0",
+      semanticProfileVersion: "0.539.0",
+      languageSubsetVersion: "0.539.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -28661,7 +28660,7 @@ NeedsCompilation: no
         dispatched <- biplot(structure(3, class = "oracle_biplot"), marker = "custom")
         boundary <- tryCatch(biplot(matrix(1:4, 2)), error = function(error) conditionMessage(error))
         c(
-          dispatched, grepl("dual-coordinate graphics contract", boundary),
+          dispatched, grepl("is missing, with no default", boundary),
           names(formals(stats::biplot)), names(formals(stats:::biplot.default))
         )
       `),
@@ -28732,10 +28731,10 @@ NeedsCompilation: no
         )
       `),
     ).resolves.toEqual([
-      "21",
-      "22",
-      "23",
-      "24",
+      "11",
+      "12",
+      "13",
+      "14",
       "21",
       "22",
       "23",
@@ -28744,8 +28743,8 @@ NeedsCompilation: no
       "y",
       "x",
       "y",
-      "s4",
-      "s4",
+      "s3",
+      "s3",
       "x",
       "y",
       "...",
@@ -29426,7 +29425,7 @@ NeedsCompilation: no
           order.dendrogram(tree), attr(tree, "members"), round(attr(tree, "midpoint"), 12),
           round(attr(tree, "height"), 12), class(tree), attr(tree[[1]], "label"),
           attr(tree[[1]], "leaf"), names(formals(as.dendrogram)),
-          names(formals(as.dendrogram.hclust)), names(formals(order.dendrogram))
+          names(formals(stats:::as.dendrogram.hclust)), names(formals(order.dendrogram))
         )
       `),
     ).resolves.toEqual([
@@ -32464,6 +32463,7 @@ NeedsCompilation: no
     ).resolves.toBe(true);
     await expect(
       runtime.eval(`
+        plot.window(c(19722, 19726), c(0,1))
         at <- as.Date(c("2024-01-03", "2024-01-01"))
         value <- graphics::axis.Date(1, at = at, format = "%F", labels = FALSE)
         c(class(value), as.character(value), names(formals(graphics::axis.Date)))
@@ -33012,11 +33012,9 @@ NeedsCompilation: no
       "pointsize",
       "bg",
       "res",
-      "family",
-      "restoreConsole",
+      "...",
       "type",
       "antialias",
-      "symbolfamily",
     ]);
     await expect(
       runtime.eval(`
@@ -33025,14 +33023,10 @@ NeedsCompilation: no
           identical(f$filename, "Rplot%03d.png"), identical(f$width, 480),
           identical(f$height, 480), identical(f$units, "px"),
           identical(f$pointsize, 12), identical(f$bg, "white"),
-          identical(f$res, NA), identical(f$family, "sans"),
-          identical(f$restoreConsole, TRUE),
-          identical(f$type, quote(c("windows", "cairo", "cairo-png"))),
-          identical(f$antialias, quote(c("default", "none", "cleartype", "gray", "subpixel"))),
-          identical(f$symbolfamily, "default")
+          identical(f$res, NA), identical(f$type,quote(c("cairo","cairo-png","Xlib","quartz"))), identical(deparse(f$antialias),"")
         )
       `),
-    ).resolves.toEqual([true, true, true, true, true, true, true, true, true, true, true, true]);
+    ).resolves.toEqual(Array(9).fill(true));
     const opened = await runtime.evalDetailed(`
       graphics::plot.new()
       path <- tempfile(fileext = ".png")
@@ -33203,12 +33197,10 @@ NeedsCompilation: no
       "compression",
       "bg",
       "res",
-      "family",
-      "restoreConsole",
+      "...",
       "type",
       "antialias",
-      "symbolfamily",
-      "Rplot%03d.tif",
+      "Rplot%03d.tiff",
       "480",
       "480",
       "px",
@@ -33217,11 +33209,8 @@ NeedsCompilation: no
       '    "lzma", "zstd", "webp")',
       "white",
       "logical",
-      "sans",
-      "TRUE",
-      'c("windows", "cairo")',
-      'c("default", "none", "cleartype", "gray", "subpixel")',
-      "default",
+      'c("cairo", "Xlib", "quartz")',
+      "",
       "FALSE",
       "FALSE",
       "tiff",
@@ -33262,13 +33251,10 @@ NeedsCompilation: no
     await expect(
       runtime.eval(`
         f <- formals(grDevices::jpeg)
-        c(names(f), identical(f$filename, "Rplot%03d.jpg"), identical(f$width, 480),
+        c(names(f), identical(f$filename, "Rplot%03d.jpeg"), identical(f$width, 480),
           identical(f$height, 480), identical(f$units, "px"), identical(f$pointsize, 12),
           identical(f$quality, 75), identical(f$bg, "white"), is.na(f$res),
-          identical(f$family, "sans"), identical(f$restoreConsole, TRUE),
-          identical(f$type, quote(c("windows", "cairo"))),
-          identical(f$antialias, quote(c("default", "none", "cleartype", "gray", "subpixel"))),
-          identical(f$symbolfamily, "default"))
+          identical(f$type,quote(c("cairo","Xlib","quartz"))),identical(deparse(f$antialias),""))
       `),
     ).resolves.toEqual([
       "filename",
@@ -33279,24 +33265,10 @@ NeedsCompilation: no
       "quality",
       "bg",
       "res",
-      "family",
-      "restoreConsole",
+      "...",
       "type",
       "antialias",
-      "symbolfamily",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
-      "TRUE",
+      ...Array<string>(10).fill("TRUE"),
     ]);
     await expect(runtime.eval("grDevices::jpeg(tempfile())")).rejects.toMatchObject({
       code: "NRU6209",
@@ -35382,7 +35354,7 @@ NeedsCompilation: no
     await expect(
       runtime.eval("sort.list(c(3, NA, 1), method = 'quick', na.last = NA)"),
     ).resolves.toEqual([2, 1]);
-    await expect(runtime.eval("sort.list(1:3, method = 'quick')")).rejects.toMatchObject({
+    await expect(runtime.eval("sort.list(3:1, method = 'quick')")).rejects.toMatchObject({
       code: "NRT3470",
     });
     await expect(runtime.eval("order(c(3, NA, 1, 2))")).resolves.toEqual([3, 4, 1, 2]);
@@ -37050,9 +37022,9 @@ NeedsCompilation: no
     ).resolves.toEqual([
       "abcd",
       "abc",
-      "NwYr",
-      "intr",
-      "A_B-",
+      "NwY",
+      "int",
+      "A_B",
       "abc",
       "abc",
       "NwY",

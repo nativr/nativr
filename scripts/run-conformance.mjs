@@ -1,3 +1,4 @@
+import { compareResult } from "./lib/conformance-values.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -122,21 +123,8 @@ else {
 }
 
 function checkValue(testCase, result) {
-  const actual = canonical(result.value, isNA);
-  const expected = canonical(testCase.expected, isNA);
-  const warningMatches =
-    testCase.expectedWarning === undefined ||
-    testCase.expectedWarning === result.warnings.length > 0;
-  const output = result.output.map((event) => event.text).join("");
-  const outputMatches = testCase.expectedOutput === undefined || testCase.expectedOutput === output;
-  const visibilityMatches =
-    testCase.expectedVisible === undefined || testCase.expectedVisible === result.visible;
-  if (
-    !deepEqual(actual, expected, testCase.tolerance) ||
-    !warningMatches ||
-    !outputMatches ||
-    !visibilityMatches
-  ) {
+  const { actual, expected, output, mismatch } = compareResult(testCase, result, isNA);
+  if (mismatch) {
     console.error(
       `FAIL ${testCase.id}: expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}; output ${JSON.stringify(output)}; visible ${String(result.visible)}`,
     );
@@ -144,29 +132,4 @@ function checkValue(testCase, result) {
   }
   console.log(`PASS ${testCase.id}`);
   return true;
-}
-
-function canonical(value, markerTest) {
-  if (markerTest(value) || value?.__nativr__ === "NA") return "NA";
-  if (typeof value === "number" && Number.isNaN(value)) return "NaN";
-  if (Array.isArray(value)) return value.map((item) => canonical(item, markerTest));
-  return value;
-}
-
-function deepEqual(left, right, tolerance = { absolute: 0, relative: 0 }) {
-  if (typeof left === "number" && typeof right === "number") {
-    if (Object.is(left, right)) return true;
-    if (!Number.isFinite(left) || !Number.isFinite(right)) return false;
-    return (
-      Math.abs(left - right) <=
-      tolerance.absolute + tolerance.relative * Math.max(Math.abs(left), Math.abs(right))
-    );
-  }
-  if (Array.isArray(left) && Array.isArray(right)) {
-    return (
-      left.length === right.length &&
-      left.every((value, index) => deepEqual(value, right[index], tolerance))
-    );
-  }
-  return JSON.stringify(left) === JSON.stringify(right);
 }
