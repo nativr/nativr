@@ -27,7 +27,8 @@ jobs:
       - run: pnpm build
       # The showcase spec serves the assembled Pages site.
       - run: pnpm site:build
-      - run: pnpm test:e2e
+      # Keep WebKit playground clicks and the CPU-heavy showcase on separate turns.
+      - run: pnpm test:e2e --workers=1
         env:
           NATIVR_E2E_SKIP_BUILD: "1"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
