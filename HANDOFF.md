@@ -18,8 +18,17 @@ values in data units until drawing. The SVG renderer applies clipping only to da
 replay and cross-device fidelity remain open. Use the integration geometry checks and the live
 oracle cases together.
 
-Next run the pinned development corpus and reduce the first unchanged package blocker. Keep the
-Formula holdout sealed.
+The unchanged development corpus run matched 10/10 abind observations and 7/11 numDeriv
+observations. The
+[Linux diagnostic](compatibility/package-check-evidence/numDeriv-linux-0.544.0.json) isolates the
+repeatable Hessian difference to one scalar sine input. Replay the direct comparison with
+`python3 scripts/elementary/verify-linux-sine.py` after building with the pinned Rscript and Linux
+MPFR available. The raw package comparison still fails. No tier change was made.
+
+Next reduce `tests/trig01.R` using black-box values. All 96 distinct scalar Wasm calls observed
+there matched the Linux oracle on identical arguments. Investigate arithmetic, aggregation and
+complex operations before classifying the remaining difference. Keep nonrepeatable timing output
+separate and the Formula holdout sealed.
 
 ## Profile 0.543.0
 
