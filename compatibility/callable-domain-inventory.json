@@ -3,17 +3,17 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.538.0",
+  "semanticProfileVersion": "0.539.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24 ucrt)",
     "platform": "x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "96c53b31c0365558712b145a14ee83c3721b02f788b80dc73d32288a879cbf65",
+    "capabilities": "9bc5da8a4ac44b34005114f6c44a113110b056b04e755d492a6ceba8c011ec96",
     "surface": "3a2af094ee0274c49ca7bb2c90ce12a2e179ea986b01ee9c69b2c60e89ef7c8e",
-    "foundation": "694cf3c39a9f0dc8e1234bb1a9e453806a533657d434f3d805be4e5b6d73133d",
-    "oracleV2": "f671d738ab52d9e8db409df9e77194cf3f13621e9e27776acc58ef32cd1ec2ac",
+    "foundation": "7b30c2fcf48b22cad30df4e8f2ee4a92489873f8ad4211bd1c6798636a0f03ee",
+    "oracleV2": "e28c50846679b4b92fc136459b725df7cd1118ee6591b6cb670ad6d0bcdeb53e",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
   },
@@ -44,17 +44,17 @@
     "Completion is projected from reviewed candidate reports. Adaptation prose alone cannot exclude browser-meaningful behavior."
   ],
   "totals": {
-    "callableBindings": 2668,
+    "callableBindings": 2667,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
     "registeredBindings": 1421,
-    "qualifiedOverlaps": 1278,
-    "registeredOutsideExportSnapshot": 143,
+    "qualifiedOverlaps": 1279,
+    "registeredOutsideExportSnapshot": 142,
     "classifiedBindings": 1358,
-    "classificationPendingBindings": 1310,
+    "classificationPendingBindings": 1309,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
-    "incompleteBindings": 2668,
+    "incompleteBindings": 2667,
     "incompleteDomains": 13
   },
   "domains": [
@@ -7176,17 +7176,6 @@
       "completion": "incomplete"
     },
     {
-      "binding": "base::as.dendrogram.hclust",
-      "reference": null,
-      "runtime": {
-        "compatibility": "behavioral"
-      },
-      "classification": {
-        "status": "pending"
-      },
-      "completion": "incomplete"
-    },
-    {
       "binding": "base::as.difftime",
       "reference": {
         "type": "closure",
@@ -8258,7 +8247,9 @@
         "type": "closure",
         "formals": ["object", "flag", "complete"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -32637,17 +32628,6 @@
       ]
     },
     {
-      "binding": "methods::asS4",
-      "reference": null,
-      "runtime": {
-        "compatibility": "behavioral"
-      },
-      "classification": {
-        "status": "pending"
-      },
-      "completion": "incomplete"
-    },
-    {
       "binding": "methods::assignClassDef",
       "reference": {
         "type": "closure",
@@ -36958,6 +36938,17 @@
         "type": "closure",
         "formals": ["object", "..."]
       },
+      "runtime": {
+        "compatibility": "behavioral"
+      },
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "stats::as.dendrogram.hclust",
+      "reference": null,
       "runtime": {
         "compatibility": "behavioral"
       },

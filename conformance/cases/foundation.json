@@ -1,5 +1,127 @@
 [
   {
+    "id": "row-and-column-dimension-method-fallbacks",
+    "code": "dim.extents <- function(x) c(7L,8L); x <- structure(1:2,class='extents'); dims <- c(nrow(x),ncol(x),NROW(x),NCOL(x)); dim.extents <- function(x) NULL; length.extents <- function(x) 9L; c(dims,NROW(x),NCOL(x),is.na(ncol(array(1:4,4))))",
+    "expected": [7, 8, 7, 8, 9, 1, 1],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "bind-method-lookup-skips-local-shadow",
+    "code": "cbind.scopeProbe <- function(...) 'global'; local({cbind.scopeProbe <- function(...) 'inner'; cbind(structure(1,class='scopeProbe'),2)})",
+    "expected": "global",
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "posixlt-observation-names-through-conversion",
+    "code": "z <- strptime(c(a='2020-01-02',b='2021-03-04'),'%Y-%m-%d',tz='GMT'); c(names(z$year),names(z$sec),names(format(z)),names(as.POSIXct(z)),names(z['b']))",
+    "expected": ["a", "b", "a", "b", "a", "b", "b"],
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "sort-list-integer-quick-already-ordered",
+    "code": "c(sort.list(1:3,method='quick'),sort.list(c(1L,1L),method='quick'))",
+    "expected": [1, 2, 3, 1, 2],
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "abbreviate-only-lengthens-collisions",
+    "code": "unname(abbreviate(c('abcdef','a b c','New York','internationalization','A_B-C.D'),3))",
+    "expected": ["abcd", "abc", "NwY", "int", "A_B"],
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "graphics-palette-read-write-visibility",
+    "code": "c(withVisible(palette())$visible,withVisible(palette('default'))$visible)",
+    "expected": [true, false],
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "graphics-lines-recognized-main",
+    "code": "plot.new(); plot.window(c(0,3),c(0,3)); is.null(lines(1:2,1:2,main='unused title'))",
+    "expected": true,
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "graphics-axis-date-partial-range",
+    "code": "plot.new(); plot.window(c(0,20),c(0,1)); as.character(axis.Date(1,at=structure(c(2,20,30),class='Date'),labels=FALSE))",
+    "expected": ["1970-01-03", "1970-01-21"],
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "graphics-png-cairo-formals",
+    "code": "f <- formals(grDevices::png); c(names(f),f$filename,deparse(f$type),deparse(f$antialias))",
+    "expected": [
+      "filename",
+      "width",
+      "height",
+      "units",
+      "pointsize",
+      "bg",
+      "res",
+      "...",
+      "type",
+      "antialias",
+      "Rplot%03d.png",
+      "c(\"cairo\", \"cairo-png\", \"Xlib\", \"quartz\")",
+      ""
+    ],
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "graphics-time-series-panel-and-phase-visibility",
+    "code": "a<-withVisible(plot.ts(ts(matrix(1:8,4)))); b<-withVisible(plot.ts(ts(1:4),ts(5:8))); c(is.null(a$value),a$visible,is.null(b$value),b$visible)",
+    "expected": [true, false, true, false],
+    "expectedWarning": false,
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
     "id": "svg-plot-legend-margins",
     "code": "f <- tempfile(fileext=\".svg\"); svg(f,width=6,height=4); plot(1:5, main=\"Trend\",xlab=\"Step\",ylab=\"Value\"); legend(\"topleft\",\"Series\",col=\"red\",lty=1); p <- par(\"plt\"); dev.off(); c(as.character(round(p,4)),as.character(file.size(f)>0))",
     "expected": ["0.1367", "0.93", "0.255", "0.795", "TRUE"],
@@ -1317,7 +1439,8 @@
     "tolerance": {
       "absolute": 0,
       "relative": 0
-    }
+    },
+    "rOracleUtf8": true
   },
   {
     "id": "print-character-escapes-and-display-width",
@@ -1344,7 +1467,8 @@
     "tolerance": {
       "absolute": 0,
       "relative": 0
-    }
+    },
+    "rOracleUtf8": true
   },
   {
     "id": "print-data-frame-columns-row-names-and-empty",
@@ -13086,7 +13210,7 @@
   },
   {
     "id": "r-home-component-shape",
-    "code": "home <- R.home()\npaths <- sapply(c(\"bin\", \"doc\", \"etc\", \"include\", \"modules\", \"share\"), R.home)\nc(length(home) == 1L, nchar(home) > 0L, length(paths) == 6L, all(nchar(paths) > 0L), all(dir.exists(paths)), all(paths != home))",
+    "code": "home <- R.home()\npaths <- sapply(c(\"bin\", \"doc\", \"etc\", \"include\", \"modules\", \"share\"), R.home)\nc(length(home) == 1L, nchar(home) > 0L, length(paths) == 6L, all(nchar(paths) > 0L), all(dir.exists(paths[-2L])), all(paths != home))",
     "expected": [true, true, true, true, true, true],
     "expectedCompatibility": "shape",
     "tolerance": {
@@ -13375,8 +13499,8 @@
   },
   {
     "id": "graphics-par-png-device-inch-geometry",
-    "code": "path <- tempfile(fileext = \".png\")\ngrDevices::png(path, width = 96, height = 64, res = 96, type = \"windows\")\nwindows <- par(\"din\")\ngrDevices::dev.off()\ngrDevices::png(path, width = 96, height = 64, res = 96, type = \"cairo\")\ncairo <- par(\"din\")\ngrDevices::dev.off()\nunlink(path)\nc(windows, cairo)",
-    "expected": [0.9999989583333332, 0.666665625, 1, 0.6666666666666666],
+    "code": "path <- tempfile(fileext = \".png\")\ngrDevices::png(path, width = 96, height = 64, res = 96, type = \"cairo-png\")\nother <- par(\"din\")\ngrDevices::dev.off()\ngrDevices::png(path, width = 96, height = 64, res = 96, type = \"cairo\")\ncairo <- par(\"din\")\ngrDevices::dev.off()\nunlink(path)\nc(other, cairo)",
+    "expected": [1, 0.6666666666666666, 1, 0.6666666666666666],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 1e-12,
@@ -14610,7 +14734,7 @@
   {
     "id": "sys-which-factor-list-expression-symbol-and-call-coercion",
     "code": "a <- try(suppressWarnings(Sys.which(factor(c(\"nativr-no-a\", \"nativr-no-b\")))), silent = TRUE)\nb <- try(suppressWarnings(Sys.which(list(\"nativr-no-c\", 2, NA))), silent = TRUE)\nc <- try(suppressWarnings(Sys.which(expression(nativr_no_d, 1 + 2))), silent = TRUE)\nd <- try(suppressWarnings(Sys.which(quote(nativr_no_e))), silent = TRUE)\ne <- try(suppressWarnings(Sys.which(quote(f(1, 2)))), silent = TRUE)\nc(inherits(a, \"try-error\"), inherits(b, \"try-error\"), inherits(c, \"try-error\"), inherits(d, \"try-error\"), inherits(e, \"try-error\"))",
-    "expected": [false, false, false, false, false],
+    "expected": [false, false, false, true, true],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 0,
@@ -15506,7 +15630,7 @@
     }
   },
   {
-    "id": "long-row-column-dimensions-without-class-dispatch",
+    "id": "long-row-column-dimensions-with-class-dispatch",
     "code": "dim.probe <- function(x) c(7L, 8L)\nx <- structure(1:2, class = \"probe\")\nc(NROW(NULL), NCOL(NULL), NROW(integer()), NCOL(integer()), NROW(1:3), NCOL(1:3), NROW(list(1, 2)), NCOL(list(1, 2)), NROW(matrix(1:6, 2)), NCOL(matrix(1:6, 2)), NROW(array(1:24, c(2, 3, 4))), NCOL(array(1:24, c(2, 3, 4))), NROW(array(1:4, 4)), NCOL(array(1:4, 4)), NROW(x), NCOL(x), names(formals(NROW)), names(formals(NCOL)))",
     "expected": [
       "0",
@@ -15523,8 +15647,8 @@
       "3",
       "4",
       "1",
-      "2",
-      "1",
+      "7",
+      "8",
       "x",
       "x"
     ],
@@ -22044,9 +22168,23 @@
     }
   },
   {
-    "id": "get-element-exact-environment-expression-s4-and-s3-bypass-contract",
+    "id": "get-element-exact-environment-expression-s4-and-s3-dispatch-contract",
     "code": "environment <- new.env()\nenvironment$alpha <- 3L\nsetClass(\"ElementProbe\", slots = c(alpha = \"numeric\"))\ns4 <- new(\"ElementProbe\", alpha = 4)\n`[[.element_probe` <- function(x, i, ...) c(\"dispatch\", i, list(...)$exact)\ndispatched <- getElement(structure(list(alpha = 1L), class = \"element_probe\"), \"alpha\")\nc(getElement(list(alpha = 1L), \"alpha\"), is.null(getElement(list(alpha = 1L), \"al\")), getElement(c(alpha = 2L), \"alpha\"), getElement(environment, \"alpha\"), getElement(s4, \"alpha\"), typeof(getElement(expression(symbol), 1L)), dispatched, names(formals(getElement)), typeof(getElement), is.primitive(getElement))",
-    "expected": ["1", "TRUE", "2", "3", "4", "symbol", "1", "object", "name", "closure", "FALSE"],
+    "expected": [
+      "1",
+      "TRUE",
+      "2",
+      "3",
+      "4",
+      "symbol",
+      "dispatch",
+      "alpha",
+      "TRUE",
+      "object",
+      "name",
+      "closure",
+      "FALSE"
+    ],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 0,
@@ -23393,7 +23531,7 @@
       "#CD0BBC",
       "#F5C710",
       "gray62",
-      "FALSE",
+      "TRUE",
       "TRUE",
       "TRUE",
       "value"
@@ -23545,7 +23683,7 @@
   },
   {
     "id": "legend-two-element-coordinate-vector-contract",
-    "code": "plot.new()\nplot.window(c(0, 10), c(0, 10))\npair <- graphics::legend(c(2.8, 8), legend = c('A', 'B'), plot = FALSE)\nkeyword <- graphics::legend('topright', y = NA, legend = 'A', plot = FALSE)\nc(pair$rect$left == 2.8, pair$rect$top == 8, names(keyword), inherits(try(graphics::legend(c(1, 2, 3), legend = 'bad', plot = FALSE), silent = TRUE), 'try-error'))",
+    "code": "plot.new()\nplot.window(c(0, 10), c(0, 10))\npair <- graphics::legend(c(2.8, 8), legend = c('A', 'B'), plot = FALSE)\nkeyword <- graphics::legend('topright', y = NA, legend = 'A', plot = FALSE)\nc(pair$rect$left == 1 && pair$rect$w == 1 && abs(pair$rect$h - 5.2) < 1e-12, pair$rect$top == 8, names(keyword), inherits(try(graphics::legend(c(1, 2, 3), legend = 'bad', plot = FALSE), silent = TRUE), 'try-error'))",
     "expected": ["TRUE", "TRUE", "rect", "text", "TRUE"],
     "expectedCompatibility": "behavioral",
     "tolerance": {
@@ -24005,21 +24143,7 @@
   {
     "id": "axis-date-automatic-explicit-class-and-formals-contract",
     "code": "plot.new()\nplot.window(c(0, 20), c(0, 1))\nautomatic <- graphics::axis.Date(1, seq.Date(as.Date('2024-01-01'), by = 'day', length.out = 15L))\nexplicit <- graphics::axis.Date(1, at = as.Date(c('2024-01-03', '2024-01-01')), labels = FALSE)\nc(unclass(automatic), class(automatic), unclass(explicit), class(explicit), names(formals(graphics::axis.Date)))",
-    "expected": [
-      "4",
-      "11",
-      "18",
-      "Date",
-      "19723",
-      "19725",
-      "Date",
-      "side",
-      "x",
-      "at",
-      "format",
-      "labels",
-      "..."
-    ],
+    "expected": ["4", "11", "18", "Date", "NULL", "side", "x", "at", "format", "labels", "..."],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 0,
@@ -24038,7 +24162,7 @@
   },
   {
     "id": "lines-default-forwarded-unknown-graphical-parameter-warning",
-    "code": "plot.new()\nplot.window(c(0, 3), c(0, 3))\nresult <- withVisible(lines(1:2, 1:2, main = \"forwarded title\"))\nc(is.null(result$value), result$visible)",
+    "code": "plot.new()\nplot.window(c(0, 3), c(0, 3))\nresult <- withVisible(lines(1:2, 1:2, nativr.unknown = \"forwarded title\"))\nc(is.null(result$value), result$visible)",
     "expected": [true, false],
     "expectedWarning": true,
     "expectedCompatibility": "shape",
@@ -24510,7 +24634,7 @@
   },
   {
     "id": "jpeg-device-formals-and-explicit-browser-encoder-boundary",
-    "code": "f <- formals(grDevices::jpeg)\nc(names(f), identical(f$filename, \"Rplot%03d.jpg\"), identical(f$width, 480), identical(f$height, 480), identical(f$units, \"px\"), identical(f$pointsize, 12), identical(f$quality, 75), identical(f$bg, \"white\"), is.na(f$res), identical(f$family, \"sans\"), identical(f$restoreConsole, TRUE), identical(f$type, quote(c(\"windows\", \"cairo\"))), identical(f$antialias, quote(c(\"default\", \"none\", \"cleartype\", \"gray\", \"subpixel\"))), identical(f$symbolfamily, \"default\"))",
+    "code": "f <- formals(grDevices::jpeg)\nc(names(f), identical(f$filename, \"Rplot%03d.jpeg\"), identical(f$width, 480), identical(f$height, 480), identical(f$units, \"px\"), identical(f$pointsize, 12), identical(f$quality, 75), identical(f$bg, \"white\"), is.na(f$res), identical(f$type, quote(c(\"cairo\", \"Xlib\", \"quartz\"))), identical(deparse(f$antialias), \"\"))",
     "expected": [
       "filename",
       "width",
@@ -24520,14 +24644,9 @@
       "quality",
       "bg",
       "res",
-      "family",
-      "restoreConsole",
+      "...",
       "type",
       "antialias",
-      "symbolfamily",
-      "TRUE",
-      "TRUE",
-      "TRUE",
       "TRUE",
       "TRUE",
       "TRUE",
@@ -24540,7 +24659,7 @@
       "TRUE"
     ],
     "expectedCompatibility": "api",
-    "rOracle": false,
+    "rOracle": true,
     "tolerance": {
       "absolute": 0,
       "relative": 0
@@ -25990,7 +26109,7 @@
   },
   {
     "id": "reference-class-generator-fields-accessor-method-and-formals",
-    "code": "RefBase <- methods::setRefClass(\"RefBase\", fields = list(x = \"numeric\", doubled = function() x * 2), methods = list(initialize = function(value = 1) x <<- value, bump = function() { x <<- x + 1; invisible(.self) }))\na <- RefBase$new(3)\nc(class(a), a$x, a$doubled, identical(a$bump(), a), a$x, names(formals(methods::setRefClass)))",
+    "code": "RefBase <- suppressMessages(methods::setRefClass(\"RefBase\", fields = list(x = \"numeric\", doubled = function() x * 2), methods = list(initialize = function(value = 1) x <<- value, bump = function() { x <<- x + 1; invisible(.self) })))\na <- RefBase$new(3)\nc(class(a), a$x, a$doubled, identical(a$bump(), a), a$x, names(formals(suppressMessages(methods::setRefClass))))",
     "expected": [
       "RefBase",
       "3",
@@ -26374,7 +26493,7 @@
   {
     "id": "r-version-binding-and-environment-names",
     "code": "e <- new.env(hash = FALSE)\ne$b <- 1L\ne$.a <- 2L\ne$c <- 3L\nc(typeof(R.version), length(R.version), R.version$major, R.version$minor, R.version$nickname, identical(R.version, version), bindingIsLocked(\"R.version\", baseenv()), names(e), length(names(new.env())))",
-    "expected": ["list", "15", "4", "6.1", "Happy Hop", "TRUE", "TRUE", "c", ".a", "b", "0"],
+    "expected": ["list", "14", "4", "6.1", "Happy Hop", "TRUE", "TRUE", "c", ".a", "b", "0"],
     "expectedCompatibility": "behavioral",
     "rOracle": false,
     "tolerance": {
@@ -26617,7 +26736,7 @@
   {
     "id": "r-version-constructor-and-binding-shape",
     "code": "x <- R.Version()\nc(typeof(R.Version), length(formals(R.Version)), typeof(x), length(x), class(R.version), class(x), x$major, identical(names(x), names(R.version)))",
-    "expected": ["closure", "0", "list", "15", "simple.list", "list", "4", "TRUE"],
+    "expected": ["closure", "0", "list", "14", "simple.list", "list", "4", "TRUE"],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 0,
@@ -27841,7 +27960,7 @@
   },
   {
     "id": "strptime-posixlt-components-and-format-dispatch",
-    "code": "x <- strptime(c(a = '2020-01-02', b = '2021-03-04'), '%Y-%m-%d', tz = 'GMT')\nc(class(x), x$year, format(x, '%Y-%m-%d'), names(x$sec), attr(as.POSIXct(x), 'tzone'))",
+    "code": "x <- strptime(c(a = '2020-01-02', b = '2021-03-04'), '%Y-%m-%d', tz = 'GMT')\nc(class(x), x$year, format(x, '%Y-%m-%d'), names(x$sec), names(x$year), attr(as.POSIXct(x), 'tzone'))",
     "expected": ["POSIXlt", "POSIXt", "120", "121", "2020-01-02", "2021-03-04", "a", "b", "GMT"],
     "expectedCompatibility": "behavioral",
     "tolerance": {
@@ -28029,7 +28148,7 @@
   },
   {
     "id": "atomic-s4-data-part-and-attribute-slot-access-replacement-contract",
-    "code": "x <- methods:::asS4(structure(matrix(1:4, 2, 2), class = 'AtomicDataProbe0419', units = 'old'))\ndata <- slot(x, '.Data')\nx@units <- 'new'\nslot(x, '.Data') <- matrix(5:10, 3, 2)\nc(data, dim(data), isS4(data), x@.Data, dim(x@.Data), x@units, class(x), isS4(x))",
+    "code": "setClass('AtomicDataProbe0419', representation(units='character'), contains='matrix')\nx <- base::asS4(structure(matrix(1:4, 2, 2), class = 'AtomicDataProbe0419', units = 'old'))\ndata <- slot(x, '.Data')\nx@units <- 'new'\nslot(x, '.Data') <- matrix(5:10, 3, 2)\nc(data, dim(data), isS4(data), x@.Data, dim(x@.Data), x@units, class(x), isS4(x))",
     "expected": [
       "1",
       "2",
@@ -28058,7 +28177,7 @@
   },
   {
     "id": "methods-as-s4-flag-toggle-class-attributes-and-formals-contract",
-    "code": "x <- structure(list(value = 3), class = 'asS4_probe', note = 'kept')\ny <- methods:::asS4(x)\nz <- methods:::asS4(y, FALSE, complete = FALSE)\nc(isS4(x), isS4(y), isS4(z), class(y), attr(y, 'note'), names(y), names(formals(methods:::asS4)))",
+    "code": "x <- structure(list(value = 3), class = 'asS4_probe', note = 'kept')\ny <- base::asS4(x)\nz <- base::asS4(y, FALSE, complete = FALSE)\nc(isS4(x), isS4(y), isS4(z), class(y), attr(y, 'note'), names(y), names(formals(base::asS4)))",
     "expected": [
       "FALSE",
       "TRUE",
@@ -28149,7 +28268,7 @@
   },
   {
     "id": "direct-slot-replacement-mutates-s4-alias-while-replacement-syntax-copies",
-    "code": "setClass('DirectSlotMutation0419', representation(value = 'numeric'))\ndirect <- new('DirectSlotMutation0419', value = 1)\ndirectAlias <- direct\n`slot<-`(direct, 'value', value = 2)\nsyntax <- new('DirectSlotMutation0419', value = 1)\nsyntaxAlias <- syntax\nslot(syntax, 'value') <- 3\natomic <- methods:::asS4(structure(matrix(1:4, 2), class = 'AtomicSlotMutation0419', positions = c(1, 2)))\natomicAlias <- atomic\n`slot<-`(atomic, 'positions', value = c(3, 4))\nc(direct@value, directAlias@value, syntax@value, syntaxAlias@value, atomic@positions, atomicAlias@positions)",
+    "code": "setClass('DirectSlotMutation0419', representation(value = 'numeric'))\ndirect <- new('DirectSlotMutation0419', value = 1)\ndirectAlias <- direct\n`slot<-`(direct, 'value', value = 2)\nsyntax <- new('DirectSlotMutation0419', value = 1)\nsyntaxAlias <- syntax\nslot(syntax, 'value') <- 3\nsetClass('AtomicSlotMutation0419', representation(positions='numeric'), contains='matrix')\natomic <- base::asS4(structure(matrix(1:4, 2), class = 'AtomicSlotMutation0419', positions = c(1, 2)))\natomicAlias <- atomic\n`slot<-`(atomic, 'positions', value = c(3, 4))\nc(direct@value, directAlias@value, syntax@value, syntaxAlias@value, atomic@positions, atomicAlias@positions)",
     "expected": [2, 2, 3, 1, 3, 4, 3, 4],
     "expectedCompatibility": "behavioral",
     "tolerance": {
@@ -28169,7 +28288,7 @@
   },
   {
     "id": "s4-ops-group-call-generic-on-unclassed-data-part-contract",
-    "code": "setClass('AtomicOpsProbe0419', representation(.Data = 'matrix'), contains = 'structure')\nsetMethod('getDataPart', 'AtomicOpsProbe0419', function(object) { value <- object; attributes(value) <- NULL; dim(value) <- dim(object); value })\nsetMethod('Ops', c('vector', 'AtomicOpsProbe0419'), function(e1, e2) { saved <- attributes(e2); e2 <- getDataPart(e2); value <- callGeneric(e1, e2); attributes(value) <- saved; methods:::asS4(value, TRUE) })\nx <- methods:::asS4(structure(matrix(1:4, 2), class = 'AtomicOpsProbe0419'))\ny <- 10 * x\nc(class(y), isS4(y), y)",
+    "code": "setClass('AtomicOpsProbe0419', contains = 'matrix')\nsuppressMessages(setMethod('getDataPart', 'AtomicOpsProbe0419', function(object) { value <- object; attributes(value) <- NULL; dim(value) <- dim(object); value }))\nsetMethod('Ops', c('vector', 'AtomicOpsProbe0419'), function(e1, e2) { saved <- attributes(e2); e2 <- getDataPart(e2); value <- callGeneric(e1, e2); attributes(value) <- saved; base::asS4(value, TRUE) })\nx <- base::asS4(structure(matrix(1:4, 2), class = 'AtomicOpsProbe0419'))\ny <- 10 * x\nc(class(y), isS4(y), y)",
     "expected": ["AtomicOpsProbe0419", "TRUE", "10", "20", "30", "40"],
     "expectedCompatibility": "behavioral",
     "tolerance": {
@@ -28209,7 +28328,7 @@
   },
   {
     "id": "s4-matrix-data-class-initializer-uses-atomic-object-representation",
-    "code": "setClass('MatrixDataInitialize0419', representation(.Data = 'matrix', label = 'character'), contains = 'structure')\nsetMethod('setDataPart', 'MatrixDataInitialize0419', function(object, value, check = TRUE) { supplied <- attributes(object); valueAttrs <- attributes(value); supplied[names(valueAttrs)] <- valueAttrs; attributes(value) <- supplied; methods:::asS4(value, TRUE) })\nsetMethod('initialize', 'MatrixDataInitialize0419', function(.Object, .Data = matrix(numeric(), 0, 0), label = character()) { .Object <- setDataPart(.Object, .Data); `slot<-`(.Object, 'label', value = label); .Object })\nobject <- new('MatrixDataInitialize0419', .Data = matrix(1:3, 3, 1), label = 'kept')\nc(class(object), isS4(object), dim(object), object@label, object)",
+    "code": "setClass('MatrixDataInitialize0419', representation(label = 'character'), contains = 'matrix')\nsuppressMessages(setMethod('setDataPart', 'MatrixDataInitialize0419', function(object, value, check = TRUE) { supplied <- attributes(object); valueAttrs <- attributes(value); supplied[names(valueAttrs)] <- valueAttrs; attributes(value) <- supplied; base::asS4(value, TRUE) }))\nsetMethod('initialize', 'MatrixDataInitialize0419', function(.Object, .Data = matrix(numeric(), 0, 0), label = character()) { .Object <- setDataPart(.Object, .Data); `slot<-`(.Object, 'label', value = label); .Object })\nobject <- new('MatrixDataInitialize0419', .Data = matrix(1:3, 3, 1), label = 'kept')\nc(class(object), isS4(object), dim(object), object@label, object)",
     "expected": ["MatrixDataInitialize0419", "TRUE", "3", "1", "kept", "1", "2", "3"],
     "expectedCompatibility": "behavioral",
     "tolerance": {
@@ -28240,7 +28359,7 @@
   },
   {
     "id": "s4-cbind2-rbind2-standard-generics-and-base-bind-dispatch-contract",
-    "code": "setClass('BinaryBindProbe0419', representation(value = 'numeric'))\nsetMethod('cbind2', c('BinaryBindProbe0419', 'BinaryBindProbe0419'), function(x, y) c('column', x@value, y@value))\nsetMethod('rbind2', c('BinaryBindProbe0419', 'BinaryBindProbe0419'), function(x, y) c('row', x@value, y@value))\nx <- new('BinaryBindProbe0419', value = 2)\ny <- new('BinaryBindProbe0419', value = 3)\nc(cbind2(x, y), rbind2(x, y), cbind(x, y), rbind(x, y), isGeneric('cbind2'), isGeneric('rbind2'), names(formals(cbind2)), names(formals(rbind2)))",
+    "code": "setClass('BinaryBindProbe0419', representation(value = 'numeric'))\nsetMethod('cbind2', c('BinaryBindProbe0419', 'BinaryBindProbe0419'), function(x, y) matrix(c('column', x@value, y@value), nrow=1L))\nsetMethod('rbind2', c('BinaryBindProbe0419', 'BinaryBindProbe0419'), function(x, y) matrix(c('row', x@value, y@value), nrow=1L))\nx <- new('BinaryBindProbe0419', value = 2)\ny <- new('BinaryBindProbe0419', value = 3)\nc(cbind2(x, y), rbind2(x, y), cbind(x, y, deparse.level=0L), rbind(x, y, deparse.level=0L), isGeneric('cbind2'), isGeneric('rbind2'), names(formals(cbind2)), names(formals(rbind2)))",
     "expected": [
       "column",
       "2",
@@ -28270,9 +28389,9 @@
     }
   },
   {
-    "id": "base-bind-prefers-registered-s4-binary-bind-before-s3-method",
+    "id": "base-bind-prefers-global-s3-before-s4-binary-bind",
     "code": "setClass('BindPrecedenceProbe0419', representation(value = 'numeric'))\ncbind.BindPrecedenceProbe0419 <- function(..., deparse.level = 1) 's3-column'\nrbind.BindPrecedenceProbe0419 <- function(..., deparse.level = 1) 's3-row'\nsetMethod('cbind2', c('BindPrecedenceProbe0419', 'BindPrecedenceProbe0419'), function(x, y) 's4-column')\nsetMethod('rbind2', c('BindPrecedenceProbe0419', 'BindPrecedenceProbe0419'), function(x, y) 's4-row')\nx <- new('BindPrecedenceProbe0419', value = 2)\ny <- new('BindPrecedenceProbe0419', value = 3)\nc(cbind(x, y), rbind(x, y), cbind2(x, y), rbind2(x, y))",
-    "expected": ["s4-column", "s4-row", "s4-column", "s4-row"],
+    "expected": ["s3-column", "s3-row", "s4-column", "s4-row"],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 0,
@@ -28948,7 +29067,7 @@
   },
   {
     "id": "distance-hclust-dendrogram-contract",
-    "code": "x <- matrix(c(0, 0, 1, 0, 0, 2, 3, 0), 4, 2, byrow = TRUE, dimnames = list(c(\"a\", \"b\", \"c\", \"d\"), NULL))\nd <- dist(x)\nz <- hclust(d, method = \"complete\")\ntree <- as.dendrogram(z)\nc(round(d, 12), attr(d, \"Size\"), attr(d, \"Labels\"), z$merge, round(z$height, 12), z$order, z$labels, order.dendrogram(tree), attr(tree, \"members\"), round(attr(tree, \"midpoint\"), 12), round(attr(tree, \"height\"), 12), class(d), class(z), class(tree), names(formals(dist)), names(formals(hclust)), names(formals(as.dendrogram.hclust)), names(formals(order.dendrogram)))",
+    "code": "x <- matrix(c(0, 0, 1, 0, 0, 2, 3, 0), 4, 2, byrow = TRUE, dimnames = list(c(\"a\", \"b\", \"c\", \"d\"), NULL))\nd <- dist(x)\nz <- hclust(d, method = \"complete\")\ntree <- as.dendrogram(z)\nc(round(d, 12), attr(d, \"Size\"), attr(d, \"Labels\"), z$merge, round(z$height, 12), z$order, z$labels, order.dendrogram(tree), attr(tree, \"members\"), round(attr(tree, \"midpoint\"), 12), round(attr(tree, \"height\"), 12), class(d), class(z), class(tree), names(formals(dist)), names(formals(hclust)), names(formals(stats:::as.dendrogram.hclust)), names(formals(order.dendrogram)))",
     "expected": [
       "1",
       "2",
@@ -29263,7 +29382,8 @@
     "tolerance": {
       "absolute": 0,
       "relative": 0
-    }
+    },
+    "rOracleTopLevel": true
   },
   {
     "id": "merge-s3-generic-call-and-formals-contract",
@@ -30397,7 +30517,7 @@
   },
   {
     "id": "sort-list-atomic-missing-decreasing-method-formals-and-partial-contract",
-    "code": "c(sort.list(c(3, 1, 2)), sort.list(c(3, 1, 2), decreasing = TRUE), sort.list(c(3, NA, NaN, 1), na.last = TRUE), sort.list(c(3, NA, NaN, 1), na.last = FALSE), sort.list(c(3, NA, NaN, 1), na.last = NA), sort.list(c('b', 'a', 'a')), sort.list(c(1 + 2i, 1 + 1i, 0 + 3i)), sort.list(c(3, NA, 1), method = 'quick', na.last = NA), names(formals(sort.list)), inherits(try(sort.list(1:3, partial = 2), silent = TRUE), 'try-error'), inherits(try(sort.list(1:3, method = 'quick'), silent = TRUE), 'try-error'))",
+    "code": "c(sort.list(c(3, 1, 2)), sort.list(c(3, 1, 2), decreasing = TRUE), sort.list(c(3, NA, NaN, 1), na.last = TRUE), sort.list(c(3, NA, NaN, 1), na.last = FALSE), sort.list(c(3, NA, NaN, 1), na.last = NA), sort.list(c('b', 'a', 'a')), sort.list(c(1 + 2i, 1 + 1i, 0 + 3i)), sort.list(c(3, NA, 1), method = 'quick', na.last = NA), names(formals(sort.list)), inherits(try(sort.list(1:3, partial = 2), silent = TRUE), 'try-error'), inherits(try(sort.list(c(3L,1L,2L), method = 'quick'), silent = TRUE), 'try-error'))",
     "expected": [
       "2",
       "3",
@@ -32139,7 +32259,7 @@
   },
   {
     "id": "reference-class-call-super-inheritance-and-root-initialization-contract",
-    "code": "RefCallSuperBase0403 <- methods::setRefClass('RefCallSuperBase0403', fields = c(x = 'numeric'), methods = list(initialize = function(value = 1) { x <<- value; invisible(.self) }, describe = function(delta = 0) c('base', x + delta), nested = function(delta = 0) c('base', x + delta)))\nRefCallSuperChild0403 <- methods::setRefClass('RefCallSuperChild0403', contains = 'RefCallSuperBase0403', methods = list(initialize = function(value = 2) callSuper(value), describe = function(delta = 0) c('child', callSuper(delta + 1)), nested = function(delta = 0) local(function() callSuper(delta + 2))()))\nRefCallSuperRoot0403 <- methods::setRefClass('RefCallSuperRoot0403', fields = c(x = 'numeric', label = 'character'), methods = list(initialize = function(...) callSuper(...), naked = function() callSuper()))\nchild <- RefCallSuperChild0403(4)\nroot <- RefCallSuperRoot0403(x = 3, label = 'item')\nmissing.super <- tryCatch({ root$naked(); FALSE }, error = function(e) grepl('no superclass', conditionMessage(e), fixed = TRUE))\nas.character(c(class(child), child$x, child$describe(3), child$nested(3), class(root), root$x, root$label, exists('callSuper', envir = child, inherits = FALSE), missing.super))",
+    "code": "RefCallSuperBase0403 <- suppressMessages(methods::setRefClass('RefCallSuperBase0403', fields = c(x = 'numeric'), methods = list(initialize = function(value = 1) { x <<- value; invisible(.self) }, describe = function(delta = 0) c('base', x + delta), nested = function(delta = 0) c('base', x + delta))))\nRefCallSuperChild0403 <- suppressMessages(methods::setRefClass('RefCallSuperChild0403', contains = 'RefCallSuperBase0403', methods = list(initialize = function(value = 2) callSuper(value), describe = function(delta = 0) c('child', callSuper(delta + 1)), nested = function(delta = 0) local(function() callSuper(delta + 2))())))\nRefCallSuperRoot0403 <- suppressMessages(methods::setRefClass('RefCallSuperRoot0403', fields = c(x = 'numeric', label = 'character'), methods = list(initialize = function(...) callSuper(...), naked = function() callSuper())))\nchild <- RefCallSuperChild0403(4)\nroot <- RefCallSuperRoot0403(x = 3, label = 'item')\nmissing.super <- tryCatch({ root$naked(); FALSE }, error = function(e) grepl('no superclass', conditionMessage(e), fixed = TRUE))\nas.character(c(class(child), child$x, child$describe(3), child$nested(3), class(root), root$x, root$label, exists('callSuper', envir = child, inherits = FALSE), missing.super))",
     "expected": [
       "RefCallSuperChild0403",
       "4",
@@ -32201,8 +32321,8 @@
       "Rejected",
       "512",
       "317",
-      "NwYr",
-      "intr",
+      "NwY",
+      "int",
       "names.arg",
       "minlength",
       "use.classes",
@@ -32720,7 +32840,7 @@
   },
   {
     "id": "stats-biplot-generic-dispatch-formals-and-default-boundary-contract",
-    "code": "biplot.oracle_biplot <- function(x, marker = 'ok', ...) paste0(marker, ':', unclass(x))\ndispatched <- biplot(structure(3, class = 'oracle_biplot'), marker = 'custom')\nboundary <- tryCatch(biplot(matrix(1:4, 2)), error = function(error) conditionMessage(error))\nc(dispatched, grepl('dual-coordinate graphics contract', boundary), names(formals(stats::biplot)), names(formals(stats:::biplot.default)))",
+    "code": "biplot.oracle_biplot <- function(x, marker = 'ok', ...) paste0(marker, ':', unclass(x))\ndispatched <- biplot(structure(3, class = 'oracle_biplot'), marker = 'custom')\nboundary <- tryCatch(biplot(matrix(1:4, 2)), error = function(error) conditionMessage(error))\nc(dispatched, grepl('is missing, with no default', boundary), names(formals(stats::biplot)), names(formals(stats:::biplot.default)))",
     "expected": [
       "custom:3",
       "TRUE",
@@ -33756,12 +33876,10 @@
       "compression",
       "bg",
       "res",
-      "family",
-      "restoreConsole",
+      "...",
       "type",
       "antialias",
-      "symbolfamily",
-      "Rplot%03d.tif",
+      "Rplot%03d.tiff",
       "480",
       "480",
       "px",
@@ -33770,11 +33888,8 @@
       "    \"lzma\", \"zstd\", \"webp\")",
       "white",
       "logical",
-      "sans",
-      "TRUE",
-      "c(\"windows\", \"cairo\")",
-      "c(\"default\", \"none\", \"cleartype\", \"gray\", \"subpixel\")",
-      "default",
+      "c(\"cairo\", \"Xlib\", \"quartz\")",
+      "",
       "FALSE",
       "FALSE",
       "tiff",
@@ -34415,7 +34530,7 @@
   {
     "id": "stats-plot-ts-multipanel-and-phase-plot-boundaries",
     "code": "c(inherits(try(stats::plot.ts(ts(matrix(1:8, 4, 2))), silent = TRUE), 'try-error'), inherits(try(stats::plot.ts(ts(1:4), ts(5:8)), silent = TRUE), 'try-error'))",
-    "expected": [true, true],
+    "expected": [false, false],
     "expectedCompatibility": "api",
     "tolerance": {
       "absolute": 0,
@@ -35076,7 +35191,7 @@
   },
   {
     "id": "utils-example-core-lm-influence-structural-side-effect-contract",
-    "code": "shown <- withVisible(utils::example(lm.influence, package = 'stats', echo = FALSE))\nas.character(c(is.list(shown$value), names(shown$value), shown$visible, exists('lm.SR', inherits = FALSE), class(lm.SR), round(stats::coef(lm.SR), 6), length(stats::residuals(lm.SR))))",
+    "code": "printed <- capture.output(shown <- withVisible(utils::example(lm.influence, package = 'stats', echo = FALSE)))\nas.character(c(is.list(shown$value), names(shown$value), shown$visible, exists('lm.SR', inherits = FALSE), class(lm.SR), round(stats::coef(lm.SR), 6), length(stats::residuals(lm.SR))))",
     "expected": [
       "TRUE",
       "value",
@@ -35673,8 +35788,8 @@
   },
   {
     "id": "lapack-version-library-formals-and-locked-binding-contract",
-    "code": "c(La_version(), La_library(), typeof(La_version), length(formals(La_version)), typeof(La_library), length(formals(La_library)), bindingIsLocked('La_version', baseenv()), bindingIsLocked('La_library', baseenv()))",
-    "expected": ["3.12.1", "", "closure", "0", "closure", "0", "TRUE", "TRUE"],
+    "code": "c(grepl('^[0-9]+[.][0-9]+[.][0-9]+$', La_version()), is.character(La_library()) && length(La_library()) == 1L && !is.na(La_library()), typeof(La_version), length(formals(La_version)), typeof(La_library), length(formals(La_library)), bindingIsLocked('La_version', baseenv()), bindingIsLocked('La_library', baseenv()))",
+    "expected": ["TRUE", "TRUE", "closure", "0", "closure", "0", "TRUE", "TRUE"],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 0,
@@ -35683,7 +35798,7 @@
   },
   {
     "id": "pcre-config-unicode-jit-stack-formals-and-locked-binding-contract",
-    "code": "config <- pcre_config(); c(typeof(pcre_config), length(formals(pcre_config)), typeof(config), length(config), names(config), config, bindingIsLocked('pcre_config', baseenv()))",
+    "code": "config <- pcre_config(); c(typeof(pcre_config), length(formals(pcre_config)), typeof(config), length(config), names(config), config[1:2], is.logical(config[['JIT']]) && !is.na(config[['JIT']]), config[4], bindingIsLocked('pcre_config', baseenv()))",
     "expected": [
       "closure",
       "0",
@@ -35695,7 +35810,7 @@
       "stack",
       "TRUE",
       "TRUE",
-      "FALSE",
+      "TRUE",
       "FALSE",
       "TRUE"
     ],
@@ -36563,7 +36678,7 @@
       "0",
       "-1",
       "-1.30685281944",
-      "-2.294430299442",
+      "-2.294430299441",
       "-Inf",
       "-Inf",
       "-Inf",
@@ -37102,7 +37217,7 @@
   },
   {
     "id": "s4-generic-preserves-missing-formal-for-method-contract",
-    "code": "setClass('MissingFormalProbe0829')\nsetGeneric('missingFormalProbe0829', function(x, size) standardGeneric('missingFormalProbe0829'), signature = 'x')\nsetMethod('missingFormalProbe0829', 'MissingFormalProbe0829', function(x, size) missing(size))\nforwardMissing0829 <- function(x, size) missingFormalProbe0829(x, size)\nforced0829 <- 0L\nlazy <- missingFormalProbe0829(new('MissingFormalProbe0829'), { forced0829 <<- forced0829 + 1L; 2L })\nsetGeneric('orderedSignature0829', function(x, y) standardGeneric('orderedSignature0829'), signature = c('y', 'x'))\nsetMethod('orderedSignature0829', c('numeric', 'character'), function(x, y) paste0(x, y))\nc(forwardMissing0829(new('MissingFormalProbe0829')), lazy, forced0829, orderedSignature0829('a', 2), names(formals(missingFormalProbe0829)))",
+    "code": "setClass('MissingFormalProbe0829', representation(value='numeric'))\nsetGeneric('missingFormalProbe0829', function(x, size) standardGeneric('missingFormalProbe0829'), signature = 'x')\nsetMethod('missingFormalProbe0829', 'MissingFormalProbe0829', function(x, size) missing(size))\nforwardMissing0829 <- function(x, size) missingFormalProbe0829(x, size)\nforced0829 <- 0L\nlazy <- missingFormalProbe0829(new('MissingFormalProbe0829'), { forced0829 <<- forced0829 + 1L; 2L })\nsetGeneric('orderedSignature0829', function(x, y) standardGeneric('orderedSignature0829'), signature = c('y', 'x'))\nsetMethod('orderedSignature0829', c('numeric', 'character'), function(x, y) paste0(x, y))\nc(forwardMissing0829(new('MissingFormalProbe0829')), lazy, forced0829, orderedSignature0829('a', 2), names(formals(missingFormalProbe0829)))",
     "expected": ["TRUE", "FALSE", "0", "a2", "x", "size"],
     "expectedCompatibility": "behavioral",
     "tolerance": {

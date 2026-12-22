@@ -4,10 +4,46 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 21 December 2026. The source reports semantic profile **0.538.0** and targets
+Linux snapshot of 21 December 2026. The source reports semantic profile **0.539.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.539.0 on 21 December 2026
+
+The [contract](docs/compatibility-contract.md#oracle-and-runtime-alignment-in-profile-05390) records
+the live-oracle fixes and graphics boundaries. The model chunk preloads during startup. The
+foundation suite now exercises the source modules under Vitest as well as the built entry through
+`pnpm conformance`. Keep the two comparisons aligned through `scripts/lib/conformance-values.mjs`.
+Run both live oracle commands with the pinned Rscript. The two Unicode rendering fixtures also need
+the C.UTF-8 locale.
+
+### Verification of profile 0.539.0
+
+- `pnpm check` passed with 6,637 tests and 98 skips. Coverage passed the existing gates with 86.66%
+  lines, 85.34% statements, 92.25% functions and 73.58% branches. The coverage run used four workers
+  and a 60-second test timeout. The standard check used the repository defaults.
+- All 2,348 checked-in cases, 2,256 live GNU R 4.6.1 cases and 889 recursive comparisons passed. The
+  flat run also reports 69 browser-only cases separately. The site build and all 22 single-worker
+  Chromium and Firefox tests passed.
+- Worker entry gzip fell from 729.5 to 695.3 KiB. In a local Node 24 inline smoke measurement with
+  pinned assets, initialization took 1,701 ms for the first session and 905–1,016 ms across five
+  subsequent sessions. Fitting `lm(mpg ~ wt, mtcars)` took 9 ms then 2 ms. After disposal and forced
+  garbage collection, heap use was 18–19 MiB and process RSS ranged from 151 to 189 MiB. Browser
+  performance needs separate measurement.
+- The local evidence runner validated stable reports for abind (10/10 matches) and numDeriv (7/11
+  matches, two nonrepeatable observations). The first mismatch remains `tests/hessian01.R`. Run
+  evidence after the build finishes with no concurrent typecheck or build. Both source and dist
+  hashes are checked. This advisory run changes no package tiers.
+
+### Next steps for the preview
+
+1. Exercise data frame row names, merging, formatting and nested display against R.
+2. Extend rank tests, table edge cases, weighted likelihoods, root finding and special functions.
+3. Extend file-device logarithmic axes, clipping and display-list replay.
+4. Rerun the pinned package corpus and investigate the first differing numDeriv observations before
+   claiming any additional package tier. Keep the holdout separate.
+5. Verify the showcase, offline diagnostics and packed package before release qualification.
 
 ## Profile 0.538.0 on 21 December 2026
 

@@ -732,9 +732,6 @@ const REGISTERED_NAMESPACE_EXPORTS = new Map<string, ReadonlySet<string> | "all"
   ["tibble", new Set(["as_tibble", "tibble", "tribble"])],
 ]);
 
-const CORE_NAMESPACE_FULL_IMPORT_INTERNALS = new Map<string, readonly string[]>([
-  ["methods", Object.freeze(["asS4"])],
-]);
 const BASE_NAMESPACE_CONSTANTS = new Set([
   "pi",
   "letters",
@@ -5784,14 +5781,10 @@ export class Evaluator {
           context.checkpoint();
           const dependency = await this.#loadPackage(import_.package, false, context, libraryPaths);
           const exportedNames = await this.#namespaceExports(import_.package, context);
-          const names = import_.names ?? [
-            ...exportedNames,
-            ...(CORE_NAMESPACE_FULL_IMPORT_INTERNALS.get(import_.package) ?? []),
-          ];
+          const names = import_.names ?? exportedNames;
           context.allocate(names.length);
           for (const [index, importedName] of names.entries()) {
             if (import_.names === undefined && import_.except?.includes(importedName)) continue;
-            // Full imports may include unexported namespace internals (e.g. methods::asS4).
             const binding =
               import_.names === undefined || exportedNames.includes(importedName)
                 ? lookupBinding(dependency.namespace, importedName)

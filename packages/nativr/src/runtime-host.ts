@@ -47,6 +47,20 @@ export interface RuntimeHostAssets extends ParserAssets {
   readonly elementaryWasm?: string | URL;
 }
 
+// The pinned bootstrap is parsed once per grammar. Only immutable syntax is shared.
+// Each evaluator installs fresh closures in its own environments on creation and reset.
+let bootstrap:
+  { grammar: string; declarations: ReturnType<typeof compileBaseClosures> } | undefined;
+function bootstrapSyntax(parser: NativRParser, grammar: string, source: string) {
+  if (bootstrap?.grammar !== grammar) {
+    bootstrap = {
+      grammar,
+      declarations: compileBaseClosures((text) => parseProgram(parser, text), source),
+    };
+  }
+  return bootstrap.declarations;
+}
+
 /** Shared semantic host used unchanged by inline and Worker execution modes. */
 export class RuntimeHost {
   readonly #parser: NativRParser;
@@ -150,8 +164,9 @@ export class RuntimeHost {
           state.set(BOX_OPTIMIZATION_BACKEND_STATE_KEY, boxOptimizationBackend);
         },
         closurePackages,
-        baseClosures: compileBaseClosures(
-          (source) => parseProgram(parser, source),
+        baseClosures: bootstrapSyntax(
+          parser,
+          String(assets.rGrammarWasm),
           corePackages.baseClosureSource,
         ),
         initializeBaseEnvironment,

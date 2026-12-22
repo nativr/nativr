@@ -1430,7 +1430,6 @@ export function rVersionValue(): RList {
     ["platform", "wasm32-unknown-browser"],
     ["arch", "nativr"],
     ["os", "browser"],
-    ["crt", ""],
     ["system", "wasm32, browser"],
     ["status", ""],
     ["major", "4"],

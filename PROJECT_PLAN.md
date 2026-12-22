@@ -1,10 +1,10 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.538.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.539.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
-**Open** · 20390 outstanding checks. Counts include classification and seven separate dimensions per
+**Open** · 20382 outstanding checks. Counts include classification and seven separate dimensions per
 binding. They do not estimate effort.
 
 See [tracking rules](docs/completion.md) and [current handoff](HANDOFF.md). Run
@@ -18,7 +18,7 @@ dependency, gap and evidence reference.
 | M2 Reproduce the baseline           | Pending | 0 / 6                     |
 | M3 Qualify the developer preview    | Pending | 0 / 3                     |
 | M4 Close semantic domains           | Pending | 0 / 16                    |
-| M5 Cover every binding and export   | Pending | 1358 / 21555              |
+| M5 Cover every binding and export   | Pending | 1358 / 21547              |
 | M6 Run unchanged packages           | Pending | 0 / 32                    |
 | M7 Verify supported platforms       | Pending | 0 / 12                    |
 | M8 Qualify security and performance | Pending | 0 / 6                     |
@@ -89,7 +89,7 @@ dependency, gap and evidence reference.
 
 ## Explicit runtime limits
 
-The source scan found 398 explicit unsupported-feature sites. Review each group with
+The source scan found 396 explicit unsupported-feature sites. Review each group with
 `pnpm completion:report --json` for file locations. This scan supplements the contract audit.
 
 | Code             | Sites | State |
@@ -109,7 +109,7 @@ The source scan found 398 explicit unsupported-feature sites. Review each group 
 | M0/limit/NRU6168 | 1     | Ready |
 | M0/limit/NRU6183 | 1     | Ready |
 | M0/limit/NRU6209 | 2     | Ready |
-| M0/limit/NRU6206 | 14    | Ready |
+| M0/limit/NRU6206 | 12    | Ready |
 | M0/limit/NRU6197 | 14    | Ready |
 | M0/limit/NRU6201 | 7     | Ready |
 | M0/limit/NRU6203 | 4     | Ready |
@@ -208,7 +208,7 @@ The source scan found 398 explicit unsupported-feature sites. Review each group 
 
 ## Semantic coverage
 
-1310 unclassified bindings, 1247 reference bindings without exact registrations, 143 additional
+1309 unclassified bindings, 1246 reference bindings without exact registrations, 142 additional
 registrations. Review [binding declarations](compatibility/callable-domain-inventory.json) alongside
 run evidence. Assigned domains overlap.
 

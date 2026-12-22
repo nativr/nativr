@@ -5,11 +5,11 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.538.0",
-  "capabilityManifestHash": "198d414198816bd54066d9dd753b08715ca96618a8375fd285188ddd8222d3cd",
+  "semanticProfileVersion": "0.539.0",
+  "capabilityManifestHash": "600fb3f6435f7dc08a1799582bd8df4734904fcee8b858ba46429380feb5bfee",
   "evidence": {
-    "checkedInConformanceCases": 2338,
-    "liveREligibleCases": 2245,
+    "checkedInConformanceCases": 2348,
+    "liveREligibleCases": 2256,
     "packageLoaderCases": 23,
     "recursiveOracleV2Cases": 889,
     "recursiveBehaviorallyProvenBindings": 179,
@@ -1012,7 +1012,7 @@
         ]
       }
     ],
-    "recursiveEvidencedBindings": 701,
+    "recursiveEvidencedBindings": 702,
     "note": "Recursive binding counts include only explicit oracle-v2 associations to behavioral or numeric registry entries; name overlap remains inventory only."
   },
   "nameInventory": {
@@ -1023,18 +1023,18 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "d69b85669eabb8625c37906824382bab8388b4b2b8ee6358fab13943e47cd3d1",
-    "callableBindings": 2668,
+    "sha256": "fdc39e4686303fa7a9330cf88c74a03fff74556d7383cb8590198e0444f2c3af",
+    "callableBindings": 2667,
     "referenceCallableBindings": 2525,
     "referenceCallableNames": 2522,
     "registeredBindings": 1421,
-    "qualifiedOverlaps": 1278,
-    "registeredOutsideExportSnapshot": 143,
+    "qualifiedOverlaps": 1279,
+    "registeredOutsideExportSnapshot": 142,
     "classifiedBindings": 1358,
-    "classificationPendingBindings": 1310,
+    "classificationPendingBindings": 1309,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
-    "incompleteBindings": 2668,
+    "incompleteBindings": 2667,
     "incompleteDomains": 13,
     "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."
   },
