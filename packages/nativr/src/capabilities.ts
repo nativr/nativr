@@ -8,8 +8,8 @@ export const CAPABILITIES = Object.freeze({
   nativrVersion: "0.2.0",
   protocolVersion: PROTOCOL_VERSION,
   targetRVersion: "4.6.1",
-  semanticProfileVersion: "0.541.0",
-  languageSubsetVersion: "0.541.0",
+  semanticProfileVersion: "0.542.0",
+  languageSubsetVersion: "0.542.0",
   syntax: {
     literals: "supported",
     assignment: "supported",
@@ -267,7 +267,9 @@ export const CAPABILITIES = Object.freeze({
     functions: [
       ...baseBuiltins
         .filter(
-          (definition) => definition.package === packageName && definition.name !== ".nativrQuit",
+          (definition) =>
+            definition.package === packageName &&
+            ![".nativrQuit", ".nativrRankMass"].includes(definition.name),
         )
         .map((definition) => ({
           name: definition.name,

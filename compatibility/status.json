@@ -5,14 +5,14 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.541.0",
-  "capabilityManifestHash": "ee3929c5e66f9bce3a7a6a81737a9c71b20395eddd274bdab4d7d475014cf55c",
+  "semanticProfileVersion": "0.542.0",
+  "capabilityManifestHash": "bc5f7410eab09c3714a32ce2cc4e8a3a3baff2f8bbea16eb1fb6cc78aa0dd1b7",
   "evidence": {
-    "checkedInConformanceCases": 2383,
-    "liveREligibleCases": 2291,
+    "checkedInConformanceCases": 2423,
+    "liveREligibleCases": 2331,
     "packageLoaderCases": 23,
-    "recursiveOracleV2Cases": 895,
-    "recursiveBehaviorallyProvenBindings": 182,
+    "recursiveOracleV2Cases": 908,
+    "recursiveBehaviorallyProvenBindings": 188,
     "recursiveBindingEvidence": [
       {
         "binding": "base::.row_names_info",
@@ -480,6 +480,7 @@
       },
       { "binding": "base::Map", "cases": ["mapply-values-forcing-and-methods"] },
       { "binding": "base::mapply", "cases": ["mapply-values-forcing-and-methods"] },
+      { "binding": "base::margin.table", "cases": ["margin-empty-graph"] },
       { "binding": "base::match", "cases": ["factor-na-label-coercion-grouping-and-matching"] },
       {
         "binding": "base::match.arg",
@@ -814,6 +815,7 @@
       { "binding": "base::Summary.data.frame", "cases": ["data-frame-summary-recursive-values"] },
       { "binding": "base::Summary.ordered", "cases": ["ordered-summary-recursive-values"] },
       { "binding": "base::summary.proc_time", "cases": ["process-time-method-graphs"] },
+      { "binding": "base::summary.table", "cases": ["table-degenerate-graph"] },
       {
         "binding": "base::suppressMessages",
         "cases": ["condition-muffling-frames-and-startup-messages"]
@@ -997,6 +999,10 @@
         "binding": "base::withVisible",
         "cases": ["evaluation-control-visibility", "expression-evaluation-visibility-and-na-graph"]
       },
+      { "binding": "stats::AIC", "cases": ["aic-unequal-sizes-graph"] },
+      { "binding": "stats::cor.test", "cases": ["rank-constant-graph"] },
+      { "binding": "stats::lm", "cases": ["lm-empty-offset-graph"] },
+      { "binding": "stats::logLik", "cases": ["likelihood-no-qr-graph"] },
       { "binding": "stats::setNames", "cases": ["names-replacement-coercion-and-metadata"] },
       {
         "binding": "utils::getParseData",
@@ -1018,7 +1024,7 @@
       },
       { "binding": "utils::str", "cases": ["str-nested-visibility-and-output-graph"] }
     ],
-    "recursiveEvidencedBindings": 704,
+    "recursiveEvidencedBindings": 706,
     "note": "Recursive binding counts include only explicit oracle-v2 associations to behavioral or numeric registry entries; name overlap remains inventory only."
   },
   "nameInventory": {
@@ -1029,17 +1035,17 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "ab4728f4dad7a2013a02251fdc216b20f030a923bc8231e14d22ccccfbeb787c",
+    "sha256": "af71bcdc5aa07b2f69537feb5f528ed64b88fdade54978dd04219caef3572be7",
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
     "registeredBindings": 1422,
     "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1359,
-    "classificationPendingBindings": 1317,
-    "recursiveLinkedBindings": 182,
-    "bindingsWithDeclaredMatrixEvidence": 41,
+    "classifiedBindings": 1364,
+    "classificationPendingBindings": 1312,
+    "recursiveLinkedBindings": 188,
+    "bindingsWithDeclaredMatrixEvidence": 48,
     "incompleteBindings": 2676,
     "incompleteDomains": 13,
     "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."

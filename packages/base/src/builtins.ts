@@ -230,7 +230,7 @@ import { R_COLOUR_NAMES, R_DISTINCT_COLOUR_NAMES, namedRColour, parseRColour } f
 import type { RColour } from "./colours.js";
 import { CONDITION_NUMBER_BUILTIN_SPECS } from "./condition-number.js";
 import { CONVOLUTION_BUILTIN_SPECS } from "./convolution.js";
-import { COR_TEST_BUILTIN_SPECS } from "./cor-test.js";
+import { COR_TEST_BUILTIN_SPECS, rankPermutationMass } from "./cor-test.js";
 import { builtinChiSquareTest, chiSquareTestAsset } from "./chisq-test-specs.js";
 import { DENSITY_BUILTIN_SPECS } from "./density.js";
 import { EIGEN_BUILTIN_SPECS, symmetricEigenDecomposition } from "./eigen.js";
@@ -1122,6 +1122,17 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       { name: "full", defaultValue: { kind: "LogicalLiteral", value: true, span: SYNTHETIC_SPAN } },
     ],
   ),
+  {
+    ...defineBuiltin(".nativrRankMass", ["n", "spearman"], "numeric", async (invocation) => {
+      const matched = await matchExact(invocation, ["n", "spearman"]);
+      return rankPermutationMass(
+        invocation,
+        numericScalar(required(matched, "n", ".nativrRankMass"), "n"),
+        logicalFlag(matched.get("spearman"), false, "spearman"),
+      );
+    }),
+    exported: false,
+  },
   {
     ...defineBuiltin(
       ".nativrQuit",
@@ -46343,7 +46354,8 @@ async function builtinChiSquareProbability(invocation: BuiltinInvocation): Promi
       );
     }
     const result = logarithmic ? Math.log(probability) : probability;
-    if (Number.isNaN(result)) producedNaN = true;
+    if (Number.isNaN(result) && ![quantile, degree, noncentrality].some(Number.isNaN))
+      producedNaN = true;
     output[index] = result;
   }
   if (producedNaN) {
@@ -86373,7 +86385,13 @@ async function builtinMarginTable(invocation: BuiltinInvocation): Promise<RValue
     const slice = subsetVector(input, integerVector(positions), invocation.context);
     results.push(await invocation.invoke(sum, [{ value: slice }]));
   }
-  let output = simplifyResults(results, undefined, invocation);
+  // An empty margin still has the result type of summing a slice.
+  let output =
+    outputLength === 0
+      ? await invocation.invoke(sum, [{ value: input }])
+      : simplifyResults(results, undefined, invocation);
+  if (outputLength === 0 && isVector(output))
+    output = subsetVector(output, integerVector([]), invocation.context);
   if (!isVector(output)) return output;
   output = withDimensions(output, marginDimensions);
   if (dimensionNames !== undefined) {

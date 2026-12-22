@@ -9,6 +9,27 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Rank tests, tables and linear models in profile 0.542.0
+
+The GNU R 4.6.1 black-box cases compare both rank methods in `cor.test()` on constant, tied,
+infinite and untied observations. Spearman tests count exact permutations through nine observations,
+use a continuity-corrected approximation through 1,290 and exercise the t approximation at 1,291.
+Kendall tests count inversions by default below 50 untied observations. Symmetric summation keeps
+small probabilities nonnegative. The recursive comparisons allow absolute error up to 5e-15 and
+relative error up to 1e-11 for selected numeric graphs. These observations leave large tied samples,
+extreme relative tail accuracy and warning call attribution open.
+
+`summary.table()` retains the independence test for multidimensional tables with zero or missing
+counts. Empty margins retain the storage type of a sum. `pchisq()` propagates NaN inputs silently
+and warns on negative degrees of freedom. Cases distinguish missing values, NaN and zero. Additional
+noncentral tails and higher-dimensional print layouts remain open.
+
+Linear models with no predictors retain fitted offsets and residuals. Zero weights reduce the
+residual degrees of freedom. Likelihood cases cover aliased predictors, missing responses, zero
+weights, restricted likelihood without a stored QR decomposition and multi-model AIC, including
+unequal sample sizes. Further method dispatch, multivariate fits and empty generalized linear models
+remain open.
+
 ## Row labels and nested display in profile 0.541.0
 
 GNU R 4.6.1 black-box observations cover the compact, signed-count and absolute-count modes of

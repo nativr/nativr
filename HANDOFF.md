@@ -4,10 +4,23 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 22 December 2026. The source reports semantic profile **0.541.0** and targets
+Linux snapshot of 22 December 2026. The source reports semantic profile **0.542.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.542.0
+
+[Rank tests, tables and linear models](docs/compatibility-contract.md#rank-tests-tables-and-linear-models-in-profile-05420)
+cover the default rank-test transitions, degenerate margins and selected likelihood boundaries. The
+old permutation matrix exhausted the step limit at eight observations and Kendall convolution at 25.
+Keep the resource guards. The private distribution kernel in `cor-test.ts` now counts permutations
+and the R closure chooses tails. Use `scripts/r-spearman-oracle.R` with the pinned oracle to
+reproduce the approximation fit. Extreme Kendall tails differ at roundoff scale.
+
+Continue with repeated polynomial roots, gamma derivatives and logarithmic graphics axes. Track
+large tied rank samples, empty GLMs, model extraction and additional offset and weight combinations.
+Keep the package corpus partitions separate and the Formula holdout sealed.
 
 ## Profile 0.541.0
 

@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.541.0",
+  "semanticProfileVersion": "0.542.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "4f71566880ead1e5d18ba56071002702b6147bf2357ac4a84e66664c99b66872",
+    "capabilities": "d48847831a0189c25d4153e94024ccbce2fa47f9a2d1d0f869d3070573f136e1",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "7361f4d39cd3a519f573ba439fec4c015175494c1bcb40b84538483e1fe63a77",
-    "oracleV2": "d33466cb9e31d94ba9284e296e9b95a05887fd8f861db2fd5dfb45cbbb229467",
+    "foundation": "5167b17fc95b984d2b323abe1309418db6c2ec18ab57cb78a976b0216e5511b1",
+    "oracleV2": "3a8ad38845bfe7d8990b2b5bb4d53eaef19542dcf5949efcce6ef7cf1ad52811",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "8f5f3ddeb4d63a8df71d5fb887527776e85a0b5441d61816c95e7dffc95c2bf6"
+    "annotations": "3c351773c0047bf3878d931d742fb25852e5ac52501fe2815550e8db1e0cf0ad"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -50,10 +50,10 @@
     "registeredBindings": 1422,
     "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1359,
-    "classificationPendingBindings": 1317,
-    "recursiveLinkedBindings": 182,
-    "bindingsWithDeclaredMatrixEvidence": 41,
+    "classifiedBindings": 1364,
+    "classificationPendingBindings": 1312,
+    "recursiveLinkedBindings": 188,
+    "bindingsWithDeclaredMatrixEvidence": 48,
     "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
@@ -243,42 +243,42 @@
       "label": "Vector semantics",
       "requirement": "Coercion, recycling, names/attributes, NA/NaN/Inf, indexing, replacement, and dispatch across every atomic/list type.",
       "completion": "incomplete",
-      "assignedBindings": 423,
-      "recursiveLinkedBindings": 69,
+      "assignedBindings": 424,
+      "recursiveLinkedBindings": 70,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 406,
+          "pendingBindings": 407,
           "partialDeclaredBindings": 17
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 410,
-          "partialDeclaredBindings": 13
+          "pendingBindings": 409,
+          "partialDeclaredBindings": 15
         },
         {
           "dimension": "errors",
-          "pendingBindings": 413,
+          "pendingBindings": 414,
           "partialDeclaredBindings": 10
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 408,
+          "pendingBindings": 409,
           "partialDeclaredBindings": 15
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 415,
+          "pendingBindings": 416,
           "partialDeclaredBindings": 8
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 414,
+          "pendingBindings": 415,
           "partialDeclaredBindings": 9
         },
         {
           "dimension": "identity",
-          "pendingBindings": 413,
+          "pendingBindings": 414,
           "partialDeclaredBindings": 10
         }
       ]
@@ -333,42 +333,42 @@
       "label": "Object systems",
       "requirement": "Full S3/group generics, S4 classes/generics/method selection/slots, and compatible external object packages.",
       "completion": "incomplete",
-      "assignedBindings": 425,
-      "recursiveLinkedBindings": 56,
+      "assignedBindings": 429,
+      "recursiveLinkedBindings": 61,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 409,
-          "partialDeclaredBindings": 16
+          "pendingBindings": 410,
+          "partialDeclaredBindings": 19
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 410,
-          "partialDeclaredBindings": 15
+          "pendingBindings": 409,
+          "partialDeclaredBindings": 20
         },
         {
           "dimension": "errors",
-          "pendingBindings": 414,
+          "pendingBindings": 418,
           "partialDeclaredBindings": 11
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 410,
+          "pendingBindings": 414,
           "partialDeclaredBindings": 15
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 419,
+          "pendingBindings": 423,
           "partialDeclaredBindings": 6
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 412,
+          "pendingBindings": 416,
           "partialDeclaredBindings": 13
         },
         {
           "dimension": "identity",
-          "pendingBindings": 416,
+          "pendingBindings": 420,
           "partialDeclaredBindings": 9
         }
       ]
@@ -423,42 +423,42 @@
       "label": "Numeric runtime",
       "requirement": "Complex arithmetic, special functions, linear algebra, FFT, distributions, optimizers, integration, and deterministic tolerances.",
       "completion": "incomplete",
-      "assignedBindings": 302,
-      "recursiveLinkedBindings": 12,
+      "assignedBindings": 307,
+      "recursiveLinkedBindings": 18,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 300,
-          "partialDeclaredBindings": 2
+          "pendingBindings": 302,
+          "partialDeclaredBindings": 5
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 300,
-          "partialDeclaredBindings": 2
+          "pendingBindings": 298,
+          "partialDeclaredBindings": 9
         },
         {
           "dimension": "errors",
-          "pendingBindings": 300,
+          "pendingBindings": 305,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 300,
+          "pendingBindings": 305,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 300,
+          "pendingBindings": 305,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 300,
+          "pendingBindings": 305,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "identity",
-          "pendingBindings": 301,
+          "pendingBindings": 306,
           "partialDeclaredBindings": 1
         }
       ]
@@ -16934,9 +16934,31 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "vector-semantics"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": ["margin-empty-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "empty-margin-type"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "margin-empty-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Complex reductions, named margins and invalid axes need further evidence."
+          ]
+        }
+      ],
+      "remainingGaps": ["Complex reductions, named margins and invalid axes need further evidence."]
     },
     {
       "binding": "base::marginSums",
@@ -24187,9 +24209,33 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "object-systems"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": ["table-degenerate-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "summary-table-empty"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "table-degenerate-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Additional dimensions, malformed counts and printing diagnostics remain open."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Additional dimensions, malformed counts and printing diagnostics remain open."
+      ]
     },
     {
       "binding": "base::summary.warnings",
@@ -36262,9 +36308,42 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "object-systems"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": ["aic-unequal-sizes-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "aic-unequal-sizes-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Additional model classes, duplicated labels and missing observation counts remain open."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "aic-multiple-fits"
+            }
+          ],
+          "remainingGaps": [
+            "Additional model classes, duplicated labels and missing observation counts remain open."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Additional model classes, duplicated labels and missing observation counts remain open."
+      ]
     },
     {
       "binding": "stats::AIC.default",
@@ -37717,9 +37796,62 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "object-systems"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": ["rank-constant-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "rank-kendall-49"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "rank-kendall-50"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "rank-spearman-1290"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "rank-spearman-1291"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "rank-constant-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Large tied samples, alternative hypotheses at extreme tails and warning attribution remain open."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "rank-kendall-25"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "rank-spearman-8"
+            }
+          ],
+          "remainingGaps": [
+            "Large tied samples, alternative hypotheses at extreme tails and warning attribution remain open."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Large tied samples, alternative hypotheses at extreme tails and warning attribution remain open."
+      ]
     },
     {
       "binding": "stats::cov",
@@ -39526,9 +39658,28 @@
         "domains": ["numeric-runtime", "object-systems"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["lm-empty-offset-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "lm-weighted-df"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "lm-empty-offset-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Model extraction, prediction, dispatch and further rank and weight degeneracies remain open."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Model construction/extraction/prediction, formula/model method dispatch, numerical degeneracies and model metadata/error behavior remain unfinished.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Model extraction, prediction, dispatch and further rank and weight degeneracies remain open."
       ]
     },
     {
@@ -39652,9 +39803,50 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "object-systems"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": ["likelihood-no-qr-graph"],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "likelihood-aliased"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "likelihood-empty"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "likelihood-no-qr-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Multivariate responses, rank degeneracies and further methods remain open."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "likelihood-weighted"
+            }
+          ],
+          "remainingGaps": [
+            "Multivariate responses, rank degeneracies and further methods remain open."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Multivariate responses, rank degeneracies and further methods remain open."
+      ]
     },
     {
       "binding": "stats::logLik.glm",
@@ -40699,9 +40891,23 @@
         "domains": ["numeric-runtime", "vector-semantics"]
       },
       "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "pchisq-propagation"
+            }
+          ],
+          "remainingGaps": [
+            "Noncentral tails, log probabilities, recycled parameters and attribute propagation remain open."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Distribution parameters, vector recycling, empty/missing/nonfinite inputs, tail and log conventions, boundary probabilities, numerical accuracy and errors/attributes remain unimplemented or unverified.",
-        "Public distribution documentation establishes purpose only. This reference binding has no runtime registration or complete behavioral matrix; this assignment adds no executable evidence or platform exclusion."
+        "Noncentral tails, log probabilities, recycled parameters and attribute propagation remain open."
       ]
     },
     {

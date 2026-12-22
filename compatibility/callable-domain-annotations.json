@@ -3,6 +3,126 @@
   "targetRVersion": "4.6.1",
   "entries": [
     {
+      "binding": "stats::AIC",
+      "domains": ["numeric-runtime", "object-systems"],
+      "remainingGaps": [
+        "Additional model classes, duplicated labels and missing observation counts remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [{ "suite": "foundation", "caseId": "aic-multiple-fits" }],
+          "remainingGaps": [
+            "Additional model classes, duplicated labels and missing observation counts remain open."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [{ "suite": "oracle-v2", "caseId": "aic-unequal-sizes-graph" }],
+          "remainingGaps": [
+            "Additional model classes, duplicated labels and missing observation counts remain open."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "stats::logLik",
+      "domains": ["numeric-runtime", "object-systems"],
+      "remainingGaps": [
+        "Multivariate responses, rank degeneracies and further methods remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [{ "suite": "foundation", "caseId": "likelihood-weighted" }],
+          "remainingGaps": [
+            "Multivariate responses, rank degeneracies and further methods remain open."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "likelihood-no-qr-graph" },
+            { "suite": "foundation", "caseId": "likelihood-aliased" },
+            { "suite": "foundation", "caseId": "likelihood-empty" }
+          ],
+          "remainingGaps": [
+            "Multivariate responses, rank degeneracies and further methods remain open."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "base::margin.table",
+      "domains": ["numeric-runtime", "vector-semantics"],
+      "remainingGaps": [
+        "Complex reductions, named margins and invalid axes need further evidence."
+      ],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "margin-empty-graph" },
+            { "suite": "foundation", "caseId": "empty-margin-type" }
+          ],
+          "remainingGaps": [
+            "Complex reductions, named margins and invalid axes need further evidence."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "base::summary.table",
+      "domains": ["numeric-runtime", "object-systems"],
+      "remainingGaps": [
+        "Additional dimensions, malformed counts and printing diagnostics remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "table-degenerate-graph" },
+            { "suite": "foundation", "caseId": "summary-table-empty" }
+          ],
+          "remainingGaps": [
+            "Additional dimensions, malformed counts and printing diagnostics remain open."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "stats::cor.test",
+      "domains": ["numeric-runtime", "object-systems"],
+      "remainingGaps": [
+        "Large tied samples, alternative hypotheses at extreme tails and warning attribution remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "foundation", "caseId": "rank-spearman-8" },
+            { "suite": "foundation", "caseId": "rank-kendall-25" }
+          ],
+          "remainingGaps": [
+            "Large tied samples, alternative hypotheses at extreme tails and warning attribution remain open."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "rank-constant-graph" },
+            { "suite": "foundation", "caseId": "rank-spearman-1290" },
+            { "suite": "foundation", "caseId": "rank-spearman-1291" },
+            { "suite": "foundation", "caseId": "rank-kendall-49" },
+            { "suite": "foundation", "caseId": "rank-kendall-50" }
+          ],
+          "remainingGaps": [
+            "Large tied samples, alternative hypotheses at extreme tails and warning attribution remain open."
+          ]
+        }
+      ]
+    },
+    {
       "binding": "base::.row_names_info",
       "domains": ["data-time", "value-types"],
       "remainingGaps": [
@@ -10381,8 +10501,19 @@
       "binding": "stats::lm",
       "domains": ["numeric-runtime", "object-systems"],
       "remainingGaps": [
-        "Model construction/extraction/prediction, formula/model method dispatch, numerical degeneracies and model metadata/error behavior remain unfinished.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Model extraction, prediction, dispatch and further rank and weight degeneracies remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "lm-empty-offset-graph" },
+            { "suite": "foundation", "caseId": "lm-weighted-df" }
+          ],
+          "remainingGaps": [
+            "Model extraction, prediction, dispatch and further rank and weight degeneracies remain open."
+          ]
+        }
       ]
     },
     {
@@ -11358,8 +11489,16 @@
       "binding": "stats::pchisq",
       "domains": ["numeric-runtime", "vector-semantics"],
       "remainingGaps": [
-        "Distribution parameters, vector recycling, empty/missing/nonfinite inputs, tail and log conventions, boundary probabilities, numerical accuracy and errors/attributes remain unimplemented or unverified.",
-        "Public distribution documentation establishes purpose only. This reference binding has no runtime registration or complete behavioral matrix; this assignment adds no executable evidence or platform exclusion."
+        "Noncentral tails, log probabilities, recycled parameters and attribute propagation remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "evidence": [{ "suite": "foundation", "caseId": "pchisq-propagation" }],
+          "remainingGaps": [
+            "Noncentral tails, log probabilities, recycled parameters and attribute propagation remain open."
+          ]
+        }
       ]
     },
     {

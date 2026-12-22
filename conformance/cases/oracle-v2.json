@@ -11221,5 +11221,113 @@
     "bindings": ["base::merge", "base::data.frame"],
     "bindingEvidence": ["base::merge"],
     "code": "local({ x <- data.frame(id=1:3, x=4:6); y <- data.frame(id=2:3, y=7:8); merge(x,y) })"
+  },
+  {
+    "id": "rank-spearman-9-graph",
+    "policy": "absolute-relative",
+    "bindings": ["stats::cor.test"],
+    "code": "local({ x<-1:9; y<-c(x[-1],1); cor.test(x,y,method='spearman') })",
+    "tolerance": {
+      "absolute": 5e-15,
+      "relative": 1e-11
+    }
+  },
+  {
+    "id": "rank-spearman-15-graph",
+    "policy": "absolute-relative",
+    "bindings": ["stats::cor.test"],
+    "code": "local({ x<-1:15; y<-c(x[-1],1); cor.test(x,y,method='spearman') })",
+    "tolerance": {
+      "absolute": 5e-15,
+      "relative": 1e-11
+    }
+  },
+  {
+    "id": "rank-kendall-25-graph",
+    "policy": "absolute-relative",
+    "bindings": ["stats::cor.test"],
+    "code": "local({ x<-1:25; y<-c(x[-1],1); cor.test(x,y,method='kendall') })",
+    "tolerance": {
+      "absolute": 5e-15,
+      "relative": 1e-11
+    }
+  },
+  {
+    "id": "rank-kendall-49-graph",
+    "policy": "absolute-relative",
+    "bindings": ["stats::cor.test"],
+    "code": "local({ x<-1:49; y<-c(x[-1],1); cor.test(x,y,method='kendall') })",
+    "tolerance": {
+      "absolute": 5e-15,
+      "relative": 1e-11
+    }
+  },
+  {
+    "id": "rank-constant-graph",
+    "policy": "exact",
+    "bindings": ["stats::cor.test"],
+    "bindingEvidence": ["stats::cor.test"],
+    "code": "local({ x<-rep(1,4);y<-1:4;suppressWarnings(cor.test(x,y,method='kendall')) })"
+  },
+  {
+    "id": "table-degenerate-graph",
+    "policy": "exact",
+    "bindings": ["base::summary.table"],
+    "bindingEvidence": ["base::summary.table"],
+    "code": "local({ list(zero=summary.table(as.table(matrix(0L,2,2))),missing=summary.table(as.table(matrix(NA_integer_,2,2))),margin=summary.table(as.table(matrix(c(0,0,2,3),2)))) })"
+  },
+  {
+    "id": "margin-empty-graph",
+    "policy": "exact",
+    "bindings": ["base::margin.table"],
+    "bindingEvidence": ["base::margin.table"],
+    "code": "local({ x<-as.table(array(integer(),c(0,3))); list(rows=margin.table(x,1),columns=margin.table(x,2)) })"
+  },
+  {
+    "id": "pchisq-nan-propagation-graph",
+    "policy": "exact",
+    "bindings": ["stats::pchisq"],
+    "code": "local({ pchisq(c(NA,NaN,1,Inf),c(1,1,NaN,1)) })"
+  },
+  {
+    "id": "lm-empty-offset-graph",
+    "policy": "exact",
+    "bindings": ["stats::lm"],
+    "bindingEvidence": ["stats::lm"],
+    "code": "local({ y<-1:4;m<-lm(y~0,offset=rep(2,4),x=TRUE,y=TRUE); list(fields=names(m),coefficients=m$coefficients,residuals=m$residuals, fitted=m$fitted.values,df=m$df.residual,y=m$y) })"
+  },
+  {
+    "id": "likelihood-weighted-graph",
+    "policy": "absolute-relative",
+    "bindings": ["stats::logLik", "stats::lm"],
+    "code": "local({ x<-1:6;y<-c(1,4,3,6,NA,9);w<-c(1,2,0,3,1,4);m<-lm(y~x,weights=w);list(ml=logLik(m),reml=logLik(m,REML=TRUE),df=m$df.residual) })",
+    "tolerance": {
+      "absolute": 5e-15,
+      "relative": 1e-11
+    }
+  },
+  {
+    "id": "aic-model-comparison-graph",
+    "policy": "absolute-relative",
+    "bindings": ["stats::AIC", "stats::lm"],
+    "code": "local({ x<-1:6;y<-c(1,4,3,6,5,9);a<-lm(y~x);b<-lm(y~1); AIC(a,b,k=3) })",
+    "tolerance": {
+      "absolute": 5e-15,
+      "relative": 1e-11
+    }
+  },
+  {
+    "id": "likelihood-no-qr-graph",
+    "policy": "exact",
+    "bindings": ["stats::logLik", "stats::lm"],
+    "bindingEvidence": ["stats::logLik"],
+    "code": "local({ x<-1:5;y<-c(1,3,2,7,8);m<-lm(y~x,qr=FALSE);logLik(m,REML=TRUE) })"
+  },
+  {
+    "id": "aic-unequal-sizes-graph",
+    "policy": "exact",
+    "bindings": ["stats::AIC", "stats::lm"],
+    "bindingEvidence": ["stats::AIC"],
+    "code": "local({ x<-1:5;y<-c(1,3,2,7,8);a<-lm(y~x);b<-lm(y~1,subset=x<5);tryCatch(AIC(a,b),warning=conditionMessage) })"
   }
 ]

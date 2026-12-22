@@ -23713,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.541.0",
-      languageSubsetVersion: "0.541.0",
+      semanticProfileVersion: "0.542.0",
+      languageSubsetVersion: "0.542.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
