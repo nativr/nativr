@@ -9,6 +9,19 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Grouped data topics in profile 0.540.0
+
+`data(package = "datasets")` labels the objects in the `state` and `stackloss` groups with their
+loading topics. The index uses object-to-resource mappings for bundled and installed packages.
+`data(stackloss)` loads the frame, predictor matrix and response into the requested environment
+together. With `overwrite = FALSE`, existing bindings survive. Asking for a projection such as
+`data(stack.x)` alone follows the missing-topic path. The three public objects remain accessible by
+name through the attached package and namespace.
+
+GNU R 4.6.1 supplied public index, visibility, environment and identity observations. The data come
+from the [existing independent table](core-data-provenance.md). Index titles, locale-specific
+ordering, arbitrary data scripts and the remaining public catalog are outside this evidence.
+
 ## Oracle and runtime alignment in profile 0.539.0
 
 The flat oracle uses a separate GNU R 4.6.1 process for each case. Ordinary cases run in its global

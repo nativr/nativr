@@ -627,6 +627,20 @@ const datasetsPackage: RuntimeStaticPackageDefinition = Object.freeze({
     "UCBAdmissions",
     "women",
   ]),
+  datasets: Object.freeze([
+    ...["stack.loss", "stack.x", "stackloss"].map((name) =>
+      Object.freeze({ name, resource: "stackloss" }),
+    ),
+    ...[
+      "state.abb",
+      "state.area",
+      "state.center",
+      "state.division",
+      "state.name",
+      "state.region",
+      "state.x77",
+    ].map((name) => Object.freeze({ name, resource: "state" })),
+  ]),
   autoloadData: Object.freeze([
     "AirPassengers",
     "airquality",
@@ -650,8 +664,6 @@ const datasetsPackage: RuntimeStaticPackageDefinition = Object.freeze({
     "presidents",
     "Puromycin",
     "sleep",
-    "stack.loss",
-    "stack.x",
     "stackloss",
     "state",
     "sunspots",
@@ -1042,20 +1054,6 @@ swiss <- data.frame(
 rm(.swiss)`,
     }),
     Object.freeze({
-      path: "data/stack.loss.R",
-      text: `stack.loss <- as.double(c(
-  42, 37, 37, 28, 18, 18, 19, 20, 15, 14, 14, 13, 11, 12, 8, 7, 8, 8, 9, 15, 15
-))`,
-    }),
-    Object.freeze({
-      path: "data/stack.x.R",
-      text: `stack.x <- matrix(as.double(c(
-  80, 80, 75, 62, 62, 62, 62, 62, 58, 58, 58, 58, 58, 58, 50, 50, 50, 50, 50, 56, 70,
-  27, 27, 25, 24, 22, 23, 24, 24, 23, 18, 18, 17, 18, 19, 18, 18, 19, 19, 20, 20, 20,
-  89, 88, 90, 87, 87, 87, 93, 93, 87, 80, 89, 88, 82, 93, 89, 86, 72, 79, 80, 82, 91
-)), nrow = 21L, ncol = 3L, dimnames = list(NULL, c("Air.Flow", "Water.Temp", "Acid.Conc.")))`,
-    }),
-    Object.freeze({
       path: "data/stackloss.R",
       text: `stackloss <- data.frame(
   Air.Flow = as.double(c(80, 80, 75, 62, 62, 62, 62, 62, 58, 58, 58, 58, 58, 58, 50, 50, 50, 50, 50, 56, 70)),
@@ -1063,7 +1061,9 @@ rm(.swiss)`,
   Acid.Conc. = as.double(c(89, 88, 90, 87, 87, 87, 93, 93, 87, 80, 89, 88, 82, 93, 89, 86, 72, 79, 80, 82, 91)),
   stack.loss = as.double(c(42, 37, 37, 28, 18, 18, 19, 20, 15, 14, 14, 13, 11, 12, 8, 7, 8, 8, 9, 15, 15)),
   check.names = FALSE
-)`,
+)
+stack.x <- as.matrix(stackloss[1:3])
+stack.loss <- stackloss[[4]]`,
     }),
     Object.freeze({
       path: "data/state.R",

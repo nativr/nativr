@@ -8528,6 +8528,46 @@ describe("complete inline source-to-result vertical slice", () => {
     await runtime.dispose();
   });
 
+  it("lists each mapped object and loads the shared package data resource", async () => {
+    const runtime = await createR({
+      execution: "inline",
+      assets,
+      packages: [
+        {
+          description: "Package: groupeddata\nVersion: 0.1.0\nNeedsCompilation: no",
+          namespace: "",
+          rSources: [],
+          resources: [
+            { path: "data/pair.R", data: btoa("first <- 1L\nsecond <- 2L\n") },
+            { path: "data/single.R", data: btoa("single <- 3L\n") },
+            {
+              path: ".nativr/datasets-v1.json",
+              data: btoa(
+                JSON.stringify({
+                  format: "nativr-package-datasets",
+                  formatVersion: 1,
+                  datasets: [
+                    { name: "first", resource: "pair" },
+                    { name: "second", resource: "pair" },
+                  ],
+                }),
+              ),
+            },
+          ],
+        },
+      ],
+    });
+    await expect(
+      runtime.eval(`
+      items <- data(package = "groupeddata")$results[, "Item"]
+      target <- new.env()
+      data(pair, package = "groupeddata", envir = target)
+      c(items, ls(target), target$first, target$second)
+    `),
+    ).resolves.toEqual(["first (pair)", "second (pair)", "single", "first", "second", "1", "2"]);
+    await runtime.dispose();
+  });
+
   it("discovers and loads package data scripts and text datasets without rewriting package code", async () => {
     const runtime = await createR({
       execution: "inline",
@@ -8764,10 +8804,16 @@ describe("complete inline source-to-result vertical slice", () => {
       "presidents",
       "Puromycin",
       "sleep",
-      "stack.loss",
-      "stack.x",
+      "stack.loss (stackloss)",
+      "stack.x (stackloss)",
       "stackloss",
-      "state",
+      "state.abb (state)",
+      "state.area (state)",
+      "state.center (state)",
+      "state.division (state)",
+      "state.name (state)",
+      "state.region (state)",
+      "state.x77 (state)",
       "sunspots",
       "swiss",
       "Theoph",
@@ -23667,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.539.0",
-      languageSubsetVersion: "0.539.0",
+      semanticProfileVersion: "0.540.0",
+      languageSubsetVersion: "0.540.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",

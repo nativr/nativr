@@ -1,3 +1,4 @@
+import { readReferenceAudit } from "./lib/reference-audit.mjs";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -24,9 +25,7 @@ const profiles = JSON.parse(
 const names = JSON.parse(
   await readFile(path.join(root, "compatibility", "gnu-r", "name-coverage.json"), "utf8"),
 );
-const surface = JSON.parse(
-  await readFile(path.join(root, "compatibility", "gnu-r", "surface.json"), "utf8"),
-);
+const { surface } = await readReferenceAudit(root);
 const corpus = JSON.parse(
   await readFile(path.join(root, "compatibility", "package-corpus.json"), "utf8"),
 );

@@ -46,7 +46,7 @@ ${rows(
 
 ID | Acceptance | Needs | State
 ---|---|---|---
-${rows(leaves.filter((t) => !t.locations && !t.dimension && !t.package && t.automatic === undefined && !t.id.startsWith("M5/export/")).map((t) => [t.id, t.acceptance, t.domain ? "M1/controls and assigned dimensions" : t.needs.join(", ") || "—", t.state]))}
+${rows(leaves.filter((t) => !t.locations && !t.dataset && !t.dimension && !t.package && t.automatic === undefined && !t.id.startsWith("M5/export/")).map((t) => [t.id, t.acceptance, t.id === "M4/data" ? "M0/data and all public datasets" : t.domain ? "M1/controls and assigned dimensions" : t.needs.join(", ") || "—", t.state]))}
 
 ## Explicit runtime limits
 
@@ -64,6 +64,10 @@ ${totals.classificationPendingBindings} unclassified bindings, ${totals.referenc
 Domain | Assigned | Causal links declared | Completion
 ---|---|---|---
 ${rows(inventory.domains.map((d) => [d.label, d.assignedBindings, d.recursiveLinkedBindings, d.completion]))}
+
+## Public datasets
+
+The Linux data catalog contains ${leaves.filter((t) => t.dataset).length} public objects. NativR declares ${leaves.filter((t) => t.dataset && t.registered).length} of them. Each needs value, attribute, loading and redistribution evidence. See \`pnpm completion:report --json\` for object and topic names.
 
 ## Pinned packages
 

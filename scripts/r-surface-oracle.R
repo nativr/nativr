@@ -60,3 +60,19 @@ for (package_name in packages) {
     )
   }
 }
+
+if ("--datasets" %in% commandArgs(trailingOnly = TRUE)) {
+  items <- utils::data(package = "datasets")$results[, "Item"]
+  objects <- sub(" .*", "", items)
+  topics <- ifelse(grepl(" ", items), sub("^.*[(](.*)[)]$", "\\1", items), items)
+  stopifnot(!anyDuplicated(objects), setequal(objects, ls("package:datasets")))
+  for (i in order(objects, method = "radix")) {
+    cat("DATA", encode_field(objects[i]), encode_field(topics[i]), sep = "\t")
+    cat("\n")
+  }
+  for (text in c("1 -> x", "1 ->> x", "2 ** 3", "x |> f()", "?x")) {
+    head <- as.character(parse(text = text)[[1L]][[1L]])
+    cat("HEAD", encode_field(text), encode_field(head), sep = "\t")
+    cat("\n")
+  }
+}

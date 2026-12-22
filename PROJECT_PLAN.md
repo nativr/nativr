@@ -1,10 +1,10 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.539.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.540.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
-**Open** · 20382 outstanding checks. Counts include classification and seven separate dimensions per
+**Open** · 20562 outstanding checks. Counts include classification and seven separate dimensions per
 binding. They do not estimate effort.
 
 See [tracking rules](docs/completion.md) and [current handoff](HANDOFF.md). Run
@@ -18,7 +18,7 @@ dependency, gap and evidence reference.
 | M2 Reproduce the baseline           | Pending | 0 / 6                     |
 | M3 Qualify the developer preview    | Pending | 0 / 3                     |
 | M4 Close semantic domains           | Pending | 0 / 16                    |
-| M5 Cover every binding and export   | Pending | 1358 / 21547              |
+| M5 Cover every binding and export   | Pending | 1358 / 21727              |
 | M6 Run unchanged packages           | Pending | 0 / 32                    |
 | M7 Verify supported platforms       | Pending | 0 / 12                    |
 | M8 Qualify security and performance | Pending | 0 / 6                     |
@@ -43,7 +43,7 @@ dependency, gap and evidence reference.
 | M3/worker            | Verify Worker startup, evaluation, interruption, reset, disposal and offline assets in three engines.                                                                                                   | M2/build                                            | Pending |
 | M3/preview           | Reconcile supported examples, API, manifest and documented limitations on the verified preview.                                                                                                         | M2, M3/consumer, M3/worker, M8/security, M8/budgets | Pending |
 | M4/diagnostics       | Reproduce R8–R10 findings for namespace unloading, permissions, invalid bytes, package resource limits, formatting and condition call attribution.                                                      | —                                                   | Ready   |
-| M4/data              | Source datasets independently with provenance, licensing and shape/value/identity tests.                                                                                                                | M0/data                                             | Pending |
+| M4/data              | Source datasets independently with provenance, licensing and shape/value/identity tests.                                                                                                                | M0/data and all public datasets                     | Pending |
 | M4/fixtures          | Exercise independent syntax, example, serialization, namespace and package-check fixtures including malformed input and recovery.                                                                       | —                                                   | Ready   |
 | M5/extensions        | Separate internal methods and extensions from public core exports, including API-only and shape-only registrations.                                                                                     | —                                                   | Ready   |
 | M6/history           | Reconcile Formula 1.2-6 P5 history in RFC-0003 and profile 0.326 with current P0 metadata. Record exposure and separate authorization before changing its partition.                                    | —                                                   | Ready   |
@@ -208,7 +208,7 @@ The source scan found 396 explicit unsupported-feature sites. Review each group 
 
 ## Semantic coverage
 
-1309 unclassified bindings, 1246 reference bindings without exact registrations, 142 additional
+1318 unclassified bindings, 1255 reference bindings without exact registrations, 142 additional
 registrations. Review [binding declarations](compatibility/callable-domain-inventory.json) alongside
 run evidence. Assigned domains overlap.
 
@@ -227,6 +227,12 @@ run evidence. Assigned domains overlap.
 | I/O and platform   | 212      | 10                    | incomplete |
 | Package execution  | 68       | 6                     | incomplete |
 | Graphics           | 229      | 0                     | incomplete |
+
+## Public datasets
+
+The Linux data catalog contains 108 public objects. NativR declares 43 of them. Each needs value,
+attribute, loading and redistribution evidence. See `pnpm completion:report --json` for object and
+topic names.
 
 ## Pinned packages
 

@@ -324,6 +324,7 @@ export interface RuntimeStaticPackageDefinition {
   readonly name: string;
   readonly exports: readonly string[];
   readonly autoloadData: readonly string[];
+  readonly datasets?: RuntimePackageDefinition["datasets"];
   readonly resourceTextEncoding: "utf8" | "latin1";
   readonly textResources: readonly RuntimePackageTextResource[];
   readonly resources: readonly RuntimePackageResource[];
@@ -4028,6 +4029,10 @@ export class Evaluator {
               this.#namespaceBinding(name, binding, context),
             packageResourcePath: (name, path, libraryPaths) =>
               this.#packageResourcePath(name, path, libraryPaths),
+            packageDatasetMappings: (name) =>
+              this.#staticPackages.get(name)?.definition.datasets ??
+              this.#packages.get(name)?.definition.datasets ??
+              [],
             packageResourcePaths: (name, prefix) => {
               const paths = this.#packageResourcePaths(name, prefix);
               if (paths !== undefined) context.allocate(paths.length);

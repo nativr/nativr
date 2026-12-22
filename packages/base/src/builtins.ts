@@ -50943,6 +50943,12 @@ function dataIndex(invocation: BuiltinInvocation, packages: readonly string[]): 
     if (paths === undefined) continue;
     const root = invocation.packageResourcePath(packageName, "") ?? "";
     const seen = new Set<string>();
+    const groups = new Map<string, string[]>();
+    for (const { name, resource } of invocation.packageDatasetMappings(packageName)) {
+      const items = groups.get(resource) ?? [];
+      items.push(name === resource ? name : `${name} (${resource})`);
+      groups.set(resource, items);
+    }
     for (const path of paths) {
       const file = path.slice("data/".length);
       const extension = DATA_FILE_EXTENSIONS.find((candidate) => file.endsWith(candidate));
@@ -50950,7 +50956,8 @@ function dataIndex(invocation: BuiltinInvocation, packages: readonly string[]): 
       const item = file.slice(0, -extension.length);
       if (item.length === 0 || item.includes("/") || seen.has(item)) continue;
       seen.add(item);
-      rows.push({ package: packageName, root, item });
+      for (const label of groups.get(item) ?? [item])
+        rows.push({ package: packageName, root, item: label });
     }
   }
   rows.sort((left, right) =>

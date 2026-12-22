@@ -5,6 +5,15 @@ NativR ships a small browser-owned core-data catalog so that package examples ca
 origin and redistribution terms are explicit. GNU R is used solely as a black-box oracle for object
 shape and selected values; no GNU R data file, package source, or serialization was copied.
 
+## Open catalog review for profile 0.540.0
+
+The [Linux catalog](../compatibility/gnu-r/linux-audit.json) lists 108 public objects. Of the 43
+currently declared, `anscombe`, `esoph` and `sleep` lack dedicated source and redistribution records
+in this ledger. The [contract](compatibility-contract.md) identifies historical observations for
+`sleep`. Record the exact independent inputs and terms for all three before release sign-off. Review
+the remaining entries against their current resources. A matching object name or oracle observation
+cannot establish permission to redistribute data.
+
 ## `datasets::AirPassengers`
 
 - Browser resource: the Kaggle
@@ -203,7 +212,7 @@ integration evidence.
   freeze double storage, matrix/data-frame shapes, labels, and the historical relationship among the
   predictor matrix, response vector, and combined frame. No GNU R data file, package source,
   serialization, or implementation was read or copied.
-- Runtime normalization: three declarative data resources expose the combined data frame and the
+- Runtime normalization: one declarative resource exposes the combined data frame and derives the
   S-compatible predictor/response projections through `data()`, namespace, and attached search
   paths. Complete values, aggregates, object identity, and unchanged-package use are executable
   evidence.

@@ -37913,5 +37913,65 @@
       "absolute": 0,
       "relative": 0
     }
+  },
+  {
+    "id": "datasets-grouped-stackloss-environment",
+    "code": "local({ e <- new.env(); result <- withVisible(data(stackloss, package = 'datasets', envir = e)); c(result$value, as.character(result$visible), ls(e), identical(e$stack.x, stack.x), identical(e$stack.loss, stack.loss), identical(e$stackloss, stackloss)) })",
+    "expected": [
+      "stackloss",
+      "FALSE",
+      "stack.loss",
+      "stack.x",
+      "stackloss",
+      "TRUE",
+      "TRUE",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "datasets-grouped-stackloss-preserve-existing",
+    "code": "local({ e <- new.env(); e$stack.x <- 123; suppressWarnings(data(stackloss, package = 'datasets', envir = e, overwrite = FALSE)); c(ls(e), e$stack.x, identical(e$stack.loss, stack.loss), identical(e$stackloss, stackloss)) })",
+    "expected": ["stack.loss", "stack.x", "stackloss", "123", "TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "datasets-grouped-objects-not-topics",
+    "code": "local({ e <- new.env(); result <- suppressWarnings(data(list = c('stack.x', 'stack.loss', 'state.abb'), package = 'datasets', envir = e)); c(result, length(ls(e))) })",
+    "expected": ["stack.x", "stack.loss", "state.abb", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "datasets-grouped-index-labels",
+    "code": "local({ items <- data(package = 'datasets')$results[, 'Item']; sort(items[grepl('^(stack|state)', items)]) })",
+    "expected": [
+      "stack.loss (stackloss)",
+      "stack.x (stackloss)",
+      "stackloss",
+      "state.abb (state)",
+      "state.area (state)",
+      "state.center (state)",
+      "state.division (state)",
+      "state.name (state)",
+      "state.region (state)",
+      "state.x77 (state)"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
   }
 ]
