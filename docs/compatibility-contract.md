@@ -9,6 +9,21 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Native pipe substitution in profile 0.546.0
+
+The parser expands `|>` into an ordinary call before evaluation, quotation or substitution. It
+inserts the left expression first by default. A single named argument may instead use the bare `_`
+placeholder. Extraction chains starting at the placeholder support `[`, `[[`, `$` and `@`. A
+backtick-quoted underscore remains a symbol. The normal argument machinery controls promise forcing,
+order, reuse and visibility. Building a call to a symbol named `|>` programmatically uses ordinary
+function lookup. The separate `%>%` path retains its existing behavior.
+
+Black-box GNU R 4.6.1 cases check parsed language objects, unused and repeated promises, nested
+extraction, and selected invalid placements. Invalid pipe targets now produce parser diagnostic
+`NRP1001` before any statement in that input executes. Concrete source tokens retain the original
+pipe spelling. Further work includes other malformed syntax, unusual call heads, diagnostic
+positions with source directives, and retained source metadata on rewritten expressions.
+
 ## Real power rounding in profile 0.545.0
 
 The real `^` operator uses successive products for exponents 3 and 4 when the base has magnitude
@@ -4093,9 +4108,8 @@ likelihood intervals, non-`lm` default covariance protocols, robust/sandwich cov
 summary statistic, and inference for generalized or nonlinear model families are not claimed.
 Formula environment serialization remains outside the public snapshot.
 
-Native `|>` evaluates the left side once and inserts it as the first call argument. `%>%`
-additionally supports a bare callable and one dot insertion; it does not reproduce every magrittr
-rewriting rule.
+Native `|>` expands during parsing as described in profile 0.546.0. `%>%` additionally supports a
+bare callable and one dot insertion; it does not reproduce every magrittr rewriting rule.
 
 S3 dispatch supports `UseMethod`, ordered class lookup, `.default`, and `NextMethod`. The bounded S4
 surface supports `setClass`, multi-argument `setGeneric`/`setMethod`, `standardGeneric`, `new`, and

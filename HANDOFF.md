@@ -4,10 +4,23 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 22 December 2026. The source reports semantic profile **0.545.0** and targets
+Linux snapshot of 22 December 2026. The source reports semantic profile **0.546.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.546.0
+
+[Native pipe substitution](docs/compatibility-contract.md#native-pipe-substitution-in-profile-05460)
+moves `|>` expansion into normalization. Earlier evaluation forced unused arguments and rejected
+named and extraction placeholders. Keep the concrete token stream for source tools. Use the parser's
+token identities to distinguish bare underscores from quoted names. The evaluator still accepts
+directly supplied pipe ASTs. Invalid source pipes now fail during parsing with NRP1001.
+
+Continue reviewing language syntax and replacement paths, especially the pairlist and named
+subscript cases in the evaluator. Reconcile the limitation mapping when an explicit guard changes
+and regenerate the two M0 captures on the candidate for independent review. Keep the Formula holdout
+sealed.
 
 ## Profile 0.545.0
 

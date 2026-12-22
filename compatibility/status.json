@@ -5,13 +5,13 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.545.0",
-  "capabilityManifestHash": "7808619dc259525b79ef5dddbcff8839c9f0120bc298c2976805e3d88df2ef4e",
+  "semanticProfileVersion": "0.546.0",
+  "capabilityManifestHash": "d0b612285243307ad4cb3c286d38bf06d3483048abe0a011daa4f537ff218215",
   "evidence": {
-    "checkedInConformanceCases": 2496,
-    "liveREligibleCases": 2404,
+    "checkedInConformanceCases": 2504,
+    "liveREligibleCases": 2412,
     "packageLoaderCases": 23,
-    "recursiveOracleV2Cases": 924,
+    "recursiveOracleV2Cases": 928,
     "recursiveBehaviorallyProvenBindings": 196,
     "recursiveBindingEvidence": [
       {
@@ -597,6 +597,8 @@
       {
         "binding": "base::parse",
         "cases": [
+          "native-pipe-errors-graph",
+          "native-pipe-parse-graph",
           "parse-expression-limits-atomic-and-prefix-graph",
           "parse-expression-limits-first-cell-and-boundaries-graph",
           "parse-expression-limits-nonatomic-unlimited-graph",
@@ -642,7 +644,11 @@
       { "binding": "base::print.proc_time", "cases": ["process-time-method-graphs"] },
       {
         "binding": "base::quote",
-        "cases": ["pairlist-tags-language-and-missingness", "quote-missing-adjunct-graph"]
+        "cases": [
+          "native-pipe-quote-graph",
+          "pairlist-tags-language-and-missingness",
+          "quote-missing-adjunct-graph"
+        ]
       },
       {
         "binding": "base::rep",
@@ -818,6 +824,7 @@
         "cases": [
           "embedded-attributed-call-values",
           "escaped-replacement-frame-source-and-value",
+          "native-pipe-promise-graph",
           "nested-replacement-original-and-reconstructed-rhs",
           "quoted-dots-substitution-and-symbol-distinctions-graph",
           "replacement-rhs-source-and-stored-call-values",
@@ -1060,7 +1067,7 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "7e67e7476a9ca16a8e78ee804b364110a4ff4e65f5f051c607e74d71e94983f5",
+    "sha256": "d189f2c9aea29690ed0476b91bf21f37b73441191e70e7070a70c3708f60ec38",
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
@@ -1070,7 +1077,7 @@
     "classifiedBindings": 1367,
     "classificationPendingBindings": 1309,
     "recursiveLinkedBindings": 196,
-    "bindingsWithDeclaredMatrixEvidence": 59,
+    "bindingsWithDeclaredMatrixEvidence": 60,
     "incompleteBindings": 2676,
     "incompleteDomains": 13,
     "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."

@@ -565,11 +565,6 @@
     ]
   },
   {
-    "task": "M4/language-syntax",
-    "review": "Verify native pipe target validation and placeholder substitution.",
-    "sites": [["runtime/evaluator", "#evaluatePipe", "helper", 2]]
-  },
-  {
     "task": "M7/adapters",
     "review": "Probe explicit process, console, native, URL and socket capabilities in the evaluator and Worker.",
     "sites": [

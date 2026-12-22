@@ -1142,15 +1142,6 @@ function rebuildStructuredLanguage(
       span: SYNTHETIC_SPAN,
     };
   }
-  if (callee.name === "|>" && operands.length === 2) {
-    return {
-      kind: "PipeExpression",
-      operator: "|>",
-      left: operands[0] as AstNode,
-      right: operands[1] as AstNode,
-      span: SYNTHETIC_SPAN,
-    };
-  }
   if (["<-", "=", "<<-", "->", "->>"].includes(callee.name) && operands.length === 2) {
     const target = operands[0];
     const value = operands[1];

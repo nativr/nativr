@@ -1,3 +1,4 @@
+import { expandNativePipe, PipeSyntaxError } from "@nativr/ast";
 import type {
   AstNode,
   CallArgument,
@@ -14,6 +15,7 @@ import { Utf8SourceMap } from "./source-map.js";
 import { decodeStringLiteral, StringLiteralError } from "./string-literal.js";
 
 interface NormalizationSession {
+  readonly placeholders: Set<AstNode>;
   readonly values: Map<number, AstNode>;
   readonly work: ParseWorkCallbacks | undefined;
   composing: number | undefined;
@@ -40,6 +42,15 @@ export function normalizeProgram(
         work?.allocate(1);
         body.push(normalizeTree(child, mapper, work));
       } catch (error) {
+        if (error instanceof PipeSyntaxError) {
+          diagnostics.push({
+            code: "NRP1001",
+            severity: "error",
+            message: error.message,
+            span: error.span,
+          });
+          continue;
+        }
         if (!(error instanceof StringLiteralError)) throw error;
         diagnostics.push({
           code: "NRP1003",
@@ -63,7 +74,12 @@ export function normalizeProgram(
 }
 
 function normalizeTree(root: Node, mapper: Utf8SourceMap, work?: ParseWorkCallbacks): AstNode {
-  const session: NormalizationSession = { values: new Map(), work, composing: undefined };
+  const session: NormalizationSession = {
+    values: new Map(),
+    placeholders: new Set(),
+    work,
+    composing: undefined,
+  };
   normalizationSessions.set(mapper, session);
   const pending: { node: Node; visited: boolean }[] = [];
   try {
@@ -86,6 +102,13 @@ function normalizeTree(root: Node, mapper: Utf8SourceMap, work?: ParseWorkCallba
         }
       }
     }
+    for (const marker of session.placeholders)
+      throw new PipeSyntaxError(
+        "invalid use of pipe placeholder",
+        marker.span,
+        session.values.get(root.id)!.span.end.line,
+        0,
+      );
     return session.values.get(root.id)!;
   } finally {
     normalizationSessions.delete(mapper);
@@ -266,8 +289,15 @@ function normalizeNode(node: Node, mapper: Utf8SourceMap): AstNode {
         declaredType: missingType(node.text),
         span,
       };
-    case "identifier":
-      return { kind: "Identifier", name: decodeRIdentifier(node.text), span };
+    case "identifier": {
+      const identifier: IdentifierNode = {
+        kind: "Identifier",
+        name: decodeRIdentifier(node.text),
+        span,
+      };
+      if (node.text === "_") session?.placeholders.add(identifier);
+      return identifier;
+    }
     case "string":
       return { kind: "StringLiteral", ...decodeStringLiteral(node.text), span };
     case "parenthesized_expression":
@@ -414,7 +444,11 @@ function normalizeBinary(node: Node, mapper: Utf8SourceMap, span: SourceSpan): A
       span,
     };
   }
-  if (operator === "|>" || operator === "%>%") {
+  if (operator === "|>") {
+    const session = normalizationSessions.get(mapper)!;
+    return expandNativePipe(left, right, span, session.placeholders, session.work);
+  }
+  if (operator === "%>%") {
     return { kind: "PipeExpression", operator, left, right, span };
   }
   if (operator === "~") {

@@ -6,7 +6,7 @@ import {
   partialMatchWarningsEnabled,
 } from "./arguments.js";
 import type { PartialArgumentMatch } from "./arguments.js";
-import { assertNever } from "@nativr/ast";
+import { assertNever, expandNativePipe, PipeSyntaxError } from "@nativr/ast";
 import type {
   AssignmentExpressionNode,
   AstNode,
@@ -70,6 +70,7 @@ import {
   NativRError,
   recordErrorConditionCall,
   REvaluationError,
+  RParseError,
   RResourceLimitError,
   RRuntimeDisposedError,
   RSignalledConditionError,
@@ -3544,11 +3545,22 @@ export class Evaluator {
     environment: REnvironment,
     context: EvaluationContext,
   ): Promise<EvaluationResult> {
+    // Source pipes are already ordinary calls. Preserve laziness for directly supplied ASTs too.
+    if (node.operator === "|>") {
+      let expanded: AstNode;
+      try {
+        expanded = expandNativePipe(node.left, node.right, node.span, undefined, context);
+      } catch (error) {
+        if (error instanceof PipeSyntaxError)
+          throw new RParseError("NRP1001", error.message, { span: error.span });
+        throw error;
+      }
+      return this.#evaluateNode(expanded, environment, context);
+    }
     const left = await this.#evaluateValue(node.left, environment, context);
     if (
-      node.operator === "%>%" &&
-      (node.right.kind !== "CallExpression" ||
-        (node.right.callee.kind === "Identifier" && node.right.callee.name === "("))
+      node.right.kind !== "CallExpression" ||
+      (node.right.callee.kind === "Identifier" && node.right.callee.name === "(")
     ) {
       const callable = await this.#evaluateCallable(node.right, environment, context);
       return this.#invokeCallableResult(
@@ -3557,53 +3569,32 @@ export class Evaluator {
         context,
       );
     }
-    if (node.right.kind !== "CallExpression") {
-      throw unsupported("native pipe targets other than a function call", node.right.span);
-    }
-    if (
-      node.operator === "|>" &&
-      node.right.arguments.some(
-        (argument) => argument.value.kind === "Identifier" && argument.value.name === "_",
-      )
-    ) {
-      throw unsupported("native pipe placeholder", node.right.span);
-    }
     const callable = await this.#evaluateCallable(node.right.callee, environment, context);
-    if (node.operator === "%>%") {
-      const prepared: {
-        readonly name?: string;
-        readonly promise: RPromise;
-        readonly span?: SourceSpan;
-      }[] = [];
-      let inserted = false;
-      for (const argument of node.right.arguments) {
-        if (argument.value.kind === "Identifier" && argument.value.name === ".") {
-          prepared.push({
-            ...(argument.name === undefined ? {} : { name: argument.name }),
-            promise: createForcedPromise(left, environment),
-            span: argument.span,
-          });
-          inserted = true;
-        } else {
-          prepared.push(...this.#prepareArguments([argument], environment));
-        }
-      }
-      if (!inserted) {
-        prepared.unshift({
+    const prepared: {
+      readonly name?: string;
+      readonly promise: RPromise;
+      readonly span?: SourceSpan;
+    }[] = [];
+    let inserted = false;
+    for (const argument of node.right.arguments) {
+      if (argument.value.kind === "Identifier" && argument.value.name === ".") {
+        prepared.push({
+          ...(argument.name === undefined ? {} : { name: argument.name }),
           promise: createForcedPromise(left, environment),
-          span: node.left.span,
+          span: argument.span,
         });
+        inserted = true;
+      } else {
+        prepared.push(...this.#prepareArguments([argument], environment));
       }
-      return this.#invokeCallableResult(callable, prepared, context);
     }
-    return this.#invokeCallableResult(
-      callable,
-      [
-        { promise: createForcedPromise(left, environment), span: node.left.span },
-        ...this.#prepareArguments(node.right.arguments, environment),
-      ],
-      context,
-    );
+    if (!inserted) {
+      prepared.unshift({
+        promise: createForcedPromise(left, environment),
+        span: node.left.span,
+      });
+    }
+    return this.#invokeCallableResult(callable, prepared, context);
   }
 
   async #evaluateCallable(

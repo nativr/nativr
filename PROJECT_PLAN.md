@@ -1,6 +1,6 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.545.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.546.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
@@ -89,7 +89,7 @@ dependency, gap and evidence reference.
 
 ## Explicit runtime limits
 
-The source scan found 475 sites for limitation review. The
+The source scan found 473 sites for limitation review. The
 [mapping](compatibility/limitation-mapping.json) assigns review questions and destination tasks.
 Review each group with `pnpm completion:report --json` for file locations. This scan supplements the
 contract audit.
@@ -135,7 +135,7 @@ contract audit.
 | M0/limit/NRU6137    | 3     | Ready |
 | M0/limit/NRU6133    | 3     | Ready |
 | M0/limit/NRU6134    | 4     | Ready |
-| M0/limit/helper     | 25    | Ready |
+| M0/limit/helper     | 23    | Ready |
 | M0/limit/NRU6150    | 2     | Ready |
 | M0/limit/NRU6260    | 1     | Ready |
 | M0/limit/NRU6204    | 7     | Ready |

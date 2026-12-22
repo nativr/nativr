@@ -1970,6 +1970,18 @@
     {
       "binding": "base::quote",
       "domains": ["calls-promises"],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "native-pipe-quote-graph" },
+            { "suite": "foundation", "caseId": "native-pipe-language-objects" }
+          ],
+          "remainingGaps": [
+            "Nested quotation, source references and other syntactic forms need wider coverage."
+          ]
+        }
+      ],
       "remainingGaps": [
         "Existing exact causal observations cover bounded cases; the complete behavioral matrix has not been audited or established."
       ]
@@ -2412,6 +2424,7 @@
         {
           "dimension": "ordinary",
           "evidence": [
+            { "suite": "oracle-v2", "caseId": "native-pipe-promise-graph" },
             {
               "suite": "oracle-v2",
               "caseId": "quoted-dots-substitution-and-symbol-distinctions-graph"
@@ -9289,6 +9302,7 @@
         {
           "dimension": "ordinary",
           "evidence": [
+            { "suite": "oracle-v2", "caseId": "native-pipe-parse-graph" },
             {
               "suite": "oracle-v2",
               "caseId": "parse-text-controls-path-forcing-graph"
@@ -9353,6 +9367,7 @@
         {
           "dimension": "errors",
           "evidence": [
+            { "suite": "oracle-v2", "caseId": "native-pipe-errors-graph" },
             {
               "suite": "oracle-v2",
               "caseId": "parse-text-controls-default-missingness-graph"

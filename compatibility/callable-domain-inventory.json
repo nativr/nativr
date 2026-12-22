@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.545.0",
+  "semanticProfileVersion": "0.546.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "b191678d715bfca8b95be817f016fb730428b56ac855630f5582cb87a31c6d06",
+    "capabilities": "0a15dfd566dd9c827085f390d94450c4028808a9baa19c4e0cec7865262d695a",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "c15204b6982db37e69d65a9dee480d4c83fa36e93f7949c17210d4f7d9e632d0",
-    "oracleV2": "e3e653a13868f35c4caae39246fcfebf4076978b82af691e4ec522df3f12d17d",
+    "foundation": "9891375d2b1dd0cc8b9dda81b59de850ec579263f59b87dbe5b59c78f62477d7",
+    "oracleV2": "3f1f8dfe18a8da86a2a32b9874582c460c283a3a55336fefd6317b39b397bf09",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "a7db7616294cd81b85b6e018f899535a5fb592e6f20db10b049a1847c1d2cd96"
+    "annotations": "94e7bf2e0d6ac01726e14e58025d25a40c04fc52e6f2a939cf632053ad291a7b"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -53,7 +53,7 @@
     "classifiedBindings": 1367,
     "classificationPendingBindings": 1309,
     "recursiveLinkedBindings": 196,
-    "bindingsWithDeclaredMatrixEvidence": 59,
+    "bindingsWithDeclaredMatrixEvidence": 60,
     "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
@@ -158,8 +158,8 @@
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 144,
-          "partialDeclaredBindings": 22
+          "pendingBindings": 143,
+          "partialDeclaredBindings": 23
         },
         {
           "dimension": "boundaries",
@@ -19039,6 +19039,8 @@
       },
       "completion": "incomplete",
       "recursiveCaseIds": [
+        "native-pipe-errors-graph",
+        "native-pipe-parse-graph",
         "parse-expression-limits-atomic-and-prefix-graph",
         "parse-expression-limits-first-cell-and-boundaries-graph",
         "parse-expression-limits-nonatomic-unlimited-graph",
@@ -19097,6 +19099,10 @@
           "evidence": [
             {
               "suite": "oracle-v2",
+              "caseId": "native-pipe-errors-graph"
+            },
+            {
+              "suite": "oracle-v2",
               "caseId": "parse-expression-limits-warning-and-error-order-graph"
             },
             {
@@ -19116,6 +19122,10 @@
           "dimension": "ordinary",
           "status": "partial-declared",
           "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "native-pipe-parse-graph"
+            },
             {
               "suite": "oracle-v2",
               "caseId": "parse-expression-limits-atomic-and-prefix-graph"
@@ -20546,7 +20556,30 @@
         "domains": ["calls-promises"]
       },
       "completion": "incomplete",
-      "recursiveCaseIds": ["pairlist-tags-language-and-missingness", "quote-missing-adjunct-graph"],
+      "recursiveCaseIds": [
+        "native-pipe-quote-graph",
+        "pairlist-tags-language-and-missingness",
+        "quote-missing-adjunct-graph"
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "native-pipe-language-objects"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "native-pipe-quote-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Nested quotation, source references and other syntactic forms need wider coverage."
+          ]
+        }
+      ],
       "remainingGaps": [
         "Existing exact causal observations cover bounded cases; the complete behavioral matrix has not been audited or established."
       ]
@@ -24122,6 +24155,7 @@
       "recursiveCaseIds": [
         "embedded-attributed-call-values",
         "escaped-replacement-frame-source-and-value",
+        "native-pipe-promise-graph",
         "nested-replacement-original-and-reconstructed-rhs",
         "quoted-dots-substitution-and-symbol-distinctions-graph",
         "replacement-rhs-source-and-stored-call-values",
@@ -24132,6 +24166,10 @@
           "dimension": "ordinary",
           "status": "partial-declared",
           "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "native-pipe-promise-graph"
+            },
             {
               "suite": "oracle-v2",
               "caseId": "quoted-dots-substitution-and-symbol-distinctions-graph"

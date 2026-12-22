@@ -11449,5 +11449,33 @@
     "policy": "exact",
     "bindings": ["base::^"],
     "code": "local({ x <- c(small=-0.1741, below=11-3*2^-49, above=11+3*2^-49, large=100.001-300); list(cubes=x^3L, fourth=x^4, recycled=x^c(4,3), cubeDiff=x^3-x*x*x, fourthDiff=x^4-x*x*x*x) })"
+  },
+  {
+    "id": "native-pipe-parse-graph",
+    "policy": "exact",
+    "bindings": ["base::parse"],
+    "bindingEvidence": ["base::parse"],
+    "code": "local({ x <- parse(text=c(\"a |> f(y=_, k=1L)\", \"obj |> _$a[[2]]\", \"a |> f() |> g(z=_)\", \"a |> f(y=`_`)\"), keep.source=FALSE); list(expressions=x, args=as.list(x[[1]])) })"
+  },
+  {
+    "id": "native-pipe-quote-graph",
+    "policy": "exact",
+    "bindings": ["base::quote"],
+    "bindingEvidence": ["base::quote"],
+    "code": "list(first=quote(a |> f(1L)), named=quote(x |> f(y=_)), extract=quote(data |> _$v[[2L]]), slot=quote(x |> _@value))"
+  },
+  {
+    "id": "native-pipe-promise-graph",
+    "policy": "exact",
+    "bindings": ["base::substitute"],
+    "bindingEvidence": ["base::substitute"],
+    "code": "local({ n <- 0L; bump <- function() {n <<- n+1L; n}; inspect <- function(a,b) list(expr=substitute(b), before=n, first=a, second=b, repeated=b, after=n); list(skipped=stop(\"unused\") |> (function(x) 42L)(), forced=bump() |> inspect(bump(), b=_), count=n) })"
+  },
+  {
+    "id": "native-pipe-errors-graph",
+    "policy": "exact",
+    "bindings": ["base::parse"],
+    "bindingEvidence": ["base::parse"],
+    "code": "local({ probe <- function(s) tryCatch(parse(text=s,keep.source=FALSE),error=function(e){m<-conditionMessage(e);if(!grepl('(<input>:',m,fixed=TRUE)) stop(e);m}); list(missing=probe(\"x |> f\"), unnamed=probe(\"x |> f(_)\"), duplicate=probe(\"x |> f(a=_,b=_)\"), nested=probe(\"x |> f(y=g(_))\"), callee=probe(\"x |> _()\")) })"
   }
 ]

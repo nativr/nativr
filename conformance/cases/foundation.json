@@ -40472,5 +40472,95 @@
       "absolute": 0,
       "relative": 0
     }
+  },
+  {
+    "id": "native-pipe-named-and-quoted",
+    "code": "`_` <- 9; f <- function(a,b) c(a,b); as.character(c(4 |> f(10,b=_), 5 |> f(b=`_`), 3 |> f(a=_,b=7)))",
+    "expected": ["10", "4", "5", "9", "3", "7"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-extraction-chain",
+    "code": "x <- list(a=list(c(5L,6L,7L))); as.character(c(x |> _$a[[1]][2:3], x |> _[[1]][[1]] |> sum()))",
+    "expected": ["6", "7", "18"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-lazy-once",
+    "code": "n <- 0L; bump <- function(){ n <<- n + 1L; n }; ignore <- function(x) 41L; twice <- function(x) x+x; a <- bump() |> ignore(); b <- bump() |> twice(x=_); as.character(c(a,b,n))",
+    "expected": ["41", "2", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-language-objects",
+    "code": "f <- function(x) deparse(substitute(x)); c((1+2) |> f(), deparse(quote(a |> g(k=1,x=_))), deparse(quote(obj |> _$a[[1]])), deparse(quote(a |> f() |> g(z=_))))",
+    "expected": ["(1 + 2)", "g(k = 1, x = a)", "obj$a[[1]]", "g(z = f(a))"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-invalid-placement",
+    "code": "vapply(c('a |> f(_)','a |> f(x=_, y=_)','a |> f(x=g(_))','a |> _()','a |> h','a |> (h())','a |> _[[_]]','a |>\\n f(x=_,y=_)','x |> f(\\n y=g(_)\\n)'),function(s)tryCatch({parse(text=s);'ok'},error=conditionMessage),character(1),USE.NAMES=FALSE)",
+    "expected": [
+      "pipe placeholder can only be used as a named argument (<input>:1:6)",
+      "pipe placeholder may only appear once (<input>:1:6)",
+      "invalid use of pipe placeholder (<input>:1:0)",
+      "pipe placeholder cannot be used in the RHS function (<input>:1:6)",
+      "The pipe operator requires a function call as RHS (<input>:1:6)",
+      "function '(' not supported in RHS call of a pipe (<input>:1:6)",
+      "pipe placeholder may only appear once (<input>:1:6)",
+      "pipe placeholder may only appear once (<input>:2:2)",
+      "invalid use of pipe placeholder (<input>:3:0)"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-call-construction",
+    "code": "c(tryCatch(eval(call(\"|>\",1,quote(sum()))), error=conditionMessage), deparse(quote(x |> base::sum(1))), deparse(quote(a |> _@b$c[[1]])))",
+    "expected": ["could not find function \"|>\"", "base::sum(x, 1)", "a@b$c[[1]]"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-language-laziness",
+    "code": "f <- function(x) list(missing(x),substitute(x)); c(deparse(stop(\"unused\") |> quote()), as.character((stop(\"unused\") |> f())[[1L]]), deparse((foo(7L) |> f())[[2L]]))",
+    "expected": ["stop(\"unused\")", "FALSE", "foo(7L)"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-order-and-visibility",
+    "code": "seen <- character(); logit <- function(x) { seen <<- c(seen,x); 1L }; f <- function(a,b) {force(a); force(b); invisible(a+b+b)}; result <- withVisible(logit(\"input\") |> f(logit(\"first\"), b=_)); c(seen,as.character(result$value),as.character(result$visible))",
+    "expected": ["first", "input", "3", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
   }
 ]

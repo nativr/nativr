@@ -349,3 +349,5 @@ export type AstNode =
 export function assertNever(value: never): never {
   throw new Error(`Unexpected discriminated-union member: ${String(value)}`);
 }
+
+export { expandNativePipe, PipeSyntaxError } from "./native-pipe.js";

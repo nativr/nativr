@@ -23713,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.545.0",
-      languageSubsetVersion: "0.545.0",
+      semanticProfileVersion: "0.546.0",
+      languageSubsetVersion: "0.546.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -36168,7 +36168,18 @@ NeedsCompilation: no
     await expect(runtime.eval("c(1, NA, 3) |> mean(na.rm = TRUE)")).resolves.toBe(2);
     await expect(runtime.eval("1:3 |> sum(10)")).resolves.toBe(16);
     await expect(runtime.eval("1:3 |> lapply(function(x) x ^ 2)")).resolves.toEqual([1, 4, 9]);
-    await expect(runtime.eval("1:3 |> mean")).rejects.toMatchObject({ code: "NRU6001" });
+    await expect(runtime.eval("1:3 |> mean")).rejects.toMatchObject({
+      code: "NRP1001",
+      message: "The pipe operator requires a function call as RHS (<input>:1:8)",
+    });
+    await expect(runtime.eval('stop("unused") |> (function(x) 7)()')).resolves.toBe(7);
+    await expect(runtime.eval("list(a=c(4,6)) |> _$a[2] |> sum(1, x=_)")).resolves.toBe(7);
+    await expect(runtime.eval("identical(quote(x |> f(y=_)), quote(f(y=x)))")).resolves.toBe(true);
+    await runtime.eval("touched <- 0L");
+    await expect(runtime.eval("touched <- 1L; 1 |> f(x=_,y=_)")).rejects.toMatchObject({
+      code: "NRP1001",
+    });
+    await expect(runtime.eval("touched")).resolves.toBe(0);
     await runtime.dispose();
   });
 
