@@ -7000,8 +7000,41 @@
       "binding": "base::^",
       "domains": ["numeric-runtime", "vector-semantics"],
       "remainingGaps": [
-        "Exceptional numeric values, coercion, recycling and attribute/dispatch behavior still need complete binding-specific evidence.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Exceptional numeric values, coercion, complex powers, attribute propagation and dispatch still need broader evidence."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "real-cubic-quartic-rounding-and-other-powers"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "real-cubic-analytic-rational-derivative"
+            }
+          ],
+          "remainingGaps": [
+            "Exceptional numeric values, coercion, complex powers, attribute propagation and dispatch still need broader evidence."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "real-powers-magnitude-boundary"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "real-powers-shifted-recycling"
+            }
+          ],
+          "remainingGaps": [
+            "Exceptional numeric values, coercion, complex powers, attribute propagation and dispatch still need broader evidence."
+          ]
+        }
       ]
     },
     {

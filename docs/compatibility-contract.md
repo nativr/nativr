@@ -9,6 +9,16 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Real power rounding in profile 0.545.0
+
+The real `^` operator uses successive products for exponents 3 and 4 when the base has magnitude
+below 11. At and above 11 it uses the session's elementary power function. Both paths agree at
+exactly ±11. GNU R 4.6.1 on Linux was probed with signed inputs spaced by one binary64 step around
+the boundary. Exact foundation cases compare 17-digit results, equality to successive products and
+cancellation after exponent recycling. The recursive case checks named results and residuals. Other
+exponents and complex powers retain their existing paths. This evidence does not establish bitwise
+agreement between the Linux math library and the Wasm kernel for arbitrary powers.
+
 ## Logarithmic axes and SVG clipping in profile 0.544.0
 
 GNU R 4.6.1 black-box comparisons cover `plot.window()` with one or both axes logarithmic, internal

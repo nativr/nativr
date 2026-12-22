@@ -11443,5 +11443,11 @@
     "bindings": ["grDevices::recordPlot", "grDevices::replayPlot"],
     "bindingEvidence": ["grDevices::recordPlot", "grDevices::replayPlot"],
     "code": "local({ f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");x<-c(1,10,100);plot(x,x,log=\"xy\",xaxs=\"i\",yaxs=\"i\");z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);out<-list(x=par(\"xlog\"),y=par(\"ylog\"),usr=par(\"usr\"),ticks=axTicks(1),axis=axis(4));dev.off();out })"
+  },
+  {
+    "id": "real-powers-boundary-graph",
+    "policy": "exact",
+    "bindings": ["base::^"],
+    "code": "local({ x <- c(small=-0.1741, below=11-3*2^-49, above=11+3*2^-49, large=100.001-300); list(cubes=x^3L, fourth=x^4, recycled=x^c(4,3), cubeDiff=x^3-x*x*x, fourthDiff=x^4-x*x*x*x) })"
   }
 ]

@@ -4,10 +4,23 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 22 December 2026. The source reports semantic profile **0.544.0** and targets
+Linux snapshot of 22 December 2026. The source reports semantic profile **0.545.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.545.0
+
+[Real power rounding](docs/compatibility-contract.md#real-power-rounding-in-profile-05450) fixes the
+remaining repeatable `tests/trig01.R` difference in unchanged numDeriv. The earlier trace observed
+only Wasm calls. Cubes and fourth powers bypassed the kernel even for large bases. Compare
+`x^3 - x*x*x` for `x <- 100.001 - 300` and signed inputs near 11. Preserve the successive products
+below magnitude 11 and use the session power kernel for larger magnitudes.
+
+The Linux diagnostic rerun matched 8/11 observations. The Hessian sine discrepancy persists and the
+other two outputs include nonrepeatable timings. Keep the raw observations and package tier intact.
+Continue the Linux reference and limitation audits, including platform-dependent output and RFC 0007
+deviation handling. Keep the Formula holdout sealed.
 
 ## Profile 0.544.0
 

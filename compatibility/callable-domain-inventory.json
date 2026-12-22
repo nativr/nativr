@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.544.0",
+  "semanticProfileVersion": "0.545.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "44f7ae33c564d9efcb4b74a252b1a41b42648de52bb1ec9ec75a2840ff9a5fa0",
+    "capabilities": "b191678d715bfca8b95be817f016fb730428b56ac855630f5582cb87a31c6d06",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "bca4e02bd7ff999cd463df477b5370685fcd647670dab37fbe6e4b22da16fbbf",
-    "oracleV2": "b75231b9f7c07b90355fa8f2036e614f74c6554d472e960477dbc251009b711e",
+    "foundation": "c15204b6982db37e69d65a9dee480d4c83fa36e93f7949c17210d4f7d9e632d0",
+    "oracleV2": "e3e653a13868f35c4caae39246fcfebf4076978b82af691e4ec522df3f12d17d",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "c0ecfab2524c530f9205ba0af074677831affc5b71cc397076070e15c47a32ae"
+    "annotations": "a7db7616294cd81b85b6e018f899535a5fb592e6f20db10b049a1847c1d2cd96"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -53,7 +53,7 @@
     "classifiedBindings": 1367,
     "classificationPendingBindings": 1309,
     "recursiveLinkedBindings": 196,
-    "bindingsWithDeclaredMatrixEvidence": 58,
+    "bindingsWithDeclaredMatrixEvidence": 59,
     "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
@@ -248,13 +248,13 @@
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 407,
-          "partialDeclaredBindings": 20
+          "pendingBindings": 406,
+          "partialDeclaredBindings": 21
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 409,
-          "partialDeclaredBindings": 18
+          "pendingBindings": 408,
+          "partialDeclaredBindings": 19
         },
         {
           "dimension": "errors",
@@ -428,13 +428,13 @@
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 300,
-          "partialDeclaredBindings": 10
+          "pendingBindings": 299,
+          "partialDeclaredBindings": 11
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 295,
-          "partialDeclaredBindings": 15
+          "pendingBindings": 294,
+          "partialDeclaredBindings": 16
         },
         {
           "dimension": "errors",
@@ -5050,9 +5050,44 @@
         "domains": ["numeric-runtime", "vector-semantics"]
       },
       "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "real-powers-magnitude-boundary"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "real-powers-shifted-recycling"
+            }
+          ],
+          "remainingGaps": [
+            "Exceptional numeric values, coercion, complex powers, attribute propagation and dispatch still need broader evidence."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "real-cubic-analytic-rational-derivative"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "real-cubic-quartic-rounding-and-other-powers"
+            }
+          ],
+          "remainingGaps": [
+            "Exceptional numeric values, coercion, complex powers, attribute propagation and dispatch still need broader evidence."
+          ]
+        }
+      ],
       "remainingGaps": [
-        "Exceptional numeric values, coercion, recycling and attribute/dispatch behavior still need complete binding-specific evidence.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Exceptional numeric values, coercion, complex powers, attribute propagation and dispatch still need broader evidence."
       ]
     },
     {

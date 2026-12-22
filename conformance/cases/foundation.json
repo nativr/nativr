@@ -40411,5 +40411,66 @@
       "absolute": 0,
       "relative": 0
     }
+  },
+  {
+    "id": "real-powers-magnitude-boundary",
+    "code": "x <- 11 + c(-3,-2,0,2,3)*2^-49; x <- c(x,-x); c(sprintf(\"%.17g\",x^3L),sprintf(\"%.17g\",x^4),as.character(x^3 == x*x*x),as.character(x^4 == x*x*x*x))",
+    "expected": [
+      "1330.9999999999982",
+      "1330.9999999999989",
+      "1331",
+      "1331.0000000000014",
+      "1331.000000000002",
+      "-1330.9999999999982",
+      "-1330.9999999999989",
+      "-1331",
+      "-1331.0000000000014",
+      "-1331.000000000002",
+      "14640.999999999973",
+      "14640.999999999984",
+      "14641",
+      "14641.000000000018",
+      "14641.000000000029",
+      "14640.999999999973",
+      "14640.999999999984",
+      "14641",
+      "14641.000000000018",
+      "14641.000000000029",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "FALSE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "real-powers-shifted-recycling",
+    "code": "x <- c(100.001,300.001,110.99,311.01); y <- c(x-300,x-100); sprintf(\"%.17g\", y^c(3,4) - y*y*y*c(1,y[2],1,y[4],1,y[6],1,y[8]))",
+    "expected": ["9.3132257461547852e-10", "0", "0", "0", "0", "2.384185791015625e-07", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
   }
 ]
