@@ -1513,8 +1513,7 @@ function subsetDataFrame(
   const repair = !complete || hasDuplicateText(outputRowNames, context);
   const integerLabels =
     !repair && (rowNamesValue?.type === "integer" || hasAutomaticRowSequence(target, context));
-  const automatic =
-    integerLabels && outputRowNames.every((name, index) => name === String(index + 1));
+  const automatic = rowIndex === undefined && target.automaticRowNames === true && integerLabels;
   let output = dataFrameValue(
     columns,
     columnNames,
@@ -1529,7 +1528,7 @@ function subsetDataFrame(
 }
 
 /** Row-indexed data-frame results order their attributes as names, row.names, then class. */
-function withClassAfterRowNames(value: RList): RList {
+export function withClassAfterRowNames(value: RList): RList {
   const classes = value.attributes.get("class");
   if (classes === undefined) return value;
   const attributes = new Map(value.attributes);

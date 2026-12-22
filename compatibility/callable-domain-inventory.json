@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.540.0",
+  "semanticProfileVersion": "0.541.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "497e96349ab7ec232aeee8d60ea38629677e5c06f61a6621215d460727e572a6",
+    "capabilities": "4f71566880ead1e5d18ba56071002702b6147bf2357ac4a84e66664c99b66872",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "7948d58798c75805f9692c910a0dab5659e09e1427c7423fa0cc6b7ec4d1a125",
-    "oracleV2": "860f2e7ff9220999297141572cdd3898378753d5e5070a6a268f77e939709cd5",
+    "foundation": "7361f4d39cd3a519f573ba439fec4c015175494c1bcb40b84538483e1fe63a77",
+    "oracleV2": "d33466cb9e31d94ba9284e296e9b95a05887fd8f861db2fd5dfb45cbbb229467",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
+    "annotations": "8f5f3ddeb4d63a8df71d5fb887527776e85a0b5441d61816c95e7dffc95c2bf6"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -47,13 +47,13 @@
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
-    "registeredBindings": 1421,
-    "qualifiedOverlaps": 1279,
+    "registeredBindings": 1422,
+    "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1358,
-    "classificationPendingBindings": 1318,
-    "recursiveLinkedBindings": 179,
-    "bindingsWithDeclaredMatrixEvidence": 38,
+    "classifiedBindings": 1359,
+    "classificationPendingBindings": 1317,
+    "recursiveLinkedBindings": 182,
+    "bindingsWithDeclaredMatrixEvidence": 41,
     "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
@@ -108,42 +108,42 @@
       "label": "Value types",
       "requirement": "NULL, logical, integer, double, complex, character, raw, list, pairlist, expression, symbol, language, environment, closure, builtin/special, promise, external pointer, weak reference, and S4 shapes.",
       "completion": "incomplete",
-      "assignedBindings": 147,
-      "recursiveLinkedBindings": 19,
+      "assignedBindings": 148,
+      "recursiveLinkedBindings": 21,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 141,
-          "partialDeclaredBindings": 6
+          "pendingBindings": 140,
+          "partialDeclaredBindings": 8
         },
         {
           "dimension": "boundaries",
           "pendingBindings": 145,
-          "partialDeclaredBindings": 2
+          "partialDeclaredBindings": 3
         },
         {
           "dimension": "errors",
           "pendingBindings": 147,
-          "partialDeclaredBindings": 0
+          "partialDeclaredBindings": 1
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 142,
+          "pendingBindings": 143,
           "partialDeclaredBindings": 5
         },
         {
           "dimension": "visibility",
           "pendingBindings": 147,
-          "partialDeclaredBindings": 0
+          "partialDeclaredBindings": 1
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 147,
+          "pendingBindings": 148,
           "partialDeclaredBindings": 0
         },
         {
           "dimension": "identity",
-          "pendingBindings": 142,
+          "pendingBindings": 143,
           "partialDeclaredBindings": 5
         }
       ]
@@ -244,12 +244,12 @@
       "requirement": "Coercion, recycling, names/attributes, NA/NaN/Inf, indexing, replacement, and dispatch across every atomic/list type.",
       "completion": "incomplete",
       "assignedBindings": 423,
-      "recursiveLinkedBindings": 68,
+      "recursiveLinkedBindings": 69,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 407,
-          "partialDeclaredBindings": 16
+          "pendingBindings": 406,
+          "partialDeclaredBindings": 17
         },
         {
           "dimension": "boundaries",
@@ -379,12 +379,12 @@
       "requirement": "Behavioral coverage for base, stats, methods, utils, grDevices, graphics, and datasets.",
       "completion": "incomplete",
       "assignedBindings": 453,
-      "recursiveLinkedBindings": 3,
+      "recursiveLinkedBindings": 4,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 453,
-          "partialDeclaredBindings": 0
+          "pendingBindings": 452,
+          "partialDeclaredBindings": 1
         },
         {
           "dimension": "boundaries",
@@ -468,42 +468,42 @@
       "label": "Data and time",
       "requirement": "Factors, frames, arrays, time zones, locales, encodings, connections, serialization, and native data formats.",
       "completion": "incomplete",
-      "assignedBindings": 314,
-      "recursiveLinkedBindings": 44,
+      "assignedBindings": 315,
+      "recursiveLinkedBindings": 46,
       "matrix": [
         {
           "dimension": "ordinary",
-          "pendingBindings": 301,
-          "partialDeclaredBindings": 13
+          "pendingBindings": 300,
+          "partialDeclaredBindings": 15
         },
         {
           "dimension": "boundaries",
           "pendingBindings": 302,
-          "partialDeclaredBindings": 12
+          "partialDeclaredBindings": 13
         },
         {
           "dimension": "errors",
           "pendingBindings": 304,
-          "partialDeclaredBindings": 10
+          "partialDeclaredBindings": 11
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 301,
+          "pendingBindings": 302,
           "partialDeclaredBindings": 13
         },
         {
           "dimension": "visibility",
           "pendingBindings": 309,
-          "partialDeclaredBindings": 5
+          "partialDeclaredBindings": 6
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 303,
+          "pendingBindings": 304,
           "partialDeclaredBindings": 11
         },
         {
           "dimension": "identity",
-          "pendingBindings": 306,
+          "pendingBindings": 307,
           "partialDeclaredBindings": 8
         }
       ]
@@ -2211,11 +2211,67 @@
         "type": "closure",
         "formals": ["x", "type"]
       },
-      "runtime": null,
-      "classification": {
-        "status": "pending"
+      "runtime": {
+        "compatibility": "behavioral"
       },
-      "completion": "incomplete"
+      "classification": {
+        "status": "assigned",
+        "domains": ["data-time", "value-types"]
+      },
+      "completion": "incomplete",
+      "recursiveCaseIds": [
+        "row-info-compact-and-explicit-graph",
+        "row-info-short-and-absent-graph"
+      ],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "row-info-short-and-absent-graph"
+            }
+          ],
+          "remainingGaps": ["Long vectors and malformed compact pairs remain unverified."]
+        },
+        {
+          "dimension": "errors",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "row-info-controls"
+            }
+          ],
+          "remainingGaps": ["The full coercion and warning matrix remains open."]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "row-info-compact-and-explicit-graph"
+            }
+          ],
+          "remainingGaps": ["Additional constructor and replacement paths need evidence."]
+        },
+        {
+          "dimension": "visibility",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "row-info-compact-and-explicit-graph"
+            }
+          ],
+          "remainingGaps": ["Visibility through forwarded calls remains open."]
+        }
+      ],
+      "remainingGaps": [
+        "Malformed attributes, nonstandard objects and the full type coercion and diagnostics matrix remain open."
+      ]
     },
     {
       "binding": "base::.set_ops_need_as_vector",
@@ -17236,9 +17292,23 @@
         "domains": ["data-time", "vector-semantics"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["merge-inner-result-graph"],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "merge-inner-result-graph"
+            }
+          ],
+          "remainingGaps": ["Additional join modes, ordering and name conflicts remain open."]
+        }
+      ],
       "remainingGaps": [
-        "Tabular construction/join/binding, row/column identity, coercion, recycling and dispatch/error boundaries remain unfinished; extension registration is not core compatibility.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Additional join modes, ordering and name conflicts remain open.",
+        "Tabular construction/join/binding, row/column identity, coercion, recycling and dispatch/error boundaries remain unfinished; extension registration is not core compatibility."
       ]
     },
     {
@@ -47441,16 +47511,30 @@
         "formals": ["object", "..."]
       },
       "runtime": {
-        "compatibility": "shape"
+        "compatibility": "behavioral"
       },
       "classification": {
         "status": "assigned",
         "domains": ["core-namespaces", "value-types"]
       },
       "completion": "incomplete",
+      "recursiveCaseIds": ["str-nested-visibility-and-output-graph"],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "str-nested-visibility-and-output-graph"
+            }
+          ],
+          "remainingGaps": ["Additional classes and recursive attributes remain open."]
+        }
+      ],
       "remainingGaps": [
-        "Recursive/cyclic object inspection, attributes, truncation and display/class/error behavior remain unfinished.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Additional classes and recursive attributes remain open.",
+        "Recursive/cyclic object inspection, attributes, truncation and display/class/error behavior remain unfinished."
       ]
     },
     {

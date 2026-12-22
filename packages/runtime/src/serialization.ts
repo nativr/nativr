@@ -5,7 +5,7 @@ import {
   characterEncodingAt,
   characterVector,
   complexVector,
-  dataFrameRowCount,
+  rowNamesInfo,
   doubleVector,
   integerVector,
   isMissing,
@@ -745,11 +745,11 @@ class XdrSerializationWriter {
     if (value.attributes.size === 0) return value.attributes;
     const attributes = new Map(value.attributes);
     if (value.type === "pairlist") attributes.delete("names");
-    if (value.type === "list" && value.automaticRowNames === true) {
-      const rowNames = attributes.get("row.names");
-      if (rowNames?.type === "character" || rowNames?.type === "integer") {
-        attributes.set("row.names", integerVector([0, -dataFrameRowCount(value)], [1, 0]));
-      }
+    if (value.type === "list" && attributes.has("row.names")) {
+      attributes.set(
+        "row.names",
+        rowNamesInfo(value, 0, () => this.#context.checkpoint()),
+      );
     }
     return attributes;
   }
@@ -1456,7 +1456,7 @@ class XdrSerializationReader {
       rowNames.length === 2 &&
       isMissing(rowNames, 0) &&
       !isMissing(rowNames, 1) &&
-      (rowNames.values[1] ?? 0) !== 0
+      (rowNames.values[1] ?? 0) < 0
     ) {
       const rowCount = Math.abs(rowNames.values[1] ?? 0);
       normalized.set(

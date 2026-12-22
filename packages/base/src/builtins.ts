@@ -29,6 +29,8 @@ import {
   dataFrameRowName,
   dataFrameRowNames,
   dataFrameRowNamesAttribute,
+  rowNamesInfo,
+  withClassAfterRowNames,
   dataFrameValue,
   decodeRBase64Resource,
   decodeRSerialization,
@@ -5394,6 +5396,10 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     ),
     [{ name: "x" }],
   ),
+  withBuiltinFormals(
+    defineBuiltin(".row_names_info", ["x", "type"], "behavioral", builtinRowNamesInfo),
+    [{ name: "x" }, { name: "type", defaultValue: integerAst(1) }],
+  ),
   withBuiltinFormals(defineBuiltin(".set_row_names", ["n"], "behavioral", builtinSetRowNames), [
     { name: "n" },
   ]),
@@ -6298,13 +6304,9 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       { name: "..." },
     ],
   ),
-  definePackageBuiltin(
-    "utils",
-    "str",
-    ["object", "...", "max.level", "vec.len", "list.len"],
-    "shape",
-    builtinStr,
-    "invisible",
+  withBuiltinFormals(
+    definePackageBuiltin("utils", "str", ["object", "..."], "behavioral", builtinStr, "invisible"),
+    [{ name: "object" }, { name: "..." }],
   ),
   defineBuiltin(
     "grep",
@@ -28654,6 +28656,27 @@ async function builtinBiplot(invocation: BuiltinInvocation, dispatch: boolean): 
   );
 }
 
+/** Compare frame attributes using the public integer labels without expanding compact ranges. */
+function comparableFrameAttributes(
+  value: RList | RPairlist,
+  checkpoint: () => void,
+): ReadonlyMap<string, RValue> {
+  if (!isDataFrame(value)) return value.attributes;
+  const rows = rowNamesInfo(value, 0, checkpoint);
+  if (rows.type !== "integer") return value.attributes;
+  if (rows.length === 0) return new Map(value.attributes).set("row.names", rows);
+  if (rows.length !== 2 || !isMissing(rows, 0) || isMissing(rows, 1)) return value.attributes;
+  const size = Math.abs(rows.values[1]!);
+  const attributes = new Map(value.attributes);
+  attributes.set(
+    "row.names",
+    size > 2
+      ? integerVector([0, size], [1, 0])
+      : integerVector(Array.from({ length: size }, (_, i) => i + 1)),
+  );
+  return attributes;
+}
+
 function identicalValue(
   left: RValue,
   right: RValue,
@@ -28690,7 +28713,12 @@ function identicalValue(
       const other = right as RList | RPairlist;
       if (
         left.length !== other.length ||
-        !attributesEqual(left.attributes, other.attributes, options, checkpoint)
+        !attributesEqual(
+          comparableFrameAttributes(left, checkpoint),
+          comparableFrameAttributes(other, checkpoint),
+          options,
+          checkpoint,
+        )
       ) {
         return false;
       }
@@ -30641,7 +30669,7 @@ async function builtinTransform(invocation: BuiltinInvocation): Promise<RValue> 
   }
 
   invocation.context.allocate(columns.length + source.rowCount);
-  const output = dataFrameValue(columns, names, source.rowNames);
+  const output = dataFrameValue(columns, names, source.rowNames, true);
   const classes = isDataFrame(input) ? vectorClasses(input) : undefined;
   return classes === undefined ? output : withClasses(output, classes);
 }
@@ -30747,7 +30775,7 @@ function transformSource(
   readonly columns: readonly RVector[];
   readonly names: readonly string[];
   readonly rowCount: number;
-  readonly rowNames: readonly string[];
+  readonly rowNames: readonly string[] | RList;
 } {
   if (input.type !== "list") {
     return {
@@ -30760,7 +30788,7 @@ function transformSource(
 
   if (isDataFrame(input)) {
     const rowCount = dataFrameRowCount(input);
-    const rowNames = dataFrameRowNames(input, invocation.context);
+
     return {
       columns: input.values.map((column) => {
         if (!isVector(column)) {
@@ -30771,10 +30799,7 @@ function transformSource(
       names:
         vectorNames(input) ?? Array.from({ length: input.length }, (_, index) => `X${index + 1}`),
       rowCount,
-      rowNames:
-        rowNames?.type === "character"
-          ? rowNames.values
-          : Array.from({ length: rowCount }, (_, index) => String(index + 1)),
+      rowNames: input,
     };
   }
 
@@ -42921,6 +42946,24 @@ async function builtinRowNames(invocation: BuiltinInvocation): Promise<RValue> {
   return dispatched ?? builtinAxisNames(invocation, "row");
 }
 
+async function builtinRowNamesInfo(invocation: BuiltinInvocation): Promise<RValue> {
+  const matched = await matchExact(invocation, ["x", "type"]);
+  const input = required(matched, "x", ".row_names_info");
+  const control = matched.get("type");
+  let type = 1;
+  if (control !== undefined) {
+    if (!isAtomic(control) || control.length === 0 || isMissing(control, 0))
+      throw new RTypeMismatchError("NRT3358", "invalid 'type' argument");
+    const first =
+      control.length === 1 ? control : atomicCells([{ vector: control, index: 0 }], invocation);
+    const converted = coerceAtomicToInteger(first, invocation);
+    type = converted.values[0]!;
+    if (isMissing(converted, 0) || type < 0 || type > 2)
+      throw new RTypeMismatchError("NRT3358", "invalid 'type' argument");
+  }
+  return rowNamesInfo(input, type, () => invocation.context.checkpoint());
+}
+
 async function builtinSetRowNames(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["n"]);
   const input = required(matched, "n", ".set_row_names");
@@ -42988,20 +43031,46 @@ async function builtinAxisNamesReplacement(
       `attempt to set '${axis}names' on an object with ${axis === "row" ? "no" : "less than two"} dimensions`,
     );
   }
+  if (axis === "row" && isDataFrame(value)) {
+    const count = dataFrameRowCount(value);
+    if (replacement.type === "null") {
+      invocation.context.allocate(count);
+      return {
+        ...withAttribute(value, "row.names", characterVector(automaticDataFrameRowNames(count))),
+        automaticRowNames: true,
+      };
+    }
+    if (!isAtomic(replacement) || replacement.length !== count)
+      throw new REvaluationError("NRE2244", "invalid 'row.names' length");
+    const rows =
+      replacement.type === "integer" && !isFactor(replacement)
+        ? replacement
+        : coerceAtomicToCharacter(replacement, invocation);
+    invocation.context.allocate(count);
+    const seen = new Set<string | number>();
+    const duplicates = new Set<string | number>();
+    for (let i = 0; i < count; i++) {
+      invocation.context.checkpoint();
+      if (isMissing(rows, i))
+        throw new REvaluationError("NRE2244", "missing values in 'row.names' are not allowed");
+      const label = rows.values[i]!;
+      if (seen.has(label)) duplicates.add(label);
+      seen.add(label);
+    }
+    if (duplicates.size) {
+      invocation.context.warn({
+        code: "NRW1121",
+        message: `non-unique ${duplicates.size === 1 ? "value" : "values"} when setting 'row.names': ${[...duplicates].map((x) => "'" + x + "'").join(", ")}`,
+      });
+      throw new REvaluationError("NRE2244", "duplicate 'row.names' are not allowed");
+    }
+    return withAttribute(value, "row.names", rows);
+  }
   const names = axisNamesReplacement(replacement, dimensions[axisIndex] ?? 0, invocation);
   if (isDataFrame(value)) {
-    if (axis === "column") {
-      return names.type === "null"
-        ? withoutAttribute(value, "names")
-        : withAttribute(value, "names", names);
-    }
-    return withAttribute(
-      value,
-      "row.names",
-      names.type === "null"
-        ? characterVector(Array.from({ length: dimensions[0] ?? 0 }, (_, index) => `${index + 1}`))
-        : names,
-    );
+    return names.type === "null"
+      ? withoutAttribute(value, "names")
+      : withAttribute(value, "names", names);
   }
   const existing = validatedDimensionNames(value);
   const entries = Array.from(
@@ -49766,7 +49835,7 @@ async function builtinFormatDataFrame(invocation: BuiltinInvocation): Promise<RV
     rowNamesValue.type === "character"
       ? [...rowNamesValue.values]
       : Array.from({ length: dataFrameRowCount(input) }, (_, index) => String(index + 1));
-  return dataFrameValue(columns, names, rowNames, input.automaticRowNames ?? false);
+  return dataFrameValue(columns, names, rowNames);
 }
 
 async function builtinToString(
@@ -54196,24 +54265,30 @@ async function builtinStr(invocation: BuiltinInvocation): Promise<RValue> {
     false,
   );
   if (dispatched !== undefined) return dispatched;
+  const depth = controls.get("max.level");
   const maxLevel =
-    controls.get("max.level") === undefined
-      ? 99
-      : Math.max(0, Math.trunc(numericScalar(controls.get("max.level") as RValue, "max.level")));
+    depth === undefined || (isAtomic(depth) && depth.length === 1 && isMissing(depth, 0))
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, Math.trunc(numericScalar(depth, "max.level")));
   const vectorLength =
     controls.get("vec.len") === undefined
-      ? 10
+      ? 4
       : nonNegativeInteger(controls.get("vec.len"), "vec.len");
   const listLength =
     controls.get("list.len") === undefined
       ? 99
       : nonNegativeInteger(controls.get("list.len"), "list.len");
-  const lines = formatStructureLines(object, { listLength, maxLevel, vectorLength }, 0);
+  const lines = formatStructureLines(
+    object,
+    { listLength, maxLevel, vectorLength, context: invocation.context },
+    0,
+  );
   invocation.context.writeOutput({ stream: "stdout", text: `${lines.join("\n")}\n` });
   return R_NULL;
 }
 
 interface StructureOptions {
+  readonly context: BuiltinInvocation["context"];
   readonly listLength: number;
   readonly maxLevel: number;
   readonly vectorLength: number;
@@ -54248,103 +54323,110 @@ function headTailRequest(value: RValue | undefined): number {
   return Math.trunc(requested);
 }
 
-function formatStructureLines(value: RValue, options: StructureOptions, level: number): string[] {
+function formatStructureLines(
+  value: RValue,
+  options: StructureOptions,
+  level: number,
+  frameColumn = false,
+): string[] {
+  options.context.checkpoint();
+  if (level > options.context.limits.maxCallDepth || level > 512)
+    throw new RResourceLimitError("NRL4004", "Maximum value printing depth exceeded.");
+  const indent = " " + " ..".repeat(level);
   if (value.type === "null") return [" NULL"];
-  if (value.type === "list") {
-    if (isDataFrame(value)) {
-      const rowCount = dataFrameRowCount(value);
-      const names = vectorNames(value) ?? [];
-      const lines = [`'data.frame':\t${rowCount} obs. of  ${value.length} variables:`];
-      const limit = Math.min(value.length, options.listLength);
-      const nameWidth = Math.max(0, ...names.slice(0, limit).map((name) => name.length));
-      for (let index = 0; index < limit; index += 1) {
-        const column = value.values[index] ?? R_NULL;
-        const summary = formatStructureSummary(column, options);
-        lines.push(` $ ${(names[index] ?? "").padEnd(nameWidth)}: ${summary.trimStart()}`);
-      }
-      if (limit < value.length) lines.push(` [list output truncated at ${limit} entries]`);
-      return lines;
+  if (value.type === "list" || value.type === "pairlist") {
+    const frame = isDataFrame(value);
+    if (value.type === "list" && value.length === 0 && !frame) return [" list()"];
+    const label = value.type === "pairlist" ? "Dotted pair list" : "List";
+    const header = frame
+      ? `'data.frame':\t${dataFrameRowCount(value)} obs. of  ${value.length} variable${value.length === 1 ? "" : "s"}${value.length ? ":" : ""}`
+      : `${label} of ${value.length}`;
+    const lines = [header];
+    if (level >= options.maxLevel) return lines;
+    const names = vectorNames(value);
+    const limit = Math.min(value.length, options.listLength);
+    let width = 0;
+    for (const name of names ?? []) {
+      options.context.checkpoint();
+      width = Math.max(width, name.length);
     }
-    return formatStructureListLines(value, options, level);
+    if (width * limit > options.context.limits.maxOutputBytes) {
+      throw new RResourceLimitError("NRL4007", "Evaluation output size limit exceeded.");
+    }
+    for (let index = 0; index < limit; index++) {
+      const child = formatStructureLines(
+        value.values[index] ?? R_NULL,
+        options,
+        level + 1,
+        frame && level === 0,
+      );
+      const prefix = indent + "$ " + (names?.[index] ?? "").padEnd(width) + ":";
+      lines.push(prefix + child[0]);
+      for (let i = 1; i < child.length; i++) lines.push(child[i]!);
+    }
+    if (limit < value.length) lines.push(indent + " [list output truncated]");
+    return lines;
   }
-  if (value.type === "pairlist") return formatStructureListLines(value, options, level);
-  const lines = [formatStructureSummary(value, options)];
+  const lines = [formatStructureSummary(value, options, frameColumn)];
   if (isAttributedSequence(value)) {
     const names = vectorNames(value);
     if (names !== undefined) {
-      const displayed = names
-        .slice(0, options.vectorLength)
-        .map((name) => JSON.stringify(name))
-        .join(" ");
-      lines[0] = ` Named${lines[0] ?? ""}`;
+      lines[0] = " Named" + lines[0];
       lines.push(
-        ` - attr(*, "names")= chr [1:${names.length}] ${displayed}${
-          names.length > options.vectorLength ? " ..." : ""
-        }`,
+        indent +
+          '- attr(*, "names")=' +
+          formatStructureSummary(characterVector(names), options, false),
       );
     }
   }
   return lines;
 }
 
-function formatStructureListLines(
-  value: RList | RPairlist,
+function formatStructureSummary(
+  value: RValue,
   options: StructureOptions,
-  level: number,
-): string[] {
-  const names = vectorNames(value);
-  const label = value.type === "pairlist" ? "Dotted pair list" : "List";
-  const lines = [`${label} of ${value.length}`];
-  if (level >= options.maxLevel) return lines;
-  const limit = Math.min(value.length, options.listLength);
-  const nameWidth = Math.max(
-    0,
-    ...(names?.slice(0, limit).map((name) => name.length) ?? [String(limit).length + 2]),
-  );
-  for (let index = 0; index < limit; index += 1) {
-    const name = names?.[index] ?? `[[${index + 1}]]`;
-    const child = value.values[index] ?? R_NULL;
-    const prefix = ` $ ${name.padEnd(nameWidth)}:`;
-    if (child.type === "list" && !isDataFrame(child) && level + 1 < options.maxLevel) {
-      const nested = formatStructureListLines(child, options, level + 1);
-      lines.push(prefix + nested[0]);
-      for (const line of nested.slice(1))
-        lines.push(line.startsWith("  ..") ? "  .. " + line.slice(2) : "  .." + line.slice(1));
-    } else lines.push(prefix + " " + formatStructureSummary(child, options).trimStart());
-  }
-  if (limit < value.length) lines.push(` [list output truncated at ${limit} entries]`);
-  return lines;
-}
-
-function formatStructureSummary(value: RValue, options: StructureOptions): string {
-  if (value.type === "null") return "NULL";
+  frameColumn: boolean,
+): string {
+  const requested = options.vectorLength;
+  // Integer previews use 2.5 entries per unit, rounded to the nearest even count on ties.
+  const count = roundNumber(requested * 2.5, 0);
   if (isFactor(value)) {
     const levels = factorLevels(value);
-    const levelText = levels.map((level) => JSON.stringify(level)).join(",");
-    const values = Array.from(
-      { length: Math.min(value.length, options.vectorLength) },
-      (_, index) => (isMissing(value, index) ? "NA" : String(value.values[index] ?? 0)),
+    const levelText =
+      levels
+        .slice(0, 4)
+        .map((level) => JSON.stringify(level))
+        .join(",") + (levels.length > 4 ? ",.." : "");
+    const values = Array.from({ length: Math.min(value.length, count) }, (_, index) =>
+      isMissing(value, index) ? "NA" : String(value.values[index] ?? 0),
     );
-    return ` Factor w/ ${levels.length} levels ${levelText}: ${values.join(" ")}${
-      value.length > options.vectorLength ? " ..." : ""
-    }`;
+    return ` Factor w/ ${levels.length} level${levels.length === 1 ? "" : "s"} ${levelText}: ${values.join(" ")}${value.length > count ? " ..." : ""}`;
   }
   if (isAtomic(value)) {
     const type = structureTypeName(value);
     const dimensions = vectorDimensions(value);
+    if (value.length === 0 && dimensions === undefined)
+      return ` ${type}${frameColumn ? "" : "(0)"} `;
     const shape =
       dimensions === undefined
         ? value.length === 1
           ? ""
-          : ` [1:${value.length}]`
+          : frameColumn
+            ? " "
+            : ` [1:${value.length}]`
         : ` [${dimensions.map((dimension) => `1:${dimension}`).join(", ")}]`;
-    const displayed = Array.from(
-      { length: Math.min(value.length, options.vectorLength) },
-      (_, index) => printedAtom(value, index, DEFAULT_PRINT_OPTIONS, true),
-    ).join(" ");
-    return ` ${type}${shape}${displayed === "" ? "" : ` ${displayed}`}${
-      value.length > options.vectorLength ? " ..." : ""
-    }`;
+    const limit =
+      value.type === "character"
+        ? requested
+        : value.type === "logical"
+          ? Math.floor(requested * 1.5)
+          : count;
+    const printOptions = { ...DEFAULT_PRINT_OPTIONS, digits: 3 };
+    const displayed = Array.from({ length: Math.min(value.length, limit) }, (_, index) => {
+      options.context.checkpoint();
+      return printedAtom(value, index, printOptions, true);
+    }).join(" ");
+    return ` ${type}${shape} ${limit === 0 && value.type !== "character" ? "NULL" : displayed}${value.length > limit ? " ..." : ""}`;
   }
   if (value.type === "expression") return ` expression(${value.values.length})`;
   if (value.type === "symbol") return ` symbol ${value.name}`;
@@ -80917,19 +80999,9 @@ async function builtinOpsDataFrame(invocation: BuiltinInvocation): Promise<RValu
     }
     return column;
   });
-  const rowNames = frame.attributes.get("row.names");
-  const resultRowNames =
-    resultRows === 0
-      ? []
-      : rowNames?.type === "character"
-        ? rowNames.values.map((name) => name ?? "")
-        : Array.from({ length: resultRows }, (_, row) => String(row + 1));
-  return dataFrameValue(
-    columns,
-    names,
-    resultRowNames,
-    resultRows === rows ? (frame.automaticRowNames ?? false) : true,
-  );
+  return resultRows === rows
+    ? dataFrameValue(columns, names, frame)
+    : dataFrameValue(columns, names, automaticDataFrameRowNames(resultRows), true);
 }
 
 async function builtinCompleteCases(invocation: BuiltinInvocation): Promise<RValue> {
@@ -87243,27 +87315,31 @@ async function builtinDataFrame(invocation: BuiltinInvocation): Promise<RValue> 
     : frame.names;
   const explicitRowNames = matched.get("row.names");
   let rowCount = frame.rowCount;
+  let integerRows: RIntegerVector | undefined;
   let automaticRowNames = true;
   let rowNames: readonly string[];
   if (explicitRowNames === undefined) {
     rowNames = frame.rowNames ?? automaticDataFrameRowNames(rowCount);
     automaticRowNames = frame.rowNames === undefined;
+    integerRows = frame.integerRows;
   } else {
     const value = await invocation.force(explicitRowNames.promise);
     if (value.type === "null") {
       rowNames = automaticDataFrameRowNames(rowCount);
     } else {
       rowNames = explicitDataFrameRowNames(value, rowCount);
+      if (value.type === "integer" && !isFactor(value)) integerRows = value;
       if (frame.columns.length === 0) rowCount = rowNames.length;
       automaticRowNames = false;
     }
   }
-  return dataFrameValue(
+  const result = dataFrameValue(
     frame.columns,
     names,
     rowCount === rowNames.length ? rowNames : automaticDataFrameRowNames(rowCount),
     automaticRowNames,
   );
+  return integerRows === undefined ? result : withAttribute(result, "row.names", integerRows);
 }
 
 function automaticDataFrameRowNames(rowCount: number): readonly string[] {
@@ -87302,11 +87378,20 @@ async function collectDataFrameArguments(
   readonly names: readonly string[];
   readonly rowCount: number;
   readonly rowNames?: readonly string[];
+  readonly integerRows?: RIntegerVector;
 }> {
   const names: string[] = [];
   const supplied: DataFrameColumn[] = [];
   let hasNullArgument = false;
   let sourceRowNames: readonly string[] | undefined;
+  let integerRows: RIntegerVector | undefined;
+  function inheritRows(frame: RList): void {
+    if (sourceRowNames !== undefined || frame.automaticRowNames === true || !isDataFrame(frame))
+      return;
+    const labels = dataFrameRowNamesAttribute(frame, invocation.context);
+    if (labels?.type === "integer") integerRows = labels;
+    sourceRowNames = dataFrameRowNames(frame, invocation.context).values;
+  }
   for (let index = 0; index < arguments_.length; index += 1) {
     const argument = arguments_[index];
     if (argument === undefined) continue;
@@ -87328,14 +87413,7 @@ async function collectDataFrameArguments(
       const frameNames =
         vectorNames(value) ??
         Array.from({ length: value.length }, (_unused, column) => `X${column + 1}`);
-      const rowNamesValue = value.attributes.get("row.names");
-      if (
-        sourceRowNames === undefined &&
-        value.automaticRowNames !== true &&
-        rowNamesValue?.type === "character"
-      ) {
-        sourceRowNames = rowNamesValue.values;
-      }
+      inheritRows(value);
       const namedArgument = argument.name !== undefined && argument.name !== "";
       for (let column = 0; column < value.length; column += 1) {
         const item = value.values[column];
@@ -87386,14 +87464,7 @@ async function collectDataFrameArguments(
           const frameNames =
             vectorNames(listItem) ??
             Array.from({ length: listItem.length }, (_unused, column) => `X${column + 1}`);
-          const rowNamesValue = listItem.attributes.get("row.names");
-          if (
-            sourceRowNames === undefined &&
-            listItem.automaticRowNames !== true &&
-            rowNamesValue?.type === "character"
-          ) {
-            sourceRowNames = rowNamesValue.values;
-          }
+          inheritRows(listItem);
           for (let column = 0; column < listItem.length; column += 1) {
             const child = listItem.values[column];
             if (
@@ -87614,6 +87685,7 @@ async function collectDataFrameArguments(
     names,
     rowCount,
     ...(sourceRowNames?.length === rowCount ? { rowNames: sourceRowNames } : {}),
+    ...(integerRows?.length === rowCount ? { integerRows } : {}),
   };
 }
 
@@ -87917,10 +87989,8 @@ async function builtinMerge(invocation: BuiltinInvocation): Promise<RValue> {
     ...rightRemaining.map(({ column }) => mergeSideColumn(column, rows, "right", invocation)),
   ];
   invocation.context.allocate(outputColumns.length + rows.length);
-  return dataFrameValue(
-    outputColumns,
-    outputNames,
-    Array.from({ length: rows.length }, (_, index) => String(index + 1)),
+  return withClassAfterRowNames(
+    dataFrameValue(outputColumns, outputNames, automaticDataFrameRowNames(rows.length), true),
   );
 }
 

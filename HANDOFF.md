@@ -4,10 +4,19 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 21 December 2026. The source reports semantic profile **0.540.0** and targets
+Linux snapshot of 22 December 2026. The source reports semantic profile **0.541.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.541.0
+
+[Row labels and nested display](docs/compatibility-contract.md#row-labels-and-nested-display-in-profile-05410)
+cover automatic and explicit integer labels, grouped structure output and merge metadata. Keep
+`.row_names_info()`, attribute access, matrix labels, identity and serialization aligned. Inspect
+`packages/runtime/src/values.ts` and `packages/runtime/src/subset.ts` when adding frame operations.
+Width-sensitive formatting and further factor alignment remain open. Continue with rank tests and
+degenerate table summaries, then weighted likelihoods and numerical edge cases.
 
 ## Profile 0.540.0
 

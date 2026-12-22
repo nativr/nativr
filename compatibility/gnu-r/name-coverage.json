@@ -4,14 +4,14 @@
   "warning": "Name overlap is an inventory metric only. It is not evidence of behavioral compatibility.",
   "totals": {
     "referenceCoreCallableNames": 2522,
-    "nativrRegisteredNames": 1421,
-    "overlappingNames": 1280,
-    "missingReferenceNames": 1242,
+    "nativrRegisteredNames": 1422,
+    "overlappingNames": 1281,
+    "missingReferenceNames": 1241,
     "nativrExtensionNames": 141,
-    "nameCoverage": 0.507534
+    "nameCoverage": 0.50793
   },
   "byPackage": [
-    { "package": "base", "callableNames": 1367, "overlappingNames": 846, "nameCoverage": 0.618873 },
+    { "package": "base", "callableNames": 1367, "overlappingNames": 847, "nameCoverage": 0.619605 },
     { "package": "stats", "callableNames": 464, "overlappingNames": 209, "nameCoverage": 0.450431 },
     {
       "package": "methods",
@@ -69,6 +69,7 @@
     ".makeMessage",
     ".mapply",
     ".row",
+    ".row_names_info",
     ".set_row_names",
     ".slotNames",
     ".subset",
@@ -1406,7 +1407,6 @@
     ".rowMeans",
     ".rowNamesDF<-",
     ".rowSums",
-    ".row_names_info",
     ".ruleIndex",
     ".selectSuperClasses",
     ".setClipPath",

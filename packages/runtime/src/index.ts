@@ -128,6 +128,7 @@ export {
   dataFrameRowName,
   dataFrameRowNames,
   dataFrameRowNamesAttribute,
+  rowNamesInfo,
   dataFrameValue,
   hasAutomaticRowSequence,
   doubleVector,
@@ -196,6 +197,7 @@ export {
   subsetDimensions,
   subsetTwoDimensions,
   subsetVector,
+  withClassAfterRowNames,
 } from "./subset.js";
 export type {
   BuiltinCallArgument,

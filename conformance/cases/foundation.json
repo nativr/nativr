@@ -37973,5 +37973,452 @@
       "absolute": 0,
       "relative": 0
     }
+  },
+  {
+    "id": "automatic-versus-explicit-row-names",
+    "code": "local({ x <- data.frame(a = 1:3); y <- data.frame(a = 1:3, row.names = 1:3); z <- data.frame(a = 1:3, row.names = letters[1:3]); paste(c(.row_names_info(x, 0L), .row_names_info(y, 0L), .row_names_info(z, 0L), .row_names_info(x), .row_names_info(y), .row_names_info(z), .row_names_info(x, 2L)), collapse=',') })",
+    "expected": "NA,-3,NA,3,a,b,c,-3,3,3,3",
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-name-identity",
+    "code": "local({ x <- data.frame(a = 1:3); y <- data.frame(a = 1:3, row.names = 1:3); as.character(c(identical(x, y), identical(attributes(x), attributes(y)), typeof(attr(x, 'row.names')), typeof(attr(y, 'row.names')), is.null(rownames(as.matrix(x))), is.null(rownames(as.matrix(y))))) })",
+    "expected": ["TRUE", "TRUE", "integer", "integer", "TRUE", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-name-subsets",
+    "code": "local({ x <- data.frame(a=1:3,b=3:1); as.character(c(.row_names_info(x[1:2,]), .row_names_info(x[,1:2]), .row_names_info(x[c(2,2),]), .row_names_info(x[0,]), .row_names_info(x[3:1,]))) })",
+    "expected": ["2", "-3", "2", "0", "3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-name-merge",
+    "code": "local({ x <- data.frame(k=c(1,2,2),v=1:3); y <- data.frame(k=c(2,3),z=1:2); m <- merge(x,y,all=TRUE); as.character(c(names(attributes(m)), typeof(attr(m, 'row.names')), row.names(m), is.null(rownames(as.matrix(m))))) })",
+    "expected": ["names", "row.names", "class", "integer", "1", "2", "3", "4", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-empty-and-short",
+    "code": "local({ f <- function(n) { x <- data.frame(a=seq_len(n)); y <- data.frame(a=seq_len(n),row.names=seq_len(n)); c(paste(.row_names_info(x,0L),collapse=','),paste(.row_names_info(y,0L),collapse=','),.row_names_info(x),.row_names_info(y),identical(x,y)) }; c(f(0),f(1),f(2),f(3)) })",
+    "expected": [
+      "",
+      "",
+      "0",
+      "0",
+      "TRUE",
+      "NA,-1",
+      "1",
+      "-1",
+      "1",
+      "TRUE",
+      "NA,-2",
+      "1,2",
+      "-2",
+      "2",
+      "TRUE",
+      "NA,-3",
+      "NA,3",
+      "-3",
+      "3",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-controls",
+    "code": "local({ x<-data.frame(a=1:3); as.character(c(names(formals(.row_names_info)),typeof(formals(.row_names_info)$type), .row_names_info(x,1.8), .row_names_info(x,'2'),.row_names_info(NULL),is.null(.row_names_info(1:2,0L)),tryCatch(.row_names_info(x,3L),error=conditionMessage),tryCatch(.row_names_info(x,NA_integer_),error=conditionMessage))) })",
+    "expected": [
+      "x",
+      "type",
+      "integer",
+      "-3",
+      "3",
+      "0",
+      "TRUE",
+      "invalid 'type' argument",
+      "invalid 'type' argument"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-replacement",
+    "code": "local({ x<-data.frame(a=1:3); row.names(x)<-3:1; first<-c(typeof(attr(x,'row.names')), .row_names_info(x,0L),rownames(as.matrix(x))); rownames(x)<-1:3; second<-c(.row_names_info(x),rownames(as.matrix(x))); row.names(x)<-NULL; c(first, second,.row_names_info(x), is.null(rownames(as.matrix(x)))) })",
+    "expected": ["integer", "3", "2", "1", "3", "2", "1", "3", "1", "2", "3", "-3", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-serialization",
+    "code": "local({ f<-function(x) { y<-unserialize(serialize(x,NULL)); as.character(c(.row_names_info(y),identical(x,y),is.null(rownames(as.matrix(y))))) }; c(f(data.frame(x=1:3)),f(data.frame(x=1:3,row.names=1:3)),f(data.frame(x=1:3,row.names=3:1)),f(data.frame(x=1:3,row.names=c('1','2','3')))) })",
+    "expected": ["-3", "1", "1", "3", "1", "0", "3", "1", "0", "3", "1", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-explicit-integer-subsets",
+    "code": "local({ x <- data.frame(a=1:4,b=5:8); y<-x[1:3,]; z<-x[3:1,]; c(typeof(attr(y,'row.names')), .row_names_info(y),.row_names_info(y[,1:2]), .row_names_info(z,0L),rownames(as.matrix(y)),.row_names_info(x[TRUE,])) })",
+    "expected": ["integer", "3", "3", "3", "2", "1", "1", "2", "3", "4"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-merge-empty-and-inner",
+    "code": "local({ x<-data.frame(a=1:3,b=2:4); y<-data.frame(a=2:3,c=5:6); m<-merge(x,y); n<-merge(x,y[0,]); c(names(attributes(m)), .row_names_info(m),names(attributes(n)),.row_names_info(n),typeof(attr(n,'row.names'))) })",
+    "expected": [
+      "names",
+      "row.names",
+      "class",
+      "-2",
+      "names",
+      "row.names",
+      "class",
+      "0",
+      "integer"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-replacement-errors",
+    "code": "local({ x<-data.frame(a=1:3); f<-function(n) tryCatch({row.names(x)<-n; 'ok'},error=conditionMessage); c(f(1:2),f(c('a',NA,'b')),suppressWarnings(f(c('a','a','b')))) })",
+    "expected": [
+      "invalid 'row.names' length",
+      "missing values in 'row.names' are not allowed",
+      "duplicate 'row.names' are not allowed"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-inherited-integer",
+    "code": "local({ d<-data.frame(a=1:3,row.names=3:1); x<-data.frame(b=4:6,d); y<-data.frame(list(d=d)); c(typeof(attr(x,'row.names')),row.names(x),typeof(attr(y,'row.names')),row.names(y)) })",
+    "expected": ["integer", "3", "2", "1", "integer", "3", "2", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-double-and-factor",
+    "code": "local({ d<-data.frame(a=1:3,row.names=as.double(1:3)); e<-data.frame(a=1:3,row.names=factor(letters[1:3])); c(typeof(attr(d,'row.names')), row.names(d), typeof(attr(e,'row.names')), row.names(e)) })",
+    "expected": ["character", "1", "2", "3", "character", "a", "b", "c"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-attr-and-compact",
+    "code": "local({ x <- structure(list(a=1:3),row.names=c(NA_integer_,3L),class='data.frame'); y <- data.frame(a=1:3); as.character(c(.row_names_info(x),identical(x,y),identical(x,unserialize(serialize(x,NULL))),is.null(rownames(as.matrix(unserialize(serialize(x,NULL))))), .row_names_info(unserialize(serialize(x,NULL))))) })",
+    "expected": ["3", "1", "1", "0", "3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-unnamed-and-partially-named",
+    "code": "capture.output(str(list(list(1,2),foo=list(a=NA,b=pi))))",
+    "expected": [
+      "List of 2",
+      " $    :List of 2",
+      "  ..$ : num 1",
+      "  ..$ : num 2",
+      " $ foo:List of 2",
+      "  ..$ a: logi NA",
+      "  ..$ b: num 3.14"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-frame-and-list",
+    "code": "capture.output(str(list(a=1:3, longer=list(flag=TRUE,z=list(a='x',b=1:2)), d=data.frame(x=1:2,y=c('a','b')))))",
+    "expected": [
+      "List of 3",
+      " $ a     : int [1:3] 1 2 3",
+      " $ longer:List of 2",
+      "  ..$ flag: logi TRUE",
+      "  ..$ z   :List of 2",
+      "  .. ..$ a: chr \"x\"",
+      "  .. ..$ b: int [1:2] 1 2",
+      " $ d     :'data.frame':\t2 obs. of  2 variables:",
+      "  ..$ x: int [1:2] 1 2",
+      "  ..$ y: chr [1:2] \"a\" \"b\""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-list-level-limit",
+    "code": "capture.output(str(list(a=list(x=1),z=data.frame(y=1)),max.level=1))",
+    "expected": ["List of 2", " $ a:List of 1", " $ z:'data.frame':\t1 obs. of  1 variable:"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-list-truncation-indentation",
+    "code": "capture.output(str(list(x=list(a=1,b=2),longname=1),list.len=1))",
+    "expected": [
+      "List of 2",
+      " $ x       :List of 2",
+      "  ..$ a: num 1",
+      "  .. [list output truncated]",
+      "  [list output truncated]"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-attribute-indentation",
+    "code": "capture.output(str(list(a=list(b=list(c=c(x=1,y=2))),d=c(foo=42))))",
+    "expected": [
+      "List of 2",
+      " $ a:List of 1",
+      "  ..$ b:List of 1",
+      "  .. ..$ c: Named num [1:2] 1 2",
+      "  .. .. ..- attr(*, \"names\")= chr [1:2] \"x\" \"y\"",
+      " $ d: Named num 42",
+      "  ..- attr(*, \"names\")= chr \"foo\""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-top-level-frame-columns",
+    "code": "capture.output(str(data.frame(x=1:3,y=c('a','b','c'))))",
+    "expected": [
+      "'data.frame':\t3 obs. of  2 variables:",
+      " $ x: int  1 2 3",
+      " $ y: chr  \"a\" \"b\" \"c\""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-empty-elements",
+    "code": "capture.output(str(list(a=list(),b=NULL,c=integer(),d=character())))",
+    "expected": ["List of 4", " $ a: list()", " $ b: NULL", " $ c: int(0) ", " $ d: chr(0) "],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-vector-preview-limits",
+    "code": "capture.output(str(list(a=1:15,b=letters,c=rep(TRUE,12)),vec.len=2))",
+    "expected": [
+      "List of 3",
+      " $ a: int [1:15] 1 2 3 4 5 ...",
+      " $ b: chr [1:26] \"a\" \"b\" ...",
+      " $ c: logi [1:12] TRUE TRUE TRUE ..."
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-pairlist",
+    "code": "capture.output(str(pairlist(x=1,y=list(z=2))))",
+    "expected": ["Dotted pair list of 2", " $ x: num 1", " $ y:List of 1", "  ..$ z: num 2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-public-formals-and-missing-depth",
+    "code": "c(names(formals(str)), capture.output(str(list(x=1),max.level=NA_integer_)))",
+    "expected": ["object", "...", "List of 1", " $ x: num 1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-depth-zero-and-empty-frame",
+    "code": "c(capture.output(str(list(a=list(x=1)),max.level=0)),capture.output(str(data.frame())),capture.output(str(data.frame(x=1:2),max.level=0)))",
+    "expected": [
+      "List of 1",
+      "'data.frame':\t0 obs. of  0 variables",
+      "'data.frame':\t2 obs. of  1 variable:"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-factor-level-preview",
+    "code": "capture.output(str(list(a=factor('x'),b=factor(letters[1:6]))))",
+    "expected": [
+      "List of 2",
+      " $ a: Factor w/ 1 level \"x\": 1",
+      " $ b: Factor w/ 6 levels \"a\",\"b\",\"c\",\"d\",..: 1 2 3 4 5 6"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-bounded-integer-and-character",
+    "code": "capture.output(str(list(x=letters[1:5],y=1:20),vec.len=3))",
+    "expected": [
+      "List of 2",
+      " $ x: chr [1:5] \"a\" \"b\" \"c\" ...",
+      " $ y: int [1:20] 1 2 3 4 5 6 7 8 ..."
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-transform-preserves-row-identity",
+    "code": "local({ f<-function(x){y<-transform(x,b=a+1); c(.row_names_info(y),typeof(attr(y,'row.names')),row.names(y),identical(attr(x,'row.names'),attr(y,'row.names')))};c(f(data.frame(a=1:3)),f(data.frame(a=1:3,row.names=3:1)),f(data.frame(a=1:3,row.names=letters[1:3]))) })",
+    "expected": [
+      "-3",
+      "integer",
+      "1",
+      "2",
+      "3",
+      "TRUE",
+      "3",
+      "integer",
+      "3",
+      "2",
+      "1",
+      "TRUE",
+      "3",
+      "character",
+      "a",
+      "b",
+      "c",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-within-preserves-row-identity",
+    "code": "local({ f<-function(x){y<-within(x,b<-a+1); c(.row_names_info(y),typeof(attr(y,'row.names')),row.names(y),identical(attr(x,'row.names'),attr(y,'row.names')))};c(f(data.frame(a=1:3)),f(data.frame(a=1:3,row.names=3:1)),f(data.frame(a=1:3,row.names=letters[1:3]))) })",
+    "expected": [
+      "-3",
+      "integer",
+      "1",
+      "2",
+      "3",
+      "TRUE",
+      "3",
+      "integer",
+      "3",
+      "2",
+      "1",
+      "TRUE",
+      "3",
+      "character",
+      "a",
+      "b",
+      "c",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-arithmetic-preserves-row-identity",
+    "code": "local({ d<-data.frame(a=1:3,row.names=3:1); y<-d+1; c(row.names(y),typeof(attr(y,'row.names')),.row_names_info(y),.row_names_info(data.frame(a=1:3)+1)) })",
+    "expected": ["3", "2", "1", "integer", "3", "-3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-format-materializes-display-labels",
+    "code": "local({ f<-function(x){y<-format(x); c(.row_names_info(y),typeof(attr(y,'row.names')),row.names(y))};c(f(data.frame(a=1:3)),f(data.frame(a=1:3,row.names=3:1))) })",
+    "expected": ["3", "character", "1", "2", "3", "3", "character", "3", "2", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
   }
 ]

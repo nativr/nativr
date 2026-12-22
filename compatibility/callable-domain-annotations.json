@@ -3,6 +3,55 @@
   "targetRVersion": "4.6.1",
   "entries": [
     {
+      "binding": "base::.row_names_info",
+      "domains": ["data-time", "value-types"],
+      "remainingGaps": [
+        "Malformed attributes, nonstandard objects and the full type coercion and diagnostics matrix remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "row-info-compact-and-explicit-graph"
+            }
+          ],
+          "remainingGaps": ["Additional constructor and replacement paths need evidence."]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "row-info-short-and-absent-graph"
+            }
+          ],
+          "remainingGaps": ["Long vectors and malformed compact pairs remain unverified."]
+        },
+        {
+          "dimension": "errors",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "row-info-controls"
+            }
+          ],
+          "remainingGaps": ["The full coercion and warning matrix remains open."]
+        },
+        {
+          "dimension": "visibility",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "row-info-compact-and-explicit-graph"
+            }
+          ],
+          "remainingGaps": ["Visibility through forwarded calls remains open."]
+        }
+      ]
+    },
+    {
       "binding": "base::.subset",
       "domains": ["vector-semantics"],
       "remainingGaps": [
@@ -8595,7 +8644,14 @@
       "domains": ["data-time", "vector-semantics"],
       "remainingGaps": [
         "Tabular construction/join/binding, row/column identity, coercion, recycling and dispatch/error boundaries remain unfinished; extension registration is not core compatibility.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Additional join modes, ordering and name conflicts remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [{ "suite": "oracle-v2", "caseId": "merge-inner-result-graph" }],
+          "remainingGaps": ["Additional join modes, ordering and name conflicts remain open."]
+        }
       ]
     },
     {
@@ -11046,7 +11102,16 @@
       "domains": ["core-namespaces", "value-types"],
       "remainingGaps": [
         "Recursive/cyclic object inspection, attributes, truncation and display/class/error behavior remain unfinished.",
-        "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+        "Additional classes and recursive attributes remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "str-nested-visibility-and-output-graph" }
+          ],
+          "remainingGaps": ["Additional classes and recursive attributes remain open."]
+        }
       ]
     },
     {

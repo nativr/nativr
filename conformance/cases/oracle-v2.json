@@ -11187,5 +11187,39 @@
     "policy": "exact",
     "bindings": ["utils::data", "base::withVisible", "base::new.env", "base::ls"],
     "code": "local({ e <- new.env(); result <- withVisible(data(stackloss, package = 'datasets', envir = e)); list(result = result, objects = ls(e), frame = e$stackloss, predictors = e$stack.x, response = e$stack.loss) })"
+  },
+  {
+    "id": "row-info-compact-and-explicit-graph",
+    "policy": "exact",
+    "bindings": ["base::.row_names_info", "base::data.frame", "base::withVisible"],
+    "bindingEvidence": ["base::.row_names_info"],
+    "code": "local({ x <- data.frame(a=1:3); y <- data.frame(a=1:3,row.names=1:3); z <- data.frame(a=1:3,row.names=3:1); list(automatic=withVisible(.row_names_info(x,0L)),explicit=.row_names_info(y,0L),reversed=.row_names_info(z,0L),counts=c(.row_names_info(x),.row_names_info(y),.row_names_info(x,2L)),same=identical(x,y)) })"
+  },
+  {
+    "id": "row-info-short-and-absent-graph",
+    "policy": "exact",
+    "bindings": ["base::.row_names_info", "base::data.frame"],
+    "bindingEvidence": ["base::.row_names_info"],
+    "code": "local({ x<-data.frame(a=1:2); list(short=.row_names_info(x[1:2,,drop=FALSE],0L),empty=.row_names_info(x[0,,drop=FALSE],0L),absent=.row_names_info(NULL,0L),count=.row_names_info(NULL)) })"
+  },
+  {
+    "id": "merge-automatic-row-names-graph",
+    "policy": "exact",
+    "bindings": ["base::merge", "base::.row_names_info", "base::data.frame"],
+    "code": "local({ x <- data.frame(id=c(1L,2L),a=3:4); y <- data.frame(id=c(2L,3L),b=5:6); m<-merge(x,y,all=TRUE); list(labels=.row_names_info(m,0L),attributes=attributes(m),matrix=as.matrix(m)) })"
+  },
+  {
+    "id": "str-nested-visibility-and-output-graph",
+    "policy": "exact",
+    "bindings": ["utils::str", "base::withVisible", "utils::capture.output"],
+    "bindingEvidence": ["utils::str"],
+    "code": "local({ text <- capture.output(result <- withVisible(str(list(group=list(x=1:3,y=c(left=42)),frame=data.frame(z=1:2))))); list(output=text, result=result) })"
+  },
+  {
+    "id": "merge-inner-result-graph",
+    "policy": "exact",
+    "bindings": ["base::merge", "base::data.frame"],
+    "bindingEvidence": ["base::merge"],
+    "code": "local({ x <- data.frame(id=1:3, x=4:6); y <- data.frame(id=2:3, y=7:8); merge(x,y) })"
   }
 ]

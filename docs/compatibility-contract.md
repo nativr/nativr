@@ -9,6 +9,23 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Row labels and nested display in profile 0.541.0
+
+GNU R 4.6.1 black-box observations cover the compact, signed-count and absolute-count modes of
+`.row_names_info()`. Automatic names and explicit integer sequences expose the same integer labels
+through `attr()`. Their signs differ in compact form and determine whether `as.matrix()` supplies
+row labels. Explicit short sequences of one or two integers remain uncompressed. The cases exercise
+construction from frames, integer and character labels, row and column selection, resetting and
+replacing labels, duplicate and missing labels, serialization, and automatic names on inner and full
+joins. Column operations in `transform()`, `within()` and frame arithmetic preserve integer labels,
+while `format()` materializes display labels. Malformed attributes, very large frames and all custom
+methods remain outside this evidence.
+
+The `str()` examples cover recursive indentation, labels for unnamed lists, pairlists, names on
+vectors, nested data frames, factor previews, and the `max.level`, `list.len` and `vec.len` controls
+for selected inputs. Recursive inspection has depth and work limits. Wider numeric formatting,
+terminal width, long strings, custom classes and cyclic objects need further evidence.
+
 ## Grouped data topics in profile 0.540.0
 
 `data(package = "datasets")` labels the objects in the `state` and `stackloss` groups with their

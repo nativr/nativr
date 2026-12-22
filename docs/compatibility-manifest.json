@@ -2,8 +2,8 @@
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
   "targetRVersion": "4.6.1",
-  "semanticProfileVersion": "0.540.0",
-  "languageSubsetVersion": "0.540.0",
+  "semanticProfileVersion": "0.541.0",
+  "languageSubsetVersion": "0.541.0",
   "syntax": {
     "literals": "supported",
     "assignment": "supported",
@@ -748,6 +748,7 @@
         { "name": "row.names", "compatibility": "behavioral" },
         { "name": "row.names.default", "compatibility": "behavioral" },
         { "name": "row.names.data.frame", "compatibility": "behavioral" },
+        { "name": ".row_names_info", "compatibility": "behavioral" },
         { "name": ".set_row_names", "compatibility": "behavioral" },
         { "name": "rownames<-", "compatibility": "behavioral" },
         { "name": "row.names<-", "compatibility": "behavioral" },
@@ -1585,7 +1586,7 @@
         { "name": "tail", "compatibility": "behavioral" },
         { "name": "head.matrix", "compatibility": "behavioral" },
         { "name": "tail.matrix", "compatibility": "behavioral" },
-        { "name": "str", "compatibility": "shape" },
+        { "name": "str", "compatibility": "behavioral" },
         { "name": "combn", "compatibility": "behavioral" },
         { "name": "as.roman", "compatibility": "behavioral" }
       ],

@@ -1469,12 +1469,20 @@ export function pairlistValue(values: readonly RValue[], names?: readonly string
 export function dataFrameValue(
   columns: readonly (RVector | RExpression)[],
   names: readonly string[],
-  rowNames: readonly string[],
+  rowNames: readonly string[] | RList,
   automaticRowNames = false,
 ): RList {
   const list = listValue(columns, names);
   const attributes = new Map(list.attributes);
   attributes.set("class", characterVector(["data.frame"]));
+  // Column-only operations retain the source labels, including compact and integer rows.
+  if ("type" in rowNames) {
+    const stored = rowNames.attributes.get("row.names");
+    if (!isDataFrame(rowNames) || stored === undefined)
+      throw new RTypeMismatchError("NRT3007", "Expected a data frame as the row-name source.");
+    attributes.set("row.names", stored);
+    return { ...list, attributes, automaticRowNames: rowNames.automaticRowNames ?? false };
+  }
   attributes.set("row.names", characterVector(rowNames));
   return { ...list, attributes, automaticRowNames };
 }
@@ -1632,6 +1640,33 @@ export function dataFrameRowNames(value: RList, context: OperatorContext): RChar
       return dataFrameRowName(value, index) ?? String(index + 1);
     }),
   );
+}
+
+/** The observable compact form retains the sign distinguishing automatic and explicit rows. */
+export function rowNamesInfo(value: RValue, type: number, checkpoint: () => void): RValue {
+  const rows = objectAttributes(value)?.get("row.names");
+  if (rows === undefined) return type === 0 ? R_NULL : integerVector([0]);
+  const compact =
+    rows.type === "integer" && rows.length === 2 && isMissing(rows, 0) && !isMissing(rows, 1);
+  const length = isVector(rows) ? rows.length : 0;
+  const automatic = value.type === "list" && value.automaticRowNames === true;
+  const signed = compact ? rows.values[1]! : automatic ? -length : length;
+  if (type !== 0) return integerVector([type === 2 ? Math.abs(signed) : signed]);
+  if (compact) return rows;
+  if (automatic && length === 0) return integerVector([]);
+  if (automatic || (rows.type === "integer" && length > 2)) {
+    for (let i = 0; i < length; i++) {
+      checkpoint();
+      if (
+        rows.type === "character"
+          ? isMissing(rows, i) || rows.values[i] !== String(i + 1)
+          : rows.type !== "integer" || isMissing(rows, i) || rows.values[i] !== i + 1
+      )
+        return rows;
+    }
+    return integerVector([0, signed], [1, 0]);
+  }
+  return rows;
 }
 
 /** Return true when stored row labels are the automatic `1..n` sequence. */
