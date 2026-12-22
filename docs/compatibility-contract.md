@@ -20,6 +20,12 @@ PCRE JIT availability describe the host. Their cross-host checks cover the shape
 Browser-specific values remain covered by inline tests. The virtual directory tests cover the
 documentation directory even when the oracle installation omits it.
 
+Two model probes compare residuals or coefficients rounded to twelve decimals with zero signs
+normalized. R 4.6.1 builds also differ on the sign of `sinpi` at negative integer inputs and
+negative zero. The boundary probe checks both observed conventions, requires positive zeros at
+nonnegative inputs and compares the remaining values exactly. The recursive observer retains signed
+zeros elsewhere.
+
 - Base exports `asS4`. The stats namespace owns the internal `as.dendrogram.hclust` method. Matrix
   binding looks for global S3 methods before registered S4 binary methods. A local function of the
   same name does not override the global lookup. `getElement` forwards `exact = TRUE` to global S3

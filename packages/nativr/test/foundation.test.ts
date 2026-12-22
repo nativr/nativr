@@ -11,7 +11,10 @@ const cases = JSON.parse(
 ) as FoundationCase[];
 let runtime: Awaited<ReturnType<typeof createR>>;
 beforeAll(async () => {
-  const elementary = await readFile(new URL("../src/assets/elementary.wasm", import.meta.url));
+  // Unit tests run before the package build copies the pinned module into src/assets.
+  const elementary = await readFile(
+    new URL("../../../.tmp/elementary/elementary.wasm", import.meta.url),
+  );
   runtime = await createR({
     execution: "inline",
     assets: {

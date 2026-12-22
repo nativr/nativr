@@ -18,6 +18,10 @@ foundation suite now exercises the source modules under Vitest as well as the bu
 Run both live oracle commands with the pinned Rscript. The two Unicode rendering fixtures also need
 the C.UTF-8 locale.
 
+For clean source tests, build the pinned Wasm with `node scripts/build-elementary-wasm.mjs --fetch`
+before running Vitest. The foundation suite reads its output directly in `.tmp/elementary`. The
+Linux, macOS and Windows CI jobs prepare this asset before testing.
+
 ### Verification of profile 0.539.0
 
 - `pnpm check` passed with 6,637 tests and 98 skips. Coverage passed the existing gates with 86.66%
