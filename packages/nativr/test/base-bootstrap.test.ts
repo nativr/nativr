@@ -26,7 +26,7 @@ const assets = {
 let parser: NativRParser;
 beforeAll(async () => {
   expect(createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex")).toBe(
-    "c64a5ab727804cb8ee911c62965cc159becb2a90927ffaa2f68aab61d6108a97",
+    "072ebf0d19bcdbb577f4458d332b863f63eed1a86d6a08c42c00c6c0769ac7dc",
   );
   parser = await createParser(assets);
 });

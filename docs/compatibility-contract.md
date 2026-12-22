@@ -9,6 +9,23 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Polynomial roots and gamma derivatives in profile 0.543.0
+
+GNU R 4.6.1 black-box comparisons cover `polyroot()` on constant and invalid inputs, leading and
+trailing zeros, repeated real and complex roots, and quadratics with roots as small as 1e-200 and as
+large as 1e200. The R closure scales the discriminant by powers of two and uses the product of the
+roots to avoid cancellation. It tests for repeated factors by polynomial division against the
+derivative and checks the remainder before splitting. Tests compare selected complex vectors
+directly and compare sorted components for examples with unstable ordering. General ordering, high
+degrees, extreme scaling and convergence for clustered roots remain open.
+
+`digamma()` and `trigamma()` share the `gamma()` primitive dispatch and vector loop. Public
+observations cover argument checks, specific and Math group methods, attributes, logical and missing
+inputs, poles, positive overflow thresholds and 10,000-element vectors. The scalar kernel uses
+reflection, recurrence and a differentiated Euler–Maclaurin expansion. Recursive matrix comparisons
+allow 2e-14 absolute and relative error. Full numerical accuracy near negative poles, warning call
+attribution and inherited methods remain open.
+
 ## Rank tests, tables and linear models in profile 0.542.0
 
 The GNU R 4.6.1 black-box cases compare both rank methods in `cor.test()` on constant, tied,

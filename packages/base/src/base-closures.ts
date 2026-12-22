@@ -559,56 +559,73 @@ stem <- function(x, scale=1, width=80, atom=1e-8) {
   cat("\\n")
   invisible(NULL)
 }
-digamma <- function(x) {
-  pole <- which(x<=0 & x==floor(x))
-  negative <- which(x<0)
-  z <- x
-  z[negative] <- 1-x[negative]
-  z[pole] <- NaN
-  ans <- 0*z
-  for (k in 1:10) {
-    i <- which(z<10)
-    ans[i] <- ans[i]-1/z[i]
-    z[i] <- z[i]+1
-  }
-  u <- 1/z^2
-  ans <- ans + log(z) - .5/z - u*(1/12-u*(1/120-u*(1/252-u*(1/240-u/132))))
-  ans[negative] <- ans[negative] - pi/tan(pi*x[negative])
-  if (length(pole)) warning("NaNs produced")
-  ans[which(x==Inf)] <- Inf
-  ans
-}
-trigamma <- function(x) {
-  negative <- which(x<0)
-  z <- x
-  z[negative] <- 1-x[negative]
-  ans <- 0*z
-  for (k in 1:10) {
-    i <- which(z<10)
-    ans[i] <- ans[i]+1/z[i]^2
-    z[i] <- z[i]+1
-  }
-  u <- 1/z^2
-  ans <- ans + .5*u + (1 + u*(1/6-u*(1/30-u*(1/42-u*(1/30-5*u/66)))))/z
-  ans[negative] <- (pi/sin(pi*x[negative]))^2-ans[negative]
-  ans[which(x<=0 & x==floor(x))] <- Inf
-  ans[which(x==Inf)] <- 0
-  ans
-}
 polyroot <- function(z) {
-  if (any(!is.finite(z))) stop("invalid polynomial coefficient")
-  nz <- which(z!=0)
+  if (!(typeof(z) %in% c("logical","integer","double","complex")))
+    stop(sprintf("unimplemented type '%s' in 'polyroot'\\n",typeof(z)))
+  z <- as.complex(unclass(z))
+  nz <- which(is.na(z) | z!=0)
   if (!length(nz) || max(nz)==1L) return(complex())
-  zeros <- min(nz)-1L
-  a <- as.complex(z[min(nz):max(nz)]/z[max(nz)])
+  if (any(!is.finite(z))) stop("invalid polynomial coefficient")
+  zeros <- complex(length.out=min(nz)-1L)
+  a <- z[min(nz):max(nz)]/z[max(nz)]
   n <- length(a)-1L
-  if (n==0) return(complex(length.out=zeros))
-  if (n==1) return(c(complex(length.out=zeros),-a[1]))
+  if (!n) return(zeros)
+  if (n==1) {
+    r <- -a[1]
+    if (all(Im(z)==0)) r <- complex(real=Re(r),imaginary=0*Re(z[min(nz)]))
+    return(c(zeros,r))
+  }
   if (n==2) {
+    # Avoid squaring a large coefficient and recover the smaller root by Vieta.
     h <- -a[2]/2
-    delta <- sqrt(h*h-a[1])
-    roots <- c(h+delta,h-delta)
-    return(c(complex(length.out=zeros),roots[order(Mod(roots))]))
+    # Powers of two preserve exact cancellation at a repeated root.
+    scale <- 2^floor(log2(max(Mod(h),sqrt(Mod(a[1])))))
+    delta <- scale*sqrt((h/scale)*(h/scale)-a[1]/scale/scale)
+    plus <- h+delta
+    minus <- h-delta
+    if (Mod(plus)==Mod(minus)) return(c(zeros,plus,minus))
+    large <- if (Mod(plus)>Mod(minus)) plus else minus
+    small <- a[1]/large
+    if (all(Im(a)==0) && Im(large)==0) {
+      large <- complex(real=Re(large),imaginary=0*Re(a[2]))
+      small <- small+0i
+    }
+    return(c(zeros,small,large))
+  }
+  # A common factor with the derivative accounts for repeated roots.
+  # Use pseudo-remainders so small integer coefficients stay exact.
+  left <- a
+  right <- a[-1]*(1:n)
+  while (length(right)>1L) {
+    m <- length(right)
+    while (length(left)>=m) {
+      k <- length(left)
+      ix <- (k-m+1):k
+      lead <- left[k]
+      left <- left*right[m]
+      left[ix] <- left[ix]-lead*right
+      left <- left[-k]
+    }
+    if (any(!is.finite(left))) break
+    nonzero <- which(left!=0)
+    if (!length(nonzero)) {
+      factor <- right/right[m]
+      remainder <- a
+      quotient <- complex(length.out=n-m+2)
+      for (j in length(quotient):1) {
+        quotient[j] <- remainder[j+m-1]
+        ix <- j:(j+m-1)
+        remainder[ix] <- remainder[ix]-quotient[j]*factor
+      }
+      if (all(remainder==0)) {
+        roots <- c(polyroot(factor),polyroot(quotient))+0i
+        return(c(zeros,roots[order(Mod(roots))]))
+      }
+      break
+    }
+    tmp <- left[1:max(nonzero)]
+    left <- right
+    right <- tmp
   }
   # Simultaneous Durand-Kerner iteration on the monic polynomial.
   theta <- 2*pi*((1:n)-0.75)/n
@@ -624,7 +641,7 @@ polyroot <- function(z) {
     }
     correction <- y/denominator
     roots <- roots-correction
-    if (all(Mod(correction)<1e-13*(1+Mod(roots)))) return(c(complex(length.out=zeros),roots))
+    if (all(Mod(correction)<1e-13*(1+Mod(roots)))) return(c(zeros,roots[order(Mod(roots))]))
   }
   stop("root finding code failed")
 }

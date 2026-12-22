@@ -11329,5 +11329,98 @@
     "bindings": ["stats::AIC", "stats::lm"],
     "bindingEvidence": ["stats::AIC"],
     "code": "local({ x<-1:5;y<-c(1,3,2,7,8);a<-lm(y~x);b<-lm(y~1,subset=x<5);tryCatch(AIC(a,b),warning=conditionMessage) })"
+  },
+  {
+    "id": "polyroot-degenerate-graph",
+    "policy": "exact",
+    "bindings": ["base::polyroot"],
+    "code": "local({ list(empty=withVisible(polyroot(numeric())),constant=polyroot(Inf),zeros=polyroot(c(0,0,1,0)),named=polyroot(c(a=1,b=2))) })",
+    "bindingEvidence": ["base::polyroot"]
+  },
+  {
+    "id": "polyroot-repeated-graph",
+    "policy": "absolute-relative",
+    "bindings": ["base::polyroot"],
+    "code": "local({ list(real=polyroot(c(-1,3,-3,1)),complex=polyroot(c(2-2i,6i,-3-3i,1))) })",
+    "tolerance": {
+      "absolute": 1e-12,
+      "relative": 1e-12
+    }
+  },
+  {
+    "id": "polyroot-separated-scales-graph",
+    "policy": "exact",
+    "bindings": ["base::polyroot"],
+    "code": "local({ list(big=polyroot(c(1,-1e200,1)),small=polyroot(c(1e-200,1,1e-200))) })",
+    "bindingEvidence": ["base::polyroot"]
+  },
+  {
+    "id": "polyroot-invalid-graph",
+    "policy": "exact",
+    "bindings": ["base::polyroot"],
+    "code": "local({ list(valid=polyroot(0),missing=tryCatch(polyroot(c(NA,1)),error=conditionMessage),type=tryCatch(polyroot(\"a\"),error=conditionMessage)) })",
+    "bindingEvidence": ["base::polyroot"]
+  },
+  {
+    "id": "digamma-endpoints-graph",
+    "policy": "exact",
+    "bindings": ["base::digamma"],
+    "code": "local({ withVisible(suppressWarnings(digamma(structure(c(NA_real_,NaN,Inf,-Inf,-2,0,1e-310),marker=\"preserved\")))) })",
+    "bindingEvidence": ["base::digamma"]
+  },
+  {
+    "id": "digamma-matrix-graph",
+    "policy": "absolute-relative",
+    "bindings": ["base::digamma"],
+    "code": "local({ x<-matrix(c(-2.5,.5,1,12),2,dimnames=list(c(\"a\",\"b\"),c(\"x\",\"y\"))); digamma(x) })",
+    "tolerance": {
+      "absolute": 2e-14,
+      "relative": 2e-14
+    }
+  },
+  {
+    "id": "digamma-math-methods-graph",
+    "policy": "exact",
+    "bindings": ["base::digamma"],
+    "code": "local({ Math.special<-function(x,...) list(generic=.Generic,group=.Group);digamma.direct<-function(x) 42L;list(group=digamma(structure(1,class=\"special\")),method=digamma(structure(2,class=\"direct\"))) })",
+    "bindingEvidence": ["base::digamma"]
+  },
+  {
+    "id": "digamma-errors-graph",
+    "policy": "exact",
+    "bindings": ["base::digamma"],
+    "code": "local({ list(type=tryCatch(digamma(1i),error=conditionMessage),pole=tryCatch(digamma(1e-310),warning=conditionMessage)) })",
+    "bindingEvidence": ["base::digamma"]
+  },
+  {
+    "id": "trigamma-endpoints-graph",
+    "policy": "exact",
+    "bindings": ["base::trigamma"],
+    "code": "local({ withVisible(suppressWarnings(trigamma(structure(c(NA_real_,NaN,Inf,-Inf,-2,0,1e-310),marker=\"preserved\")))) })",
+    "bindingEvidence": ["base::trigamma"]
+  },
+  {
+    "id": "trigamma-matrix-graph",
+    "policy": "absolute-relative",
+    "bindings": ["base::trigamma"],
+    "code": "local({ x<-matrix(c(-2.5,.5,1,12),2,dimnames=list(c(\"a\",\"b\"),c(\"x\",\"y\"))); trigamma(x) })",
+    "tolerance": {
+      "absolute": 2e-14,
+      "relative": 2e-14
+    }
+  },
+  {
+    "id": "trigamma-math-methods-graph",
+    "policy": "exact",
+    "bindings": ["base::trigamma"],
+    "code": "local({ Math.special<-function(x,...) list(generic=.Generic,group=.Group);trigamma.direct<-function(x) 42L;list(group=trigamma(structure(1,class=\"special\")),method=trigamma(structure(2,class=\"direct\"))) })",
+    "bindingEvidence": ["base::trigamma"]
+  },
+  {
+    "id": "trigamma-errors-graph",
+    "policy": "exact",
+    "bindings": ["base::trigamma"],
+    "code": "local({ list(type=tryCatch(trigamma(1i),error=conditionMessage),pole=tryCatch(trigamma(1e-310),warning=conditionMessage)) })",
+    "bindingEvidence": ["base::trigamma"]
   }
 ]

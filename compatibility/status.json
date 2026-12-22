@@ -5,14 +5,14 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.542.0",
-  "capabilityManifestHash": "bc5f7410eab09c3714a32ce2cc4e8a3a3baff2f8bbea16eb1fb6cc78aa0dd1b7",
+  "semanticProfileVersion": "0.543.0",
+  "capabilityManifestHash": "e32e30645061ed58001e1c594337c28ead5bbd249eccecd4d644a1a69aecd3ec",
   "evidence": {
-    "checkedInConformanceCases": 2423,
-    "liveREligibleCases": 2331,
+    "checkedInConformanceCases": 2471,
+    "liveREligibleCases": 2379,
     "packageLoaderCases": 23,
-    "recursiveOracleV2Cases": 908,
-    "recursiveBehaviorallyProvenBindings": 188,
+    "recursiveOracleV2Cases": 920,
+    "recursiveBehaviorallyProvenBindings": 191,
     "recursiveBindingEvidence": [
       {
         "binding": "base::.row_names_info",
@@ -229,6 +229,10 @@
         ]
       },
       { "binding": "base::detach", "cases": ["detach-invalid-name"] },
+      {
+        "binding": "base::digamma",
+        "cases": ["digamma-endpoints-graph", "digamma-errors-graph", "digamma-math-methods-graph"]
+      },
       {
         "binding": "base::do.call",
         "cases": [
@@ -613,6 +617,14 @@
         ]
       },
       {
+        "binding": "base::polyroot",
+        "cases": [
+          "polyroot-degenerate-graph",
+          "polyroot-invalid-graph",
+          "polyroot-separated-scales-graph"
+        ]
+      },
+      {
         "binding": "base::print",
         "cases": [
           "closure-print-environment-attributes-and-visibility",
@@ -881,6 +893,14 @@
         ]
       },
       { "binding": "base::transform", "cases": ["evaluation-control-transform-scope"] },
+      {
+        "binding": "base::trigamma",
+        "cases": [
+          "trigamma-endpoints-graph",
+          "trigamma-errors-graph",
+          "trigamma-math-methods-graph"
+        ]
+      },
       { "binding": "base::tryCatch", "cases": ["exiting-condition-handlers-and-unwind"] },
       {
         "binding": "base::units",
@@ -1024,7 +1044,7 @@
       },
       { "binding": "utils::str", "cases": ["str-nested-visibility-and-output-graph"] }
     ],
-    "recursiveEvidencedBindings": 706,
+    "recursiveEvidencedBindings": 709,
     "note": "Recursive binding counts include only explicit oracle-v2 associations to behavioral or numeric registry entries; name overlap remains inventory only."
   },
   "nameInventory": {
@@ -1035,17 +1055,17 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "af71bcdc5aa07b2f69537feb5f528ed64b88fdade54978dd04219caef3572be7",
+    "sha256": "69621179545f88e6dd7eb674571fa114839823adda9171e639355197e9b698b3",
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
     "registeredBindings": 1422,
     "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1364,
-    "classificationPendingBindings": 1312,
-    "recursiveLinkedBindings": 188,
-    "bindingsWithDeclaredMatrixEvidence": 48,
+    "classifiedBindings": 1367,
+    "classificationPendingBindings": 1309,
+    "recursiveLinkedBindings": 191,
+    "bindingsWithDeclaredMatrixEvidence": 51,
     "incompleteBindings": 2676,
     "incompleteDomains": 13,
     "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."

@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.542.0",
+  "semanticProfileVersion": "0.543.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "d48847831a0189c25d4153e94024ccbce2fa47f9a2d1d0f869d3070573f136e1",
+    "capabilities": "9bc5bc845ffe20cb109b51b844c921793ce97b04d8b357b6cef85de257b40359",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "5167b17fc95b984d2b323abe1309418db6c2ec18ab57cb78a976b0216e5511b1",
-    "oracleV2": "3a8ad38845bfe7d8990b2b5bb4d53eaef19542dcf5949efcce6ef7cf1ad52811",
+    "foundation": "18477f478fec31cc862ec4d239360b05ef644d8e1607ab3be314b06f9533f00d",
+    "oracleV2": "b08955e07b0ff92db77808abfe157ccfd98f6479d7aee58a3d3be522e12df9ce",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "3c351773c0047bf3878d931d742fb25852e5ac52501fe2815550e8db1e0cf0ad"
+    "annotations": "f30f284640af61fe51df88c7c61168b5ac648987636df95dec3dff1cdc4be150"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -50,10 +50,10 @@
     "registeredBindings": 1422,
     "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1364,
-    "classificationPendingBindings": 1312,
-    "recursiveLinkedBindings": 188,
-    "bindingsWithDeclaredMatrixEvidence": 48,
+    "classifiedBindings": 1367,
+    "classificationPendingBindings": 1309,
+    "recursiveLinkedBindings": 191,
+    "bindingsWithDeclaredMatrixEvidence": 51,
     "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
@@ -243,43 +243,43 @@
       "label": "Vector semantics",
       "requirement": "Coercion, recycling, names/attributes, NA/NaN/Inf, indexing, replacement, and dispatch across every atomic/list type.",
       "completion": "incomplete",
-      "assignedBindings": 424,
-      "recursiveLinkedBindings": 70,
+      "assignedBindings": 427,
+      "recursiveLinkedBindings": 73,
       "matrix": [
         {
           "dimension": "ordinary",
           "pendingBindings": 407,
-          "partialDeclaredBindings": 17
+          "partialDeclaredBindings": 20
         },
         {
           "dimension": "boundaries",
           "pendingBindings": 409,
-          "partialDeclaredBindings": 15
+          "partialDeclaredBindings": 18
         },
         {
           "dimension": "errors",
           "pendingBindings": 414,
-          "partialDeclaredBindings": 10
+          "partialDeclaredBindings": 13
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 409,
-          "partialDeclaredBindings": 15
+          "pendingBindings": 410,
+          "partialDeclaredBindings": 17
         },
         {
           "dimension": "visibility",
           "pendingBindings": 416,
-          "partialDeclaredBindings": 8
+          "partialDeclaredBindings": 11
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 415,
+          "pendingBindings": 418,
           "partialDeclaredBindings": 9
         },
         {
           "dimension": "identity",
-          "pendingBindings": 414,
-          "partialDeclaredBindings": 10
+          "pendingBindings": 415,
+          "partialDeclaredBindings": 12
         }
       ]
     },
@@ -333,43 +333,43 @@
       "label": "Object systems",
       "requirement": "Full S3/group generics, S4 classes/generics/method selection/slots, and compatible external object packages.",
       "completion": "incomplete",
-      "assignedBindings": 429,
-      "recursiveLinkedBindings": 61,
+      "assignedBindings": 431,
+      "recursiveLinkedBindings": 63,
       "matrix": [
         {
           "dimension": "ordinary",
           "pendingBindings": 410,
-          "partialDeclaredBindings": 19
+          "partialDeclaredBindings": 21
         },
         {
           "dimension": "boundaries",
           "pendingBindings": 409,
-          "partialDeclaredBindings": 20
+          "partialDeclaredBindings": 22
         },
         {
           "dimension": "errors",
           "pendingBindings": 418,
-          "partialDeclaredBindings": 11
+          "partialDeclaredBindings": 13
         },
         {
           "dimension": "attributes",
           "pendingBindings": 414,
-          "partialDeclaredBindings": 15
+          "partialDeclaredBindings": 17
         },
         {
           "dimension": "visibility",
           "pendingBindings": 423,
-          "partialDeclaredBindings": 6
+          "partialDeclaredBindings": 8
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 416,
+          "pendingBindings": 418,
           "partialDeclaredBindings": 13
         },
         {
           "dimension": "identity",
           "pendingBindings": 420,
-          "partialDeclaredBindings": 9
+          "partialDeclaredBindings": 11
         }
       ]
     },
@@ -423,43 +423,43 @@
       "label": "Numeric runtime",
       "requirement": "Complex arithmetic, special functions, linear algebra, FFT, distributions, optimizers, integration, and deterministic tolerances.",
       "completion": "incomplete",
-      "assignedBindings": 307,
-      "recursiveLinkedBindings": 18,
+      "assignedBindings": 310,
+      "recursiveLinkedBindings": 21,
       "matrix": [
         {
           "dimension": "ordinary",
           "pendingBindings": 302,
-          "partialDeclaredBindings": 5
+          "partialDeclaredBindings": 8
         },
         {
           "dimension": "boundaries",
           "pendingBindings": 298,
-          "partialDeclaredBindings": 9
+          "partialDeclaredBindings": 12
         },
         {
           "dimension": "errors",
           "pendingBindings": 305,
-          "partialDeclaredBindings": 2
+          "partialDeclaredBindings": 5
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 305,
-          "partialDeclaredBindings": 2
+          "pendingBindings": 306,
+          "partialDeclaredBindings": 4
         },
         {
           "dimension": "visibility",
           "pendingBindings": 305,
-          "partialDeclaredBindings": 2
+          "partialDeclaredBindings": 5
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 305,
+          "pendingBindings": 308,
           "partialDeclaredBindings": 2
         },
         {
           "dimension": "identity",
-          "pendingBindings": 306,
-          "partialDeclaredBindings": 1
+          "pendingBindings": 307,
+          "partialDeclaredBindings": 3
         }
       ]
     },
@@ -10756,9 +10756,114 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "object-systems", "vector-semantics"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": [
+        "digamma-endpoints-graph",
+        "digamma-errors-graph",
+        "digamma-math-methods-graph"
+      ],
+      "matrix": [
+        {
+          "dimension": "attributes",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "digamma-attributes"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "digamma-overflow-boundary"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "digamma-vector"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "digamma-endpoints-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "errors",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "digamma-arguments"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "digamma-errors-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "identity",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "digamma-dispatch"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "digamma-range"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "digamma-math-methods-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "digamma-endpoints-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+      ]
     },
     {
       "binding": "base::dim",
@@ -19263,9 +19368,92 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "vector-semantics"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": [
+        "polyroot-degenerate-graph",
+        "polyroot-invalid-graph",
+        "polyroot-separated-scales-graph"
+      ],
+      "matrix": [
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "polyroot-close-distinct"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "polyroot-repeated-complex"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "polyroot-triple"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "polyroot-degenerate-graph"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "polyroot-separated-scales-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        },
+        {
+          "dimension": "errors",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "polyroot-invalid-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "polyroot-complex"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "polyroot-separated"
+            }
+          ],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "polyroot-degenerate-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+      ]
     },
     {
       "binding": "base::pos.to.env",
@@ -25134,9 +25322,114 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["numeric-runtime", "object-systems", "vector-semantics"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "recursiveCaseIds": [
+        "trigamma-endpoints-graph",
+        "trigamma-errors-graph",
+        "trigamma-math-methods-graph"
+      ],
+      "matrix": [
+        {
+          "dimension": "attributes",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "trigamma-attributes"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "trigamma-overflow-boundary"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "trigamma-vector"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "trigamma-endpoints-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "errors",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "trigamma-arguments"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "trigamma-errors-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "identity",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "trigamma-dispatch"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "trigamma-range"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "trigamma-math-methods-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "oracle-v2",
+              "caseId": "trigamma-endpoints-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+      ]
     },
     {
       "binding": "base::trimws",

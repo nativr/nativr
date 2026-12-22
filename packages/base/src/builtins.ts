@@ -4845,6 +4845,12 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     ),
   ),
   defineBuiltin("gamma", ["x"], "behavioral", builtinGamma),
+  defineBuiltin("digamma", ["x"], "behavioral", (invocation) =>
+    builtinGamma(invocation, "digamma"),
+  ),
+  defineBuiltin("trigamma", ["x"], "behavioral", (invocation) =>
+    builtinGamma(invocation, "trigamma"),
+  ),
   defineBuiltin("lgamma", ["x"], "behavioral", builtinLogGamma),
   withBuiltinFormals(
     defineBuiltin("beta", ["a", "b"], "numeric", (invocation) =>
@@ -39521,26 +39527,59 @@ async function logGammaValue(
   };
 }
 
-async function builtinGamma(invocation: BuiltinInvocation): Promise<RValue> {
-  const matched = await matchLazyArguments(invocation, ["x"]);
-  const argument = matched.get("x");
-  if (argument === undefined || argument.promise.missing) {
-    throw new REvaluationError("NRE2103", "gamma requires x.");
+// Shift away from the poles before evaluating the differentiated
+// Euler-Maclaurin expansion for log Gamma. Reflection uses the original
+// argument, including its rounding when multiplied by pi.
+function gammaDerivative(x: number, second: boolean, math: ElementaryMath): number {
+  if (Number.isNaN(x)) return x;
+  if (x === Infinity) return second ? 0 : Infinity;
+  if (x <= 0 && Math.floor(x) === x) return second ? Infinity : NaN;
+  // Black-box boundary for positive reciprocal powers near overflow.
+  if (x > 0 && x < (second ? 7.292148297716579e-153 : 5.31754267958908e-305)) return NaN;
+  let z = x < 0 ? 1 - x : x;
+  let shift = 0;
+  while (z < 12) {
+    shift += second ? 1 / (z * z) : -1 / z;
+    z++;
   }
+  const r = 1 / z;
+  const u = r * r;
+  if (second) {
+    const series =
+      1 / 6 - u * (1 / 30 - u * (1 / 42 - u * (1 / 30 - u * (5 / 66 - (u * 691) / 2730))));
+    const result = shift + u / 2 + r * (1 + u * series);
+    return x < 0 ? (Math.PI / math.unary("sin", Math.PI * x)) ** 2 - result : result;
+  }
+  const series =
+    1 / 12 - u * (1 / 120 - u * (1 / 252 - u * (1 / 240 - u * (1 / 132 - (u * 691) / 32760))));
+  const result = shift + math.unary("log", z) - r / 2 - u * series;
+  return x < 0 ? result - Math.PI / math.unary("tan", Math.PI * x) : result;
+}
+
+async function builtinGamma(
+  invocation: BuiltinInvocation,
+  call: "gamma" | "digamma" | "trigamma" = "gamma",
+): Promise<RValue> {
+  const args = invocation.arguments;
+  if (args.length !== 1)
+    throw new REvaluationError(
+      "NRE2103",
+      `${args.length} arguments passed to '${call}' which requires 1`,
+    );
+  const argument = args[0]!;
+  if (argument.promise.missing) throw new REvaluationError("NRE2103", "argument 1 is empty");
+  if (argument.name && argument.name !== "x")
+    throw new REvaluationError(
+      "NRE2103",
+      `supplied argument name '${argument.name}' does not match 'x'`,
+    );
   const value = await invocation.force(argument.promise);
-  const dispatched = await invocation.dispatchS3IfPresent("gamma", value, invocation.arguments);
+  const dispatched =
+    (await invocation.dispatchS3IfPresent(call, value, args)) ??
+    (await invocation.dispatchS3IfPresent(call, value, args, true, 0, "Math"));
   if (dispatched !== undefined) return dispatched;
-  const groupDispatched = await invocation.dispatchS3IfPresent(
-    "gamma",
-    value,
-    invocation.arguments,
-    true,
-    0,
-    "Math",
-  );
-  if (groupDispatched !== undefined) return groupDispatched;
   if (isFactor(value)) {
-    throw new RTypeMismatchError("NRT3451", "'gamma' not meaningful for factors.");
+    throw new RTypeMismatchError("NRT3451", `'${call}' not meaningful for factors`);
   }
   const input = requireMathNumeric(value);
   if (input.type === "complex") {
@@ -39553,7 +39592,10 @@ async function builtinGamma(invocation: BuiltinInvocation): Promise<RValue> {
     invocation.context.checkpoint();
     if (isMissing(input, index)) continue;
     const source = numberAt(input, index);
-    const result = gammaReal(source);
+    const result =
+      call === "gamma"
+        ? gammaReal(source)
+        : gammaDerivative(source, call === "trigamma", invocation.context.math);
     if (!Number.isNaN(source) && Number.isNaN(result)) producedNaN = true;
     output[index] = result;
   }

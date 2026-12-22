@@ -3,6 +3,174 @@
   "targetRVersion": "4.6.1",
   "entries": [
     {
+      "binding": "base::polyroot",
+      "domains": ["numeric-runtime", "vector-semantics"],
+      "remainingGaps": [
+        "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "foundation", "caseId": "polyroot-separated" },
+            { "suite": "foundation", "caseId": "polyroot-complex" }
+          ],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "polyroot-degenerate-graph" },
+            { "suite": "oracle-v2", "caseId": "polyroot-separated-scales-graph" },
+            { "suite": "foundation", "caseId": "polyroot-triple" },
+            { "suite": "foundation", "caseId": "polyroot-repeated-complex" },
+            { "suite": "foundation", "caseId": "polyroot-close-distinct" }
+          ],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        },
+        {
+          "dimension": "errors",
+          "evidence": [{ "suite": "oracle-v2", "caseId": "polyroot-invalid-graph" }],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "evidence": [{ "suite": "oracle-v2", "caseId": "polyroot-degenerate-graph" }],
+          "remainingGaps": [
+            "Clustered roots, general ordering, large degrees and nonintegral repeated factors need further evidence."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "base::digamma",
+      "domains": ["numeric-runtime", "vector-semantics", "object-systems"],
+      "remainingGaps": [
+        "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "foundation", "caseId": "digamma-range" },
+            { "suite": "oracle-v2", "caseId": "digamma-math-methods-graph" }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "digamma-endpoints-graph" },
+            { "suite": "foundation", "caseId": "digamma-overflow-boundary" },
+            { "suite": "foundation", "caseId": "digamma-vector" }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "errors",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "digamma-errors-graph" },
+            { "suite": "foundation", "caseId": "digamma-arguments" }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "attributes",
+          "evidence": [{ "suite": "foundation", "caseId": "digamma-attributes" }],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "identity",
+          "evidence": [{ "suite": "foundation", "caseId": "digamma-dispatch" }],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "evidence": [{ "suite": "oracle-v2", "caseId": "digamma-endpoints-graph" }],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "base::trigamma",
+      "domains": ["numeric-runtime", "vector-semantics", "object-systems"],
+      "remainingGaps": [
+        "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "foundation", "caseId": "trigamma-range" },
+            { "suite": "oracle-v2", "caseId": "trigamma-math-methods-graph" }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "boundaries",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "trigamma-endpoints-graph" },
+            { "suite": "foundation", "caseId": "trigamma-overflow-boundary" },
+            { "suite": "foundation", "caseId": "trigamma-vector" }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "errors",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "trigamma-errors-graph" },
+            { "suite": "foundation", "caseId": "trigamma-arguments" }
+          ],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "attributes",
+          "evidence": [{ "suite": "foundation", "caseId": "trigamma-attributes" }],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "identity",
+          "evidence": [{ "suite": "foundation", "caseId": "trigamma-dispatch" }],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        },
+        {
+          "dimension": "visibility",
+          "evidence": [{ "suite": "oracle-v2", "caseId": "trigamma-endpoints-graph" }],
+          "remainingGaps": [
+            "Full precision near reflection poles, inherited Math methods and warning calls remain open."
+          ]
+        }
+      ]
+    },
+    {
       "binding": "stats::AIC",
       "domains": ["numeric-runtime", "object-systems"],
       "remainingGaps": [

@@ -4,10 +4,22 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 22 December 2026. The source reports semantic profile **0.542.0** and targets
+Linux snapshot of 22 December 2026. The source reports semantic profile **0.543.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.543.0
+
+[Polynomial roots and gamma derivatives](docs/compatibility-contract.md#polynomial-roots-and-gamma-derivatives-in-profile-05430)
+cover exact repeated factors, stable quadratic roots, primitive Math dispatch and positive overflow
+boundaries. The old R recurrence hit NRL4001 on `sum(digamma(1:10000))`. The shared gamma primitive
+now runs a bounded scalar recurrence per element. Keep the default limits. For `polyroot()`,
+preserve the exact division check before splitting repeated factors. Further work includes
+high-degree convergence, root ordering, and tightly clustered roots without an exact common factor.
+
+Continue with logarithmic graphics axes, clipping and replay, then the pinned development corpus.
+Keep the Formula holdout sealed.
 
 ## Profile 0.542.0
 

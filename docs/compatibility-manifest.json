@@ -2,8 +2,8 @@
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
   "targetRVersion": "4.6.1",
-  "semanticProfileVersion": "0.542.0",
-  "languageSubsetVersion": "0.542.0",
+  "semanticProfileVersion": "0.543.0",
+  "languageSubsetVersion": "0.543.0",
   "syntax": {
     "literals": "supported",
     "assignment": "supported",
@@ -686,6 +686,8 @@
         { "name": "choose", "compatibility": "behavioral" },
         { "name": "lchoose", "compatibility": "behavioral" },
         { "name": "gamma", "compatibility": "behavioral" },
+        { "name": "digamma", "compatibility": "behavioral" },
+        { "name": "trigamma", "compatibility": "behavioral" },
         { "name": "lgamma", "compatibility": "behavioral" },
         { "name": "beta", "compatibility": "numeric" },
         { "name": "lbeta", "compatibility": "numeric" },
@@ -1094,8 +1096,6 @@
         { "name": "months.Date", "compatibility": "behavioral" },
         { "name": "summary.table", "compatibility": "behavioral" },
         { "name": "print.summary.table", "compatibility": "behavioral" },
-        { "name": "digamma", "compatibility": "behavioral" },
-        { "name": "trigamma", "compatibility": "behavioral" },
         { "name": "polyroot", "compatibility": "behavioral" },
         { "name": "quit", "compatibility": "behavioral" },
         { "name": "q", "compatibility": "behavioral" }

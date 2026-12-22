@@ -48,8 +48,6 @@ export const BASE_CLOSURE_NAMES = [
   "summary.table",
   "print.summary.table",
   "stem",
-  "digamma",
-  "trigamma",
   "polyroot",
   "quit",
   "q",

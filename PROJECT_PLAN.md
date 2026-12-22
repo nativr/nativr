@@ -1,10 +1,10 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.542.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.543.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
-**Open** · 20556 outstanding checks. Counts include classification and seven separate dimensions per
+**Open** · 20553 outstanding checks. Counts include classification and seven separate dimensions per
 binding. They do not estimate effort.
 
 See [tracking rules](docs/completion.md) and [current handoff](HANDOFF.md). Run
@@ -18,7 +18,7 @@ dependency, gap and evidence reference.
 | M2 Reproduce the baseline           | Pending | 0 / 6                     |
 | M3 Qualify the developer preview    | Pending | 0 / 3                     |
 | M4 Close semantic domains           | Pending | 0 / 16                    |
-| M5 Cover every binding and export   | Pending | 1364 / 21727              |
+| M5 Cover every binding and export   | Pending | 1367 / 21727              |
 | M6 Run unchanged packages           | Pending | 0 / 32                    |
 | M7 Verify supported platforms       | Pending | 0 / 12                    |
 | M8 Qualify security and performance | Pending | 0 / 6                     |
@@ -208,7 +208,7 @@ The source scan found 396 explicit unsupported-feature sites. Review each group 
 
 ## Semantic coverage
 
-1312 unclassified bindings, 1254 reference bindings without exact registrations, 142 additional
+1309 unclassified bindings, 1254 reference bindings without exact registrations, 142 additional
 registrations. Review [binding declarations](compatibility/callable-domain-inventory.json) alongside
 run evidence. Assigned domains overlap.
 
@@ -218,11 +218,11 @@ run evidence. Assigned domains overlap.
 | Value types        | 148      | 21                    | incomplete |
 | Calls and promises | 166      | 57                    | incomplete |
 | Environments       | 204      | 20                    | incomplete |
-| Vector semantics   | 424      | 70                    | incomplete |
+| Vector semantics   | 427      | 73                    | incomplete |
 | Conditions         | 27       | 17                    | incomplete |
-| Object systems     | 429      | 61                    | incomplete |
+| Object systems     | 431      | 63                    | incomplete |
 | Core namespaces    | 453      | 4                     | incomplete |
-| Numeric runtime    | 307      | 18                    | incomplete |
+| Numeric runtime    | 310      | 21                    | incomplete |
 | Data and time      | 315      | 46                    | incomplete |
 | I/O and platform   | 212      | 10                    | incomplete |
 | Package execution  | 68       | 6                     | incomplete |
