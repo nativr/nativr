@@ -27,7 +27,8 @@ export default defineConfig({
     include: ["packages/*/test/**/*.test.ts"],
     exclude: ["tests/e2e/**", "**/node_modules/**", "**/dist/**"],
     pool: "threads",
-    fileParallelism: false,
+    // Leave room for other work on shared hosts. CI runners have four cores or fewer.
+    maxWorkers: process.env.CI ? 4 : 6,
     testTimeout: 15_000,
     hookTimeout: 15_000,
     coverage: {
