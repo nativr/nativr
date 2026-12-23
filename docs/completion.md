@@ -16,12 +16,30 @@ Windows snapshot stays intact. The callable inventory uses Linux signatures for 
 retains both platforms' unique exports. Its surface digest covers this combined input. The separate
 name coverage report continues to describe the Windows snapshot.
 
-For M0/reference and M0/data, include every ID in the task's `requiredCases` and record the
-normative oracle details. The data catalog is separate because `getNamespaceExports("datasets")` is
-empty. Each M5/data task shows the declared object and autoload topic. Review redistribution rights
-and record a source reference in `provenance`. Map each recursive case ID to the task ID in
-`probes`. Verify loading, values, attributes and identity before review. Registration alone supplies
-no behavioral credit. M4/data depends on all these checks.
+Generate the redacted M0/reference and M0/data log from the checkout being reviewed. Both commands
+check the Linux delta. Capture also requires a warning-free run, the glibc version reported by R and
+a stable candidate digest across the probe.
+
+```sh
+mkdir -p .tmp/reference
+LC_ALL=C node scripts/collect-r-surface.mjs --capture-linux > .tmp/reference/linux.txt
+sha256sum .tmp/reference/linux.txt
+```
+
+The log records the seven namespace counts, non-callable counts, hashes of the sorted export records
+including formal names, and the five parsed call heads. The collector compares those observations
+with the Linux surface reconstructed from the baseline and delta. The tracker checks the exact
+observations and case IDs again at admission.
+
+The data catalog is separate because `getNamespaceExports("datasets")` is empty. GNU R loads each of
+the 91 topics into a fresh environment and checks the names and equality of the 108 objects against
+the attached package. Only the object and topic names, verification status, outstanding rights
+review IDs and package license field enter the log. The package license field alone does not
+establish redistribution rights for any individual object. Each M5/data task shows the declared
+object and autoload topic. Review redistribution rights and record a source reference in
+`provenance`. Map each recursive case ID to the task ID in `probes`. Verify loading, values,
+attributes and identity before review. Registration alone supplies no behavioral credit. M4/data
+depends on all these checks.
 
 ## Maintaining the backlog
 
@@ -47,6 +65,35 @@ Pending means a prerequisite is open. Ready and In Progress refer to available w
 identifies a known obstacle. Verification Required includes registered behavior without sufficient
 evidence. Complete requires all dependencies and admissible evidence. Assignment tasks close
 automatically when annotated. Every group requires all its children. M9 depends on M0 through M8.
+
+## Limitation inventory
+
+The M0/limit tasks track individual TypeScript source locations as `file:line:column` with one-based
+positions. The scan includes explicit NRU error codes across constructors, dynamic
+`RUnsupportedFeatureError` uses, calls to the `unsupported` and `invalidUrlUtf8` helpers, object
+literals with an `UnsupportedExpression` marker and error constructors with literal messages that
+mention unsupported or unimplemented behavior. A helper and its callers can expose distinct
+constraints, and a code can refer to unrelated behaviors in different modules.
+
+The [mapping](../compatibility/limitation-mapping.json) groups sites by the behavior to check. Each
+entry lists the module relative to `packages/<package>/src` with the package name prefixed, the
+enclosing operation, the marker and the number of occurrences. The tracker resolves these entries to
+current source positions. When adding or removing a marker, update the matching group after checking
+the enclosing operation. Moving a function within its file preserves the assignment. The candidate
+digest covers both the source and the mapping.
+
+Use `pnpm completion:report --json` for per-location review questions and destinations. Run
+`node scripts/completion.mjs capture-limits > .tmp/reference/limits.txt` to capture the
+reconciliation after creating the directory. A passing capture establishes that each scanned
+location maps to one declared M4–M8 task and the expected counts agree. Before admitting it,
+independently verify every assignment against the source at that candidate. The capture grants no
+automatic credit, leaves the destination tasks open and does not cover the separate M0/limits audit.
+
+Review each location against the relevant public contract. Some markers represent internal
+placeholders or errors that GNU R also raises. Keep those in the audit and map each to a task with a
+behavioral check. Separately inspect the compatibility contract, reviewer findings, computed
+messages, indirect calls and silent fallbacks. The scan alone cannot establish that all limitations
+are known.
 
 ## Evidence admission
 

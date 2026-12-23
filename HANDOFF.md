@@ -4,10 +4,113 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 21 December 2026. The source reports semantic profile **0.540.0** and targets
+Linux snapshot of 22 December 2026. The source reports semantic profile **0.547.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.547.0
+
+[Subscripts and array cells](docs/compatibility-contract.md#subscripts-and-array-cells-in-profile-05470)
+share argument routing across syntax and direct calls. Compare `m[j=1,i=2]` on a matrix and a data
+frame. Check `[[<-` with whole vectors in list and pairlist arrays, including nested targets.
+Continue with data-frame missing arguments, partial matching and shape after pairlist deletion.
+Track a failed write through a partial match. With `x <- list(alpha=list(answer=1))`,
+`x[["al",exact=FALSE]]$answer <- 5` raises an improper subscript count. GNU R leaves the inner
+answer at 5 when unshared and at 1 when aliased with `y <- x`. NativR retains 1 in both cases. A
+review against GNU R also found these gaps: missing formals used as subscripts
+(`f <- function(x,i) x[i]; f(1:3)`), S4 `[<-` and `[[<-` methods ignored by assignment syntax,
+direct bracket calls on language objects, matrix replacement with a wrong-length or NULL value,
+data-frame subscripts tagged `x`, and `deparse()` omitting one-dimensional dimnames. Regenerate the
+candidate audit captures for independent review. Keep the Formula holdout sealed.
+
+## Profile 0.546.0
+
+[Native pipe substitution](docs/compatibility-contract.md#native-pipe-substitution-in-profile-05460)
+moves `|>` expansion into normalization. Earlier evaluation forced unused arguments and rejected
+named and extraction placeholders. Keep the concrete token stream for source tools. Use the parser's
+token identities to distinguish bare underscores from quoted names. The evaluator still accepts
+directly supplied pipe ASTs. Invalid source pipes now fail during parsing with NRP1001.
+
+Continue reviewing language syntax and replacement paths, especially the pairlist and named
+subscript cases in the evaluator. Reconcile the limitation mapping when an explicit guard changes
+and regenerate the two M0 captures on the candidate for independent review. Keep the Formula holdout
+sealed.
+
+## Profile 0.545.0
+
+[Real power rounding](docs/compatibility-contract.md#real-power-rounding-in-profile-05450) fixes the
+remaining repeatable `tests/trig01.R` difference in unchanged numDeriv. The earlier trace observed
+only Wasm calls. Cubes and fourth powers bypassed the kernel even for large bases. Compare
+`x^3 - x*x*x` for `x <- 100.001 - 300` and signed inputs near 11. Preserve the successive products
+below magnitude 11 and use the session power kernel for larger magnitudes.
+
+The Linux diagnostic rerun matched 8/11 observations. The Hessian sine discrepancy persists and the
+other two outputs include nonrepeatable timings. Keep the raw observations and package tier intact.
+The [Linux reference capture](docs/completion.md#linux-reference-and-datasets) checks 2,699 exports,
+five parsed heads and 108 public objects across 91 topics. Regenerate the log on the exact candidate
+before independent review. M0/reference and M0/data remain open pending admission.
+
+The [limitation inventory](docs/completion.md#limitation-inventory) now includes Worker errors,
+helper calls, syntax markers and other diagnostics. All 475 locations have proposed destinations and
+review questions. Use `node scripts/completion.mjs capture-limits` to reconcile them against the
+current source. Mapping evidence awaits independent review. Continue with the contract review,
+platform-dependent output and RFC 0007 deviation handling. Keep the Formula holdout sealed.
+
+## Profile 0.544.0
+
+[Logarithmic axes and SVG clipping](docs/compatibility-contract.md#logarithmic-axes-and-svg-clipping-in-profile-05440)
+cover default file axes, explicit ticks, logarithmic windows and recorded axis state. Keep tick
+values in data units until drawing. The SVG renderer applies clipping only to data layers from
+`plot.default()`, `points()` and `lines()`. More primitives, non-SVG clipping, layout changes during
+replay and cross-device fidelity remain open. Use the integration geometry checks and the live
+oracle cases together.
+
+The unchanged development corpus run matched 10/10 abind observations and 7/11 numDeriv
+observations. The
+[Linux diagnostic](compatibility/package-check-evidence/numDeriv-linux-0.544.0.json) isolates the
+repeatable Hessian difference to one scalar sine input. Replay the direct comparison with
+`python3 scripts/elementary/verify-linux-sine.py` after building with the pinned Rscript and Linux
+MPFR available. The raw package comparison still fails. No tier change was made.
+
+Next reduce `tests/trig01.R` using black-box values. All 96 distinct scalar Wasm calls observed
+there matched the Linux oracle on identical arguments. Investigate arithmetic, aggregation and
+complex operations before classifying the remaining difference. Keep nonrepeatable timing output
+separate and the Formula holdout sealed.
+
+## Profile 0.543.0
+
+[Polynomial roots and gamma derivatives](docs/compatibility-contract.md#polynomial-roots-and-gamma-derivatives-in-profile-05430)
+cover exact repeated factors, stable quadratic roots, primitive Math dispatch and positive overflow
+boundaries. The old R recurrence hit NRL4001 on `sum(digamma(1:10000))`. The shared gamma primitive
+now runs a bounded scalar recurrence per element. Keep the default limits. For `polyroot()`,
+preserve the exact division check before splitting repeated factors. Further work includes
+high-degree convergence, root ordering, and tightly clustered roots without an exact common factor.
+
+Continue with logarithmic graphics axes, clipping and replay, then the pinned development corpus.
+Keep the Formula holdout sealed.
+
+## Profile 0.542.0
+
+[Rank tests, tables and linear models](docs/compatibility-contract.md#rank-tests-tables-and-linear-models-in-profile-05420)
+cover the default rank-test transitions, degenerate margins and selected likelihood boundaries. The
+old permutation matrix exhausted the step limit at eight observations and Kendall convolution at 25.
+Keep the resource guards. The private distribution kernel in `cor-test.ts` now counts permutations
+and the R closure chooses tails. Use `scripts/r-spearman-oracle.R` with the pinned oracle to
+reproduce the approximation fit. Extreme Kendall tails differ at roundoff scale.
+
+Continue with repeated polynomial roots, gamma derivatives and logarithmic graphics axes. Track
+large tied rank samples, empty GLMs, model extraction and additional offset and weight combinations.
+Keep the package corpus partitions separate and the Formula holdout sealed.
+
+## Profile 0.541.0
+
+[Row labels and nested display](docs/compatibility-contract.md#row-labels-and-nested-display-in-profile-05410)
+cover automatic and explicit integer labels, grouped structure output and merge metadata. Keep
+`.row_names_info()`, attribute access, matrix labels, identity and serialization aligned. Inspect
+`packages/runtime/src/values.ts` and `packages/runtime/src/subset.ts` when adding frame operations.
+Width-sensitive formatting and further factor alignment remain open. Continue with rank tests and
+degenerate table summaries, then weighted likelihoods and numerical edge cases.
 
 ## Profile 0.540.0
 

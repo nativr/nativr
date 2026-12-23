@@ -184,12 +184,49 @@ describe("Tree-sitter normalization", () => {
     });
   });
 
-  it("retains parsed-but-unsupported syntax as owned AST nodes", () => {
-    expect(parser.parse("x[1]").ast.body[0]?.kind).toBe("SubsetExpression");
-    expect(parser.parse("x |> mean()").ast.body[0]).toMatchObject({
-      kind: "PipeExpression",
-      operator: "|>",
+  it("expands native pipes before evaluation while retaining the concrete tokens", () => {
+    const parsed = parser.parse("x |> mean()");
+    expect(parsed.ast.body[0]).toMatchObject({
+      kind: "CallExpression",
+      callee: { name: "mean" },
+      arguments: [{ value: { kind: "Identifier", name: "x" } }],
+      span: { start: { offset: 0 }, end: { offset: 11 } },
     });
+    expect(parsed.ast.parseData?.some((item) => item.terminal && item.text === "|>")).toBe(true);
+    expect(parser.parse("x |> f(a=`_`,b=_)").ast.body[0]).toMatchObject({
+      arguments: [
+        { name: "a", value: { name: "_" } },
+        { name: "b", value: { name: "x" } },
+      ],
+    });
+    expect(parser.parse("x |> _@slot$a[[1]]").ast.body[0]).toMatchObject({
+      kind: "SubsetExpression",
+      operator: "[[",
+      target: { operator: "$", target: { operator: "@", target: { name: "x" } } },
+    });
+  });
+
+  it("diagnoses misplaced native pipe placeholders without losing the next expression", () => {
+    for (const invalid of [
+      "_",
+      "x |> f(_)",
+      "x |> f(y=_,z=_)",
+      "x |> f(y=g(_))",
+      "x |> _()",
+      "x |> _[[_]]",
+      "x |> f()[1]",
+      "x |> (f())",
+      "x |> return()",
+      "x |> `+`(1)",
+    ]) {
+      const parsed = parser.parse(invalid + "; 3L");
+      expect(parsed.diagnostics, invalid).toMatchObject([{ code: "NRP1001", severity: "error" }]);
+      expect(parsed.ast.body, invalid).toMatchObject([{ kind: "IntegerLiteral", value: 3 }]);
+    }
+  });
+
+  it("retains parsed subset, magrittr and formula syntax as owned AST nodes", () => {
+    expect(parser.parse("x[1]").ast.body[0]?.kind).toBe("SubsetExpression");
     expect(parser.parse("x %>% mean()").ast.body[0]).toMatchObject({
       kind: "PipeExpression",
       operator: "%>%",

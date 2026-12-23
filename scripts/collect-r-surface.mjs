@@ -7,14 +7,23 @@ import { fileURLToPath } from "node:url";
 import { format } from "prettier";
 
 import prettierOptions from "../prettier.config.mjs";
+import { referenceObservations } from "./lib/reference-audit.mjs";
 import { run } from "./lib/commands.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const oraclePath = path.join(root, "scripts", "r-surface-oracle.R");
 const outputPath = path.join(root, "compatibility", "gnu-r", "surface.json");
 const mode = process.argv[2];
-if (process.argv.length > 3 || ![undefined, "--linux", "--check-linux"].includes(mode))
-  throw new Error("Expected --linux or --check-linux");
+if (
+  process.argv.length > 3 ||
+  ![undefined, "--linux", "--check-linux", "--capture-linux"].includes(mode)
+)
+  throw new Error("Expected --linux, --check-linux or --capture-linux");
+const capture = mode === "--capture-linux";
+const loadCompletion = capture
+  ? (await import("./lib/completion-inputs.mjs")).loadCompletion
+  : undefined;
+const before = capture ? (await loadCompletion(root)).candidate : undefined;
 const datasets = [];
 const syntax = [];
 const result = await run(
@@ -101,7 +110,7 @@ const rendered = await format(JSON.stringify(report), {
   ...prettierOptions,
   filepath: destination,
 });
-if (mode === "--check-linux") {
+if (mode === "--check-linux" || capture) {
   if (rendered !== (await readFile(destination, "utf8")))
     throw new Error("Linux reference audit drift");
 } else {
@@ -115,7 +124,9 @@ async function compareLinux() {
     !/^x86_64-(pc-)?linux-gnu$/.test(metadata.platform) ||
     baseline.reference.platform !== "x86_64-w64-mingw32" ||
     packages.size !== 7 ||
-    datasets.length !== 108
+    datasets.length !== 108 ||
+    metadata.loadedTopics !== "91" ||
+    metadata.license !== "Part of R 4.6.1"
   )
     throw new Error("Expected pinned Linux R 4.6.1 and Windows baseline");
   const namespaces = baseline.packages.map((previous) => {
@@ -148,9 +159,46 @@ async function compareLinux() {
     datasets,
   };
 }
-console.log(
-  `Collected ${snapshot.packages.reduce((total, entry) => total + entry.exports.length, 0)} exported symbols from ${snapshot.packages.length} GNU R core namespaces.`,
-);
+if (capture) {
+  const glibc = /^glibc (\d+\.\d+)$/.exec(metadata.iconv)?.[1];
+  if (!glibc || result.stderr.trim() || process.env.LC_ALL !== "C")
+    throw new Error("Expected a warning-free Linux glibc oracle run with LC_ALL=C");
+  const { candidate, tasks } = await loadCompletion(root);
+  if (candidate !== before) throw new Error("Completion candidate changed during capture");
+  const live = referenceObservations(snapshot.packages, syntax, datasets);
+  const results = Object.entries(live).map(([id, observations]) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!isDeepStrictEqual(observations, task?.requiredObservations))
+      throw new Error("Live observations disagree with the reconstructed reference for " + id);
+    return {
+      id,
+      result: "passed",
+      failed: 0,
+      skipped: 0,
+      cases: Object.keys(observations),
+      oracle: "4.6.1",
+      platform: "x86_64-linux-gnu",
+      glibc,
+      observations,
+      ...(id === "M0/data" ? { packageLicense: metadata.license } : {}),
+    };
+  });
+  console.log(
+    JSON.stringify(
+      {
+        candidate,
+        command: "LC_ALL=C node scripts/collect-r-surface.mjs --capture-linux",
+        exitCode: 0,
+        results,
+      },
+      null,
+      2,
+    ),
+  );
+} else
+  console.log(
+    `Collected ${snapshot.packages.reduce((total, entry) => total + entry.exports.length, 0)} exported symbols from ${snapshot.packages.length} GNU R core namespaces.`,
+  );
 
 function decode(value) {
   return decodeURIComponent(value.replaceAll("+", "%20"));

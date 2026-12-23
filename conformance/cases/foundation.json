@@ -1,5 +1,1996 @@
 [
   {
+    "id": "file-log-two-decades",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);x<-c(1,10,100);plot(x,x,log=\"xy\",xlim=c(1,100),xaxs=\"i\",yaxs=\"i\",ann=FALSE);out<-paste(round(c(par(\"usr\"),par(\"xaxp\"),axTicks(1),axis(3),axis(4)),8));dev.off();out",
+    "expected": [
+      "0",
+      "2",
+      "0",
+      "2",
+      "1",
+      "100",
+      "3",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-three-decades",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);x<-c(1,10,100);plot(x,x,log=\"xy\",xlim=c(.1,100),xaxs=\"i\",yaxs=\"i\",ann=FALSE);out<-paste(round(c(par(\"usr\"),par(\"xaxp\"),axTicks(1),axis(3),axis(4)),8));dev.off();out",
+    "expected": [
+      "-1",
+      "2",
+      "0",
+      "2",
+      "0.1",
+      "100",
+      "2",
+      "0.1",
+      "0.5",
+      "1",
+      "5",
+      "10",
+      "50",
+      "100",
+      "0.1",
+      "0.5",
+      "1",
+      "5",
+      "10",
+      "50",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-reversed",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);x<-c(1,10,100);plot(x,x,log=\"xy\",xlim=c(100,1),xaxs=\"i\",yaxs=\"i\",ann=FALSE);out<-paste(round(c(par(\"usr\"),par(\"xaxp\"),axTicks(1),axis(3),axis(4)),8));dev.off();out",
+    "expected": [
+      "2",
+      "0",
+      "0",
+      "2",
+      "100",
+      "1",
+      "3",
+      "100",
+      "50",
+      "20",
+      "10",
+      "5",
+      "2",
+      "1",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-short",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);x<-c(1,10,100);plot(x,x,log=\"xy\",xlim=c(10,15),xaxs=\"i\",yaxs=\"i\",ann=FALSE);out<-paste(round(c(par(\"usr\"),par(\"xaxp\"),axTicks(1),axis(3),axis(4)),8));dev.off();out",
+    "expected": [
+      "1",
+      "1.17609126",
+      "0",
+      "2",
+      "10",
+      "15",
+      "-5",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-wide",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);x<-c(1,10,100);plot(x,x,log=\"xy\",xlim=c(1,1e6),xaxs=\"i\",yaxs=\"i\",ann=FALSE);out<-paste(round(c(par(\"usr\"),par(\"xaxp\"),axTicks(1),axis(3),axis(4)),8));dev.off();out",
+    "expected": [
+      "0",
+      "6",
+      "0",
+      "2",
+      "1",
+      "1e+06",
+      "1",
+      "1",
+      "10",
+      "100",
+      "1000",
+      "10000",
+      "1e+05",
+      "1e+06",
+      "1",
+      "10",
+      "100",
+      "1000",
+      "10000",
+      "1e+05",
+      "1e+06",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-replay-x",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");x<-c(1,10,100);plot(x,x,log=\"x\",xaxs=\"i\",yaxs=\"i\",ann=FALSE);z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);out<-paste(c(par(\"xlog\"),par(\"ylog\"),par(\"usr\"),axis(1),axis(2)));dev.off();out",
+    "expected": [
+      "1",
+      "0",
+      "0",
+      "2",
+      "1",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "20",
+      "40",
+      "60",
+      "80",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-window-x",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();plot.window(c(1,100),c(1,10),log=\"x\",xaxs=\"i\",yaxs=\"i\");out<-paste(c(par(\"xlog\"),par(\"ylog\"),par(\"usr\"),axis(3),axis(4)));dev.off();out",
+    "expected": [
+      "1",
+      "0",
+      "0",
+      "2",
+      "1",
+      "10",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "2",
+      "4",
+      "6",
+      "8",
+      "10"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-replay-y",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");x<-c(1,10,100);plot(x,x,log=\"y\",xaxs=\"i\",yaxs=\"i\",ann=FALSE);z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);out<-paste(c(par(\"xlog\"),par(\"ylog\"),par(\"usr\"),axis(1),axis(2)));dev.off();out",
+    "expected": [
+      "0",
+      "1",
+      "1",
+      "100",
+      "0",
+      "2",
+      "20",
+      "40",
+      "60",
+      "80",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-window-y",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();plot.window(c(1,100),c(1,10),log=\"y\",xaxs=\"i\",yaxs=\"i\");out<-paste(c(par(\"xlog\"),par(\"ylog\"),par(\"usr\"),axis(3),axis(4)));dev.off();out",
+    "expected": [
+      "0",
+      "1",
+      "1",
+      "100",
+      "0",
+      "1",
+      "20",
+      "40",
+      "60",
+      "80",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-replay-xy",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");x<-c(1,10,100);plot(x,x,log=\"xy\",xaxs=\"i\",yaxs=\"i\",ann=FALSE);z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);out<-paste(c(par(\"xlog\"),par(\"ylog\"),par(\"usr\"),axis(1),axis(2)));dev.off();out",
+    "expected": [
+      "1",
+      "1",
+      "0",
+      "2",
+      "0",
+      "2",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-window-xy",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();plot.window(c(1,100),c(1,10),log=\"xy\",xaxs=\"i\",yaxs=\"i\");out<-paste(c(par(\"xlog\"),par(\"ylog\"),par(\"usr\"),axis(3),axis(4)));dev.off();out",
+    "expected": [
+      "1",
+      "1",
+      "0",
+      "2",
+      "0",
+      "1",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-manual",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);x<-c(1,10,100);plot(x,x,log=\"xy\",axes=FALSE);out<-paste(axis(1,at=c(1000,100,10,1,.1,0,-1),labels=FALSE));dev.off();out",
+    "expected": ["-1", "0", "0.1", "1", "10", "100", "1000"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-regular",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();plot.window(c(1,100),c(1,10),log=\"xy\");out<-paste(round(c(par(\"usr\"),axis(1),axis(2)),8));dev.off();out",
+    "expected": [
+      "-0.08",
+      "2.08",
+      "-0.04",
+      "1.04",
+      "1",
+      "2",
+      "5",
+      "10",
+      "20",
+      "50",
+      "100",
+      "1",
+      "2",
+      "5",
+      "10"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "file-log-negative",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();out<-tryCatch(plot.window(c(-1,100),c(1,10),log=\"xy\"),error=conditionMessage);dev.off();out",
+    "expected": "Logarithmic axis must have positive limits",
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "svg-log-clip-default",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");plot(c(1,100),c(1,100),type=\"n\",log=\"xy\",xaxs=\"i\",yaxs=\"i\",ann=FALSE,axes=FALSE); lines(c(.5,200),c(10,10),col=\"red\");z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);dev.off();vapply(c(f,g),function(p)paste(any(grepl(\"clip-path=\",readLines(p),fixed=TRUE))),character(1))",
+    "expected": ["TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "svg-log-clip-inside",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");plot(c(1,100),c(1,100),type=\"n\",log=\"xy\",xaxs=\"i\",yaxs=\"i\",ann=FALSE,axes=FALSE);clip(2,50,2,50); lines(c(.5,200),c(10,10),col=\"red\");z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);dev.off();vapply(c(f,g),function(p)paste(any(grepl(\"clip-path=\",readLines(p),fixed=TRUE))),character(1))",
+    "expected": ["TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "svg-log-clip-outside",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");plot(c(1,100),c(1,100),type=\"n\",log=\"xy\",xaxs=\"i\",yaxs=\"i\",ann=FALSE,axes=FALSE);par(xpd=TRUE); lines(c(.5,200),c(10,10),col=\"red\");z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);dev.off();vapply(c(f,g),function(p)paste(any(grepl(\"clip-path=\",readLines(p),fixed=TRUE))),character(1))",
+    "expected": ["FALSE", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "svg-log-clip-manual",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);dev.control(\"enable\");plot(c(1,100),c(1,100),type=\"n\",log=\"xy\",xaxs=\"i\",yaxs=\"i\",ann=FALSE,axes=FALSE);clip(2,50,2,50); lines(c(1,100),c(10,10),col=\"red\");z<-recordPlot();dev.off();g<-tempfile(fileext=\".svg\");svg(g,width=6,height=4);replayPlot(z);dev.off();vapply(c(f,g),function(p)paste(any(grepl(\"clip-path=\",readLines(p),fixed=TRUE))),character(1))",
+    "expected": ["TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "log-window-zero-left",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();w<-character();withCallingHandlers(plot.window(c(0,10),c(1,10),log=\"xy\",xaxs=\"i\",yaxs=\"i\"),warning=function(e){w<<-conditionMessage(e);invokeRestart(\"muffleWarning\")});out<-c(w,paste(round(par(\"usr\"),8)),paste(round(log10(axis(1)),6)));dev.off();out",
+    "expected": [
+      "nonfinite axis=1 limits [GScale(-inf,1,..); log=TRUE] -- corrected now",
+      "-320",
+      "1",
+      "0",
+      "1",
+      "-307",
+      "-246",
+      "-185",
+      "-124",
+      "-63",
+      "-2"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "log-window-zero-right",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();w<-character();withCallingHandlers(plot.window(c(10,0),c(1,10),log=\"xy\",xaxs=\"i\",yaxs=\"i\"),warning=function(e){w<<-conditionMessage(e);invokeRestart(\"muffleWarning\")});out<-c(w,paste(round(par(\"usr\"),8)),paste(round(log10(axis(1)),6)));dev.off();out",
+    "expected": [
+      "nonfinite axis=1 limits [GScale(1,-inf,..); log=TRUE] -- corrected now",
+      "1",
+      "-320",
+      "0",
+      "1",
+      "-307",
+      "-246",
+      "-185",
+      "-124",
+      "-63",
+      "-2"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "log-window-zero-bottom",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();w<-character();withCallingHandlers(plot.window(c(1,10),c(0,100),log=\"xy\",xaxs=\"r\",yaxs=\"r\"),warning=function(e){w<<-conditionMessage(e);invokeRestart(\"muffleWarning\")});out<-c(w,paste(round(par(\"usr\"),8)),paste(round(log10(axis(2)),6)));dev.off();out",
+    "expected": [
+      "nonfinite axis=2 limits [GScale(-inf,2,..); log=TRUE] -- corrected now",
+      "-0.04",
+      "1.04",
+      "-307.64833419",
+      "14.88",
+      "-307",
+      "-243",
+      "-179",
+      "-115",
+      "-51",
+      "13"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "log-window-zero-pair",
+    "code": "f<-tempfile(fileext=\".svg\");svg(f,width=6,height=4);plot.new();w<-character();withCallingHandlers(plot.window(c(0,0),c(1,10),log=\"xy\",xaxs=\"i\",yaxs=\"i\"),warning=function(e){w<<-conditionMessage(e);invokeRestart(\"muffleWarning\")});out<-c(w,paste(round(par(\"usr\"),8)),paste(round(log10(axis(1)),6)));dev.off();out",
+    "expected": [
+      "nonfinite axis=1 limits [GScale(-inf,-inf,..); log=TRUE] -- corrected now",
+      "-307.64833419",
+      "-192",
+      "0",
+      "1",
+      "-307",
+      "-284",
+      "-261",
+      "-238",
+      "-215",
+      "-192"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "log-ticks-interior-decades",
+    "code": "unlist(lapply(list(c(-2.1,14.4),c(1.4,14.7),c(0,9),c(0,13),c(-320,1)),function(u)paste(round(log10(grDevices::axisTicks(u,TRUE)),6))))",
+    "expected": [
+      "-2",
+      "1",
+      "4",
+      "7",
+      "10",
+      "13",
+      "2",
+      "4",
+      "6",
+      "8",
+      "10",
+      "12",
+      "14",
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "0",
+      "2",
+      "4",
+      "6",
+      "8",
+      "10",
+      "12",
+      "-307",
+      "-246",
+      "-185",
+      "-124",
+      "-63",
+      "-2"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-triple",
+    "code": "z<-c(-1,3,-3,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "3", "1", "1", "1", "0", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-quartic",
+    "code": "z<-c(1,-4,6,-4,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "4", "1", "1", "1", "1", "0", "0", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-two-repeated",
+    "code": "z<-c(4,-12,13,-6,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "4", "1", "1", "2", "2", "0", "0", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-mixed",
+    "code": "z<-c(-2,5,-4,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "3", "1", "1", "2", "0", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-imaginary",
+    "code": "z<-c(1,0,2,0,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "4", "0", "0", "0", "0", "-1", "-1", "1", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-repeated-complex",
+    "code": "z<-c(2-2i,6i,-3-3i,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "3", "1", "1", "1", "1", "1", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-zero-multiple",
+    "code": "z<-c(0,0,-1,3,-3,1,0,0); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "5", "0", "0", "1", "1", "1", "0", "0", "0", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-separated",
+    "code": "z<-c(-6,11,-6,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": ["complex", "3", "1", "2", "3", "0", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-eighth",
+    "code": "z<-c(1,-8,28,-56,70,-56,28,-8,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": [
+      "complex",
+      "8",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-symmetric",
+    "code": "z<-c(1,0,0,0,1); r<-polyroot(z);c(typeof(r),as.character(length(r)),as.character(round(sort(Re(r)),5)),as.character(round(sort(Im(r)),5)))",
+    "expected": [
+      "complex",
+      "4",
+      "-0.70711",
+      "-0.70711",
+      "0.70711",
+      "0.70711",
+      "-0.70711",
+      "-0.70711",
+      "0.70711",
+      "0.70711"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-big",
+    "code": "r<-polyroot(c(1,-1e200,1)); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "1e-200", "1e+200", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-small",
+    "code": "r<-polyroot(c(1e-200,1,1e-200)); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "-1e-200", "-1e+200", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-cancellation",
+    "code": "r<-polyroot(c(1,1e16,1)); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "-1e-16", "-1e+16", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-complex",
+    "code": "r<-polyroot(c(1+1i,2i,1)); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "-0.3435607497", "0.3435607497", "0.4553466902", "-2.45534669"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-factor",
+    "code": "r<-polyroot(factor(c(\"a\",\"b\"))); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "-0.5", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-matrix",
+    "code": "r<-polyroot(matrix(1:2,1)); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "-0.5", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-named",
+    "code": "r<-polyroot(c(a=1,b=2)); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "-0.5", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-logical",
+    "code": "r<-polyroot(c(TRUE,FALSE,TRUE)); c(paste(is.null(names(r))),sprintf(\"%.10g\",Re(r)),sprintf(\"%.10g\",Im(r)+0))",
+    "expected": ["TRUE", "0", "-0", "1", "-1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-constants",
+    "code": "vapply(list(numeric(),NA_real_,Inf,c(NaN,0,0),0L,c(0,0,0),1i),function(x)paste(identical(polyroot(x),complex())),character(1))",
+    "expected": ["TRUE", "TRUE", "TRUE", "TRUE", "TRUE", "TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-diagnostics",
+    "code": "vapply(list(NULL,list(),raw(1),\"1\",c(1,NA),c(Inf,1),c(0,NA,0),c(1,Inf)),function(x)tryCatch(paste(polyroot(x)),error=conditionMessage),character(1))",
+    "expected": [
+      "unimplemented type 'NULL' in 'polyroot'\n",
+      "unimplemented type 'list' in 'polyroot'\n",
+      "unimplemented type 'raw' in 'polyroot'\n",
+      "unimplemented type 'character' in 'polyroot'\n",
+      "invalid polynomial coefficient",
+      "invalid polynomial coefficient",
+      "invalid polynomial coefficient",
+      "invalid polynomial coefficient"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-range",
+    "code": "x<-c(-5.25,-.25,.5,1,2,12,100,1e300); y<-suppressWarnings(digamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "4.89204618",
+      "2.91413912",
+      "-1.963510026",
+      "-0.5772156649",
+      "0.4227843351",
+      "2.44266168",
+      "4.600161853",
+      "690.7755279",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-poles",
+    "code": "x<-c(-Inf,-3,-1,0,Inf,NaN,NA_real_); y<-suppressWarnings(digamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "NaN",
+      "NaN",
+      "NaN",
+      "NaN",
+      "Inf",
+      "NaN",
+      "NA",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "TRUE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-overflow",
+    "code": "x<-c(1e-310,1e-305,1e-304,1e-300,1e-154,1e-153,1e-152,-1e-300); y<-suppressWarnings(digamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "NaN",
+      "NaN",
+      "-1e+304",
+      "-1e+300",
+      "-1e+154",
+      "-1e+153",
+      "-1e+152",
+      "1e+300",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-near-poles",
+    "code": "x<-c(-1-1e-12,-1+1e-12,-1e6-.25,-10000000.1); y<-suppressWarnings(digamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "9.999312366e+11",
+      "-9.999946265e+11",
+      "16.95710396",
+      "25.78692376",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-logical",
+    "code": "x<-c(TRUE,NA,FALSE); y<-suppressWarnings(digamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": ["-0.5772156649", "NA", "NaN", "FALSE", "FALSE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-attributes",
+    "code": "x<-structure(matrix(1:4,2),marker=\"kept\");y<-digamma(x);c(typeof(y),names(attributes(y)),attr(y,\"marker\"),paste(dim(y)),sprintf(\"%.10g\",y))",
+    "expected": [
+      "double",
+      "dim",
+      "marker",
+      "kept",
+      "2",
+      "2",
+      "-0.5772156649",
+      "0.4227843351",
+      "0.9227843351",
+      "1.256117668"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-dispatch",
+    "code": "Math.grouped<-function(x,...)paste(.Generic,.Group);digamma.direct<-function(x) \"specific\";c(digamma(structure(1,class=\"grouped\")),digamma(structure(1,class=\"direct\")),typeof(digamma),paste(is.primitive(digamma)),paste(is.null(formals(digamma))))",
+    "expected": ["digamma Math", "specific", "builtin", "TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-diagnostics",
+    "code": "vapply(list(1i,\"x\",NULL,raw(1),list(),factor(1:2)),function(x)tryCatch(paste(digamma(x)),error=conditionMessage),character(1))",
+    "expected": [
+      "unimplemented complex function",
+      "non-numeric argument to mathematical function",
+      "non-numeric argument to mathematical function",
+      "non-numeric argument to mathematical function",
+      "non-numeric argument to mathematical function",
+      "'digamma' not meaningful for factors"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-arguments",
+    "code": "c(tryCatch(digamma(),error=conditionMessage),tryCatch(digamma(y=1),error=conditionMessage),tryCatch(digamma(1,2),error=conditionMessage))",
+    "expected": [
+      "0 arguments passed to 'digamma' which requires 1",
+      "supplied argument name 'y' does not match 'x'",
+      "2 arguments passed to 'digamma' which requires 1"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-vector",
+    "code": "s<-digamma(1:10000);c(paste(length(s)),sprintf(\"%.10g\",c(s[1],s[10000],sum(s))))",
+    "expected": ["10000", "-0.5772156649", "9.210290371", "82103.90371"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-warnings",
+    "code": "vapply(list(0,-1,-Inf,Inf,NaN,1e-310,-1e-310),function(x)tryCatch(paste(is.nan(digamma(x))),warning=conditionMessage),character(1))",
+    "expected": [
+      "NaNs produced",
+      "NaNs produced",
+      "NaNs produced",
+      "FALSE",
+      "TRUE",
+      "NaNs produced",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-range",
+    "code": "x<-c(-5.25,-.25,.5,1,2,12,100,1e300); y<-suppressWarnings(trigamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "19.56572957",
+      "18.54187965",
+      "4.934802201",
+      "1.644934067",
+      "0.6449340668",
+      "0.08690187287",
+      "0.01005016666",
+      "1e-300",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-poles",
+    "code": "x<-c(-Inf,-3,-1,0,Inf,NaN,NA_real_); y<-suppressWarnings(trigamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "Inf",
+      "Inf",
+      "Inf",
+      "Inf",
+      "0",
+      "NaN",
+      "NA",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "TRUE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-overflow",
+    "code": "x<-c(1e-310,1e-305,1e-304,1e-300,1e-154,1e-153,1e-152,-1e-300); y<-suppressWarnings(trigamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "NaN",
+      "NaN",
+      "NaN",
+      "NaN",
+      "NaN",
+      "NaN",
+      "1e+304",
+      "Inf",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-near-poles",
+    "code": "x<-c(-1-1e-12,-1+1e-12,-1e6-.25,-10000000.1); y<-suppressWarnings(trigamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": [
+      "9.998624779e+23",
+      "9.999892529e+23",
+      "19.73920781",
+      "103.3558402",
+      "FALSE",
+      "FALSE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-logical",
+    "code": "x<-c(TRUE,NA,FALSE); y<-suppressWarnings(trigamma(x));c(sprintf(\"%.10g\",y),paste(is.nan(y)))",
+    "expected": ["1.644934067", "NA", "Inf", "FALSE", "FALSE", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-attributes",
+    "code": "x<-structure(matrix(1:4,2),marker=\"kept\");y<-trigamma(x);c(typeof(y),names(attributes(y)),attr(y,\"marker\"),paste(dim(y)),sprintf(\"%.10g\",y))",
+    "expected": [
+      "double",
+      "dim",
+      "marker",
+      "kept",
+      "2",
+      "2",
+      "1.644934067",
+      "0.6449340668",
+      "0.3949340668",
+      "0.2838229557"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-dispatch",
+    "code": "Math.grouped<-function(x,...)paste(.Generic,.Group);trigamma.direct<-function(x) \"specific\";c(trigamma(structure(1,class=\"grouped\")),trigamma(structure(1,class=\"direct\")),typeof(trigamma),paste(is.primitive(trigamma)),paste(is.null(formals(trigamma))))",
+    "expected": ["trigamma Math", "specific", "builtin", "TRUE", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-diagnostics",
+    "code": "vapply(list(1i,\"x\",NULL,raw(1),list(),factor(1:2)),function(x)tryCatch(paste(trigamma(x)),error=conditionMessage),character(1))",
+    "expected": [
+      "unimplemented complex function",
+      "non-numeric argument to mathematical function",
+      "non-numeric argument to mathematical function",
+      "non-numeric argument to mathematical function",
+      "non-numeric argument to mathematical function",
+      "'trigamma' not meaningful for factors"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-arguments",
+    "code": "c(tryCatch(trigamma(),error=conditionMessage),tryCatch(trigamma(y=1),error=conditionMessage),tryCatch(trigamma(1,2),error=conditionMessage))",
+    "expected": [
+      "0 arguments passed to 'trigamma' which requires 1",
+      "supplied argument name 'y' does not match 'x'",
+      "2 arguments passed to 'trigamma' which requires 1"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-vector",
+    "code": "s<-trigamma(1:10000);c(paste(length(s)),sprintf(\"%.10g\",c(s[1],s[10000],sum(s))))",
+    "expected": ["10000", "1.644934067", "0.0001000050002", "10.78755604"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-warnings",
+    "code": "vapply(list(0,-1,-Inf,Inf,NaN,1e-310,-1e-310),function(x)tryCatch(paste(is.nan(trigamma(x))),warning=conditionMessage),character(1))",
+    "expected": ["FALSE", "FALSE", "FALSE", "FALSE", "TRUE", "NaNs produced", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-signed-linear",
+    "code": "unlist(lapply(list(c(1,2),c(-1,2),c(1,-2),c(-1,-2)),function(z){r<-polyroot(z);paste(Re(r),1/Im(r))}))",
+    "expected": ["-0.5 Inf", "0.5 -Inf", "0.5 Inf", "-0.5 -Inf"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-close-distinct",
+    "code": "z<-c(1,-2.00000001,1); r<-polyroot(z);c(as.character(round(sort(Re(r)),7)),paste(diff(sort(Re(r)))>1e-4))",
+    "expected": ["0.9999", "1.0001", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "polyroot-coefficient-scales",
+    "code": "unlist(lapply(c(1e200,1e-200),function(k){r<-polyroot(k*c(1,-2,1));c(paste(round(Re(r),10)),paste(max(abs(Im(r)))<1e-12))}))",
+    "expected": ["1", "1", "TRUE", "1", "1", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "digamma-overflow-boundary",
+    "code": "z<-suppressWarnings(digamma(c(5.3175426795890791e-305,5.3175426795890801e-305)));c(paste(is.nan(z)),sprintf(\"%.8g\",z))",
+    "expected": ["TRUE", "FALSE", "NaN", "-1.8805679e+304"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "trigamma-overflow-boundary",
+    "code": "z<-suppressWarnings(trigamma(c(7.2921482977165781e-153,7.2921482977165791e-153)));c(paste(is.nan(z)),sprintf(\"%.8g\",z))",
+    "expected": ["TRUE", "FALSE", "NaN", "1.8805679e+304"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "gamma-shared-arguments",
+    "code": "c(tryCatch(gamma(),error=conditionMessage),tryCatch(gamma(y=1),error=conditionMessage),tryCatch(gamma(1,2),error=conditionMessage),tryCatch(gamma(factor(1:2)),error=conditionMessage))",
+    "expected": [
+      "0 arguments passed to 'gamma' which requires 1",
+      "supplied argument name 'y' does not match 'x'",
+      "2 arguments passed to 'gamma' which requires 1",
+      "'gamma' not meaningful for factors"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-8",
+    "code": "x<-1:8; y<-c(x[-1],1); z<-cor.test(x,y,method=\"spearman\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["S", "56", "0.3333333333", "0.4278769841"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-9",
+    "code": "x<-1:9; y<-c(x[-1],1); z<-cor.test(x,y,method=\"spearman\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["S", "72", "0.4", "0.2911926808"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-10",
+    "code": "x<-1:10; y<-c(x[-1],1); z<-cor.test(x,y,method=\"spearman\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["S", "90", "0.4545454545", "0.1909320193"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-15",
+    "code": "x<-1:15; y<-c(x[-1],1); z<-cor.test(x,y,method=\"spearman\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["S", "210", "0.625", "0.01485973623"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-25",
+    "code": "x<-1:25; y<-c(x[-1],1); z<-cor.test(x,y,method=\"spearman\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["S", "600", "0.7692307692", "1.192127364e-05"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-1290",
+    "code": "x<-1:1290; y<-(x*37)%%length(x); z<-cor.test(x,y,method=\"spearman\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["S", "348507690", "0.02591973194", "0.3522188779"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-1291",
+    "code": "x<-1:1291; y<-(x*37)%%length(x); z<-cor.test(x,y,method=\"spearman\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["S", "349228410", "0.02617179063", "0.3474149475"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-infinite",
+    "code": "x<-c(Inf,Inf,1,-Inf);y<-1:4;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"spearman\",alternative=a,exact=FALSE,continuity=TRUE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": [
+      "S",
+      "double",
+      "19.486833",
+      "-0.948683298",
+      "0.114234865",
+      "S",
+      "double",
+      "19.486833",
+      "-0.948683298",
+      "0.885765135"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-constant",
+    "code": "x<-rep(1,4);y<-1:4;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"spearman\",alternative=a,exact=FALSE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": ["S", "logical", "NA", "NA", "NA", "S", "logical", "NA", "NA", "NA"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-pair",
+    "code": "x<-1:2;y<-1:2;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"spearman\",alternative=a,exact=FALSE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(round(z$statistic,12),z$estimate,z$p.value)))}))",
+    "expected": ["S", "double", "0", "1", "NaN", "S", "double", "0", "1", "NaN"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-perfect",
+    "code": "x<-1:20;y<-1:20;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"spearman\",alternative=a,exact=TRUE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": ["S", "double", "0", "1", "1", "S", "double", "0", "1", "2.98817808e-06"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-tails",
+    "code": "x<-1:11;y<-c(6,2,4,3,1,9,11,5,7,10,8);unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"spearman\",alternative=a,conf.level=stop(\"ignored\"))); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": [
+      "S",
+      "double",
+      "90",
+      "0.590909091",
+      "0.971910567",
+      "S",
+      "double",
+      "90",
+      "0.590909091",
+      "0.0303641267"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-spearman-negative",
+    "code": "x<-1:9;y<-c(6,2,9,7,8,3,1,4,5);unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"spearman\",alternative=a,exact=TRUE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": [
+      "S",
+      "double",
+      "156",
+      "-0.3",
+      "0.218311839",
+      "S",
+      "double",
+      "156",
+      "-0.3",
+      "0.794959766"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-25",
+    "code": "x<-1:25; y<-c(x[-1],1); z<-cor.test(x,y,method=\"kendall\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,abs(round(z$p.value,14)))))",
+    "expected": ["T", "276", "0.84", "2.46e-12"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-49",
+    "code": "x<-1:49; y<-c(x[-1],1); z<-cor.test(x,y,method=\"kendall\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,abs(round(z$p.value,14)))))",
+    "expected": ["T", "1128", "0.9183673469", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-50",
+    "code": "x<-1:50; y<-c(x[-1],1); z<-cor.test(x,y,method=\"kendall\"); c(names(z$statistic),sprintf(\"%.10g\",c(z$statistic,z$estimate,z$p.value)))",
+    "expected": ["z", "9.427194705", "0.92", "4.212031765e-21"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-infinite",
+    "code": "x<-c(Inf,Inf,1,-Inf);y<-1:4;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"kendall\",alternative=a,exact=FALSE,continuity=TRUE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": [
+      "z",
+      "double",
+      "-1.44463024",
+      "-0.912870929",
+      "0.0742808874",
+      "z",
+      "double",
+      "-1.44463024",
+      "-0.912870929",
+      "0.925719113"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-constant",
+    "code": "x<-rep(1,4);y<-1:4;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"kendall\",alternative=a,exact=FALSE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": ["T", "logical", "NA", "NA", "NA", "T", "logical", "NA", "NA", "NA"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-pair",
+    "code": "x<-1:2;y<-1:2;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"kendall\",alternative=a,exact=FALSE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": ["z", "double", "NaN", "1", "NaN", "z", "double", "NaN", "1", "NaN"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-perfect",
+    "code": "x<-1:20;y<-1:20;unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"kendall\",alternative=a,exact=TRUE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,abs(round(z$p.value,14)))))}))",
+    "expected": ["T", "double", "190", "1", "1", "T", "double", "190", "1", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-tails",
+    "code": "x<-1:11;y<-c(6,2,4,3,1,9,11,5,7,10,8);unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"kendall\",alternative=a,conf.level=stop(\"ignored\"))); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": [
+      "T",
+      "double",
+      "38",
+      "0.381818182",
+      "0.956719376",
+      "T",
+      "double",
+      "38",
+      "0.381818182",
+      "0.0604854848"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-kendall-negative",
+    "code": "x<-1:9;y<-c(6,2,9,7,8,3,1,4,5);unlist(lapply(c(\"less\",\"greater\"),function(a){z<-suppressWarnings(cor.test(x,y,method=\"kendall\",alternative=a,exact=TRUE)); c(names(z$statistic),typeof(z$statistic),sprintf(\"%.9g\",c(z$statistic,z$estimate,z$p.value)))}))",
+    "expected": [
+      "T",
+      "double",
+      "15",
+      "-0.166666667",
+      "0.30610119",
+      "T",
+      "double",
+      "15",
+      "-0.166666667",
+      "0.761645723"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "summary-table-zero",
+    "code": "z<-summary(as.table(matrix(0L,2,2))); c(names(z),typeof(z$n.cases),paste(unlist(z)))",
+    "expected": [
+      "n.vars",
+      "n.cases",
+      "statistic",
+      "parameter",
+      "approx.ok",
+      "p.value",
+      "call",
+      "integer",
+      "2",
+      "0",
+      "NaN",
+      "1",
+      "NA",
+      "NaN"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "summary-table-margin",
+    "code": "z<-summary(as.table(matrix(c(0,0,2,3),2))); c(names(z),typeof(z$n.cases),paste(unlist(z)))",
+    "expected": [
+      "n.vars",
+      "n.cases",
+      "statistic",
+      "parameter",
+      "approx.ok",
+      "p.value",
+      "call",
+      "double",
+      "2",
+      "5",
+      "NaN",
+      "1",
+      "0",
+      "NaN"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "summary-table-one",
+    "code": "z<-summary(as.table(matrix(1:3,1))); c(names(z),typeof(z$n.cases),paste(unlist(z)))",
+    "expected": [
+      "n.vars",
+      "n.cases",
+      "statistic",
+      "parameter",
+      "approx.ok",
+      "p.value",
+      "call",
+      "integer",
+      "2",
+      "6",
+      "0",
+      "0",
+      "0",
+      "1"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "summary-table-missing",
+    "code": "z<-summary(as.table(matrix(NA_integer_,2,2))); c(names(z),typeof(z$n.cases),paste(unlist(z)))",
+    "expected": [
+      "n.vars",
+      "n.cases",
+      "statistic",
+      "parameter",
+      "approx.ok",
+      "p.value",
+      "call",
+      "integer",
+      "2",
+      "NA",
+      "NA",
+      "1",
+      "NA",
+      "NA"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "summary-table-empty",
+    "code": "z<-summary(as.table(array(integer(),c(0,3)))); c(names(z),typeof(z$n.cases),paste(unlist(z)))",
+    "expected": [
+      "n.vars",
+      "n.cases",
+      "statistic",
+      "parameter",
+      "approx.ok",
+      "p.value",
+      "call",
+      "integer",
+      "2",
+      "0",
+      "0",
+      "-2",
+      "1",
+      "NaN"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": true
+  },
+  {
+    "id": "summary-table-negative",
+    "code": "z<-summary(as.table(matrix(-1,2,2))); c(names(z),typeof(z$n.cases),paste(unlist(z)))",
+    "expected": [
+      "n.vars",
+      "n.cases",
+      "statistic",
+      "parameter",
+      "approx.ok",
+      "p.value",
+      "call",
+      "double",
+      "2",
+      "-4",
+      "0",
+      "1",
+      "0",
+      "1"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "likelihood-aliased",
+    "code": "x<-1:6;y<-c(1,4,3,6,NA,9);w<-c(1,2,0,3,1,4);m<-lm(y~x+I(2*x),weights=w);v<-logLik(m,REML=TRUE);c(sprintf(\"%.9g\",c(v,logLik(m),AIC(m))),as.character(unlist(attributes(v))))",
+    "expected": ["-4.04791476", "-2.50250433", "11.0050087", "4", "2", "3", "logLik"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "likelihood-empty",
+    "code": "x<-1:6;y<-c(1,4,3,6,NA,9);w<-c(1,2,0,3,1,4);m<-lm(y~0,weights=w);v<-logLik(m,REML=TRUE);c(sprintf(\"%.9g\",c(v,logLik(m),AIC(m))),as.character(unlist(attributes(v))))",
+    "expected": ["NA", "-13.5982133", "29.1964266", "4", "4", "1", "logLik"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "likelihood-intercept",
+    "code": "x<-1:6;y<-c(1,4,3,6,NA,9);w<-c(1,2,0,3,1,4);m<-lm(y~1,weights=w);v<-logLik(m,REML=TRUE);c(sprintf(\"%.9g\",c(v,logLik(m),AIC(m))),as.character(unlist(attributes(v))))",
+    "expected": ["-8.50262862", "-9.75609292", "23.5121858", "4", "3", "2", "logLik"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "likelihood-weighted",
+    "code": "x<-1:6;y<-c(1,4,3,6,NA,9);w<-c(1,2,0,3,1,4);m<-lm(y~x,weights=w);v<-logLik(m,REML=TRUE);c(sprintf(\"%.9g\",c(v,logLik(m),AIC(m))),as.character(unlist(attributes(v))))",
+    "expected": ["-4.04791476", "-2.50250433", "11.0050087", "4", "2", "3", "logLik"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "aic-multiple-fits",
+    "code": "x<-1:6;y<-c(1,4,3,6,5,9);a<-lm(y~x);b<-lm(y~1);z<-AIC(a,b,k=3);c(names(z),rownames(z),sprintf(\"%.9g\",unlist(z)))",
+    "expected": ["df", "AIC", "a", "b", "3", "2", "27.0412971", "33.9960251"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "aic-different-observations",
+    "code": "x<-1:5;y<-c(1,3,2,7,8);a<-lm(y~x);b<-lm(y~1,subset=x<5);tryCatch(as.character(AIC(a,b)$df),warning=conditionMessage)",
+    "expected": "models are not all fitted to the same number of observations",
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "likelihood-without-qr",
+    "code": "x<-1:5;y<-c(1,3,2,7,8);m<-lm(y~x,qr=FALSE);v<-logLik(m,REML=TRUE);c(paste(v),as.character(unlist(attributes(v))))",
+    "expected": ["NA", "5", "3", "3", "logLik"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "lm-offset-empty",
+    "code": "y<-1:4;m<-lm(y~0,offset=rep(2,4),x=TRUE,y=TRUE);c(names(m),paste(m$residuals),paste(m$fitted.values),names(m$y),typeof(m$coefficients))",
+    "expected": [
+      "coefficients",
+      "residuals",
+      "fitted.values",
+      "weights",
+      "rank",
+      "df.residual",
+      "offset",
+      "call",
+      "terms",
+      "model",
+      "y",
+      "-1",
+      "0",
+      "1",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "1",
+      "2",
+      "3",
+      "4",
+      "double"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "lm-weighted-df",
+    "code": "x<-1:6;y<-c(1,4,3,6,NA,9);w<-c(1,2,0,3,1,4);m<-lm(y~x,weights=w);c(names(m),paste(m$df.residual))",
+    "expected": [
+      "coefficients",
+      "residuals",
+      "fitted.values",
+      "effects",
+      "weights",
+      "rank",
+      "assign",
+      "qr",
+      "df.residual",
+      "na.action",
+      "xlevels",
+      "call",
+      "terms",
+      "model",
+      "2"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "empty-margin-type",
+    "code": "vapply(list(logical(),integer(),numeric(),complex()),function(x)typeof(margin.table(array(x,c(0,3)),1)),character(1))",
+    "expected": ["integer", "integer", "double", "complex"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "pchisq-propagation",
+    "code": "c(paste(pchisq(c(NA,NaN,1),c(1,1,NaN))),tryCatch(paste(pchisq(1,-1)),warning=conditionMessage))",
+    "expected": ["NA", "NaN", "NaN", "NaNs produced"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
+    "id": "rank-degenerate-warnings",
+    "code": "unlist(lapply(c(\"spearman\",\"kendall\"),function(m)c(tryCatch(cor.test(rep(1,4),1:4,method=m),warning=conditionMessage),tryCatch(cor.test(c(1,2,2,3),1:4,method=m,exact=TRUE),warning=conditionMessage))))",
+    "expected": [
+      "the standard deviation is zero",
+      "cannot compute exact p-value with ties",
+      "the standard deviation is zero",
+      "cannot compute exact p-value with ties"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    },
+    "expectedWarning": false
+  },
+  {
     "id": "row-and-column-dimension-method-fallbacks",
     "code": "dim.extents <- function(x) c(7L,8L); x <- structure(1:2,class='extents'); dims <- c(nrow(x),ncol(x),NROW(x),NCOL(x)); dim.extents <- function(x) NULL; length.extents <- function(x) 9L; c(dims,NROW(x),NCOL(x),is.na(ncol(array(1:4,4))))",
     "expected": [7, 8, 7, 8, 9, 1, 1],
@@ -37967,6 +39958,923 @@
       "state.name (state)",
       "state.region (state)",
       "state.x77 (state)"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "automatic-versus-explicit-row-names",
+    "code": "local({ x <- data.frame(a = 1:3); y <- data.frame(a = 1:3, row.names = 1:3); z <- data.frame(a = 1:3, row.names = letters[1:3]); paste(c(.row_names_info(x, 0L), .row_names_info(y, 0L), .row_names_info(z, 0L), .row_names_info(x), .row_names_info(y), .row_names_info(z), .row_names_info(x, 2L)), collapse=',') })",
+    "expected": "NA,-3,NA,3,a,b,c,-3,3,3,3",
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-name-identity",
+    "code": "local({ x <- data.frame(a = 1:3); y <- data.frame(a = 1:3, row.names = 1:3); as.character(c(identical(x, y), identical(attributes(x), attributes(y)), typeof(attr(x, 'row.names')), typeof(attr(y, 'row.names')), is.null(rownames(as.matrix(x))), is.null(rownames(as.matrix(y))))) })",
+    "expected": ["TRUE", "TRUE", "integer", "integer", "TRUE", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-name-subsets",
+    "code": "local({ x <- data.frame(a=1:3,b=3:1); as.character(c(.row_names_info(x[1:2,]), .row_names_info(x[,1:2]), .row_names_info(x[c(2,2),]), .row_names_info(x[0,]), .row_names_info(x[3:1,]))) })",
+    "expected": ["2", "-3", "2", "0", "3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-name-merge",
+    "code": "local({ x <- data.frame(k=c(1,2,2),v=1:3); y <- data.frame(k=c(2,3),z=1:2); m <- merge(x,y,all=TRUE); as.character(c(names(attributes(m)), typeof(attr(m, 'row.names')), row.names(m), is.null(rownames(as.matrix(m))))) })",
+    "expected": ["names", "row.names", "class", "integer", "1", "2", "3", "4", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-empty-and-short",
+    "code": "local({ f <- function(n) { x <- data.frame(a=seq_len(n)); y <- data.frame(a=seq_len(n),row.names=seq_len(n)); c(paste(.row_names_info(x,0L),collapse=','),paste(.row_names_info(y,0L),collapse=','),.row_names_info(x),.row_names_info(y),identical(x,y)) }; c(f(0),f(1),f(2),f(3)) })",
+    "expected": [
+      "",
+      "",
+      "0",
+      "0",
+      "TRUE",
+      "NA,-1",
+      "1",
+      "-1",
+      "1",
+      "TRUE",
+      "NA,-2",
+      "1,2",
+      "-2",
+      "2",
+      "TRUE",
+      "NA,-3",
+      "NA,3",
+      "-3",
+      "3",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-controls",
+    "code": "local({ x<-data.frame(a=1:3); as.character(c(names(formals(.row_names_info)),typeof(formals(.row_names_info)$type), .row_names_info(x,1.8), .row_names_info(x,'2'),.row_names_info(NULL),is.null(.row_names_info(1:2,0L)),tryCatch(.row_names_info(x,3L),error=conditionMessage),tryCatch(.row_names_info(x,NA_integer_),error=conditionMessage))) })",
+    "expected": [
+      "x",
+      "type",
+      "integer",
+      "-3",
+      "3",
+      "0",
+      "TRUE",
+      "invalid 'type' argument",
+      "invalid 'type' argument"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-replacement",
+    "code": "local({ x<-data.frame(a=1:3); row.names(x)<-3:1; first<-c(typeof(attr(x,'row.names')), .row_names_info(x,0L),rownames(as.matrix(x))); rownames(x)<-1:3; second<-c(.row_names_info(x),rownames(as.matrix(x))); row.names(x)<-NULL; c(first, second,.row_names_info(x), is.null(rownames(as.matrix(x)))) })",
+    "expected": ["integer", "3", "2", "1", "3", "2", "1", "3", "1", "2", "3", "-3", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-serialization",
+    "code": "local({ f<-function(x) { y<-unserialize(serialize(x,NULL)); as.character(c(.row_names_info(y),identical(x,y),is.null(rownames(as.matrix(y))))) }; c(f(data.frame(x=1:3)),f(data.frame(x=1:3,row.names=1:3)),f(data.frame(x=1:3,row.names=3:1)),f(data.frame(x=1:3,row.names=c('1','2','3')))) })",
+    "expected": ["-3", "1", "1", "3", "1", "0", "3", "1", "0", "3", "1", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-explicit-integer-subsets",
+    "code": "local({ x <- data.frame(a=1:4,b=5:8); y<-x[1:3,]; z<-x[3:1,]; c(typeof(attr(y,'row.names')), .row_names_info(y),.row_names_info(y[,1:2]), .row_names_info(z,0L),rownames(as.matrix(y)),.row_names_info(x[TRUE,])) })",
+    "expected": ["integer", "3", "3", "3", "2", "1", "1", "2", "3", "4"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-merge-empty-and-inner",
+    "code": "local({ x<-data.frame(a=1:3,b=2:4); y<-data.frame(a=2:3,c=5:6); m<-merge(x,y); n<-merge(x,y[0,]); c(names(attributes(m)), .row_names_info(m),names(attributes(n)),.row_names_info(n),typeof(attr(n,'row.names'))) })",
+    "expected": [
+      "names",
+      "row.names",
+      "class",
+      "-2",
+      "names",
+      "row.names",
+      "class",
+      "0",
+      "integer"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-replacement-errors",
+    "code": "local({ x<-data.frame(a=1:3); f<-function(n) tryCatch({row.names(x)<-n; 'ok'},error=conditionMessage); c(f(1:2),f(c('a',NA,'b')),suppressWarnings(f(c('a','a','b')))) })",
+    "expected": [
+      "invalid 'row.names' length",
+      "missing values in 'row.names' are not allowed",
+      "duplicate 'row.names' are not allowed"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-inherited-integer",
+    "code": "local({ d<-data.frame(a=1:3,row.names=3:1); x<-data.frame(b=4:6,d); y<-data.frame(list(d=d)); c(typeof(attr(x,'row.names')),row.names(x),typeof(attr(y,'row.names')),row.names(y)) })",
+    "expected": ["integer", "3", "2", "1", "integer", "3", "2", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-double-and-factor",
+    "code": "local({ d<-data.frame(a=1:3,row.names=as.double(1:3)); e<-data.frame(a=1:3,row.names=factor(letters[1:3])); c(typeof(attr(d,'row.names')), row.names(d), typeof(attr(e,'row.names')), row.names(e)) })",
+    "expected": ["character", "1", "2", "3", "character", "a", "b", "c"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "row-info-attr-and-compact",
+    "code": "local({ x <- structure(list(a=1:3),row.names=c(NA_integer_,3L),class='data.frame'); y <- data.frame(a=1:3); as.character(c(.row_names_info(x),identical(x,y),identical(x,unserialize(serialize(x,NULL))),is.null(rownames(as.matrix(unserialize(serialize(x,NULL))))), .row_names_info(unserialize(serialize(x,NULL))))) })",
+    "expected": ["3", "1", "1", "0", "3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-unnamed-and-partially-named",
+    "code": "capture.output(str(list(list(1,2),foo=list(a=NA,b=pi))))",
+    "expected": [
+      "List of 2",
+      " $    :List of 2",
+      "  ..$ : num 1",
+      "  ..$ : num 2",
+      " $ foo:List of 2",
+      "  ..$ a: logi NA",
+      "  ..$ b: num 3.14"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-frame-and-list",
+    "code": "capture.output(str(list(a=1:3, longer=list(flag=TRUE,z=list(a='x',b=1:2)), d=data.frame(x=1:2,y=c('a','b')))))",
+    "expected": [
+      "List of 3",
+      " $ a     : int [1:3] 1 2 3",
+      " $ longer:List of 2",
+      "  ..$ flag: logi TRUE",
+      "  ..$ z   :List of 2",
+      "  .. ..$ a: chr \"x\"",
+      "  .. ..$ b: int [1:2] 1 2",
+      " $ d     :'data.frame':\t2 obs. of  2 variables:",
+      "  ..$ x: int [1:2] 1 2",
+      "  ..$ y: chr [1:2] \"a\" \"b\""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-list-level-limit",
+    "code": "capture.output(str(list(a=list(x=1),z=data.frame(y=1)),max.level=1))",
+    "expected": ["List of 2", " $ a:List of 1", " $ z:'data.frame':\t1 obs. of  1 variable:"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-list-truncation-indentation",
+    "code": "capture.output(str(list(x=list(a=1,b=2),longname=1),list.len=1))",
+    "expected": [
+      "List of 2",
+      " $ x       :List of 2",
+      "  ..$ a: num 1",
+      "  .. [list output truncated]",
+      "  [list output truncated]"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-attribute-indentation",
+    "code": "capture.output(str(list(a=list(b=list(c=c(x=1,y=2))),d=c(foo=42))))",
+    "expected": [
+      "List of 2",
+      " $ a:List of 1",
+      "  ..$ b:List of 1",
+      "  .. ..$ c: Named num [1:2] 1 2",
+      "  .. .. ..- attr(*, \"names\")= chr [1:2] \"x\" \"y\"",
+      " $ d: Named num 42",
+      "  ..- attr(*, \"names\")= chr \"foo\""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-top-level-frame-columns",
+    "code": "capture.output(str(data.frame(x=1:3,y=c('a','b','c'))))",
+    "expected": [
+      "'data.frame':\t3 obs. of  2 variables:",
+      " $ x: int  1 2 3",
+      " $ y: chr  \"a\" \"b\" \"c\""
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-empty-elements",
+    "code": "capture.output(str(list(a=list(),b=NULL,c=integer(),d=character())))",
+    "expected": ["List of 4", " $ a: list()", " $ b: NULL", " $ c: int(0) ", " $ d: chr(0) "],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-vector-preview-limits",
+    "code": "capture.output(str(list(a=1:15,b=letters,c=rep(TRUE,12)),vec.len=2))",
+    "expected": [
+      "List of 3",
+      " $ a: int [1:15] 1 2 3 4 5 ...",
+      " $ b: chr [1:26] \"a\" \"b\" ...",
+      " $ c: logi [1:12] TRUE TRUE TRUE ..."
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-nested-pairlist",
+    "code": "capture.output(str(pairlist(x=1,y=list(z=2))))",
+    "expected": ["Dotted pair list of 2", " $ x: num 1", " $ y:List of 1", "  ..$ z: num 2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-public-formals-and-missing-depth",
+    "code": "c(names(formals(str)), capture.output(str(list(x=1),max.level=NA_integer_)))",
+    "expected": ["object", "...", "List of 1", " $ x: num 1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-depth-zero-and-empty-frame",
+    "code": "c(capture.output(str(list(a=list(x=1)),max.level=0)),capture.output(str(data.frame())),capture.output(str(data.frame(x=1:2),max.level=0)))",
+    "expected": [
+      "List of 1",
+      "'data.frame':\t0 obs. of  0 variables",
+      "'data.frame':\t2 obs. of  1 variable:"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-factor-level-preview",
+    "code": "capture.output(str(list(a=factor('x'),b=factor(letters[1:6]))))",
+    "expected": [
+      "List of 2",
+      " $ a: Factor w/ 1 level \"x\": 1",
+      " $ b: Factor w/ 6 levels \"a\",\"b\",\"c\",\"d\",..: 1 2 3 4 5 6"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "str-bounded-integer-and-character",
+    "code": "capture.output(str(list(x=letters[1:5],y=1:20),vec.len=3))",
+    "expected": [
+      "List of 2",
+      " $ x: chr [1:5] \"a\" \"b\" \"c\" ...",
+      " $ y: int [1:20] 1 2 3 4 5 6 7 8 ..."
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-transform-preserves-row-identity",
+    "code": "local({ f<-function(x){y<-transform(x,b=a+1); c(.row_names_info(y),typeof(attr(y,'row.names')),row.names(y),identical(attr(x,'row.names'),attr(y,'row.names')))};c(f(data.frame(a=1:3)),f(data.frame(a=1:3,row.names=3:1)),f(data.frame(a=1:3,row.names=letters[1:3]))) })",
+    "expected": [
+      "-3",
+      "integer",
+      "1",
+      "2",
+      "3",
+      "TRUE",
+      "3",
+      "integer",
+      "3",
+      "2",
+      "1",
+      "TRUE",
+      "3",
+      "character",
+      "a",
+      "b",
+      "c",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-within-preserves-row-identity",
+    "code": "local({ f<-function(x){y<-within(x,b<-a+1); c(.row_names_info(y),typeof(attr(y,'row.names')),row.names(y),identical(attr(x,'row.names'),attr(y,'row.names')))};c(f(data.frame(a=1:3)),f(data.frame(a=1:3,row.names=3:1)),f(data.frame(a=1:3,row.names=letters[1:3]))) })",
+    "expected": [
+      "-3",
+      "integer",
+      "1",
+      "2",
+      "3",
+      "TRUE",
+      "3",
+      "integer",
+      "3",
+      "2",
+      "1",
+      "TRUE",
+      "3",
+      "character",
+      "a",
+      "b",
+      "c",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-arithmetic-preserves-row-identity",
+    "code": "local({ d<-data.frame(a=1:3,row.names=3:1); y<-d+1; c(row.names(y),typeof(attr(y,'row.names')),.row_names_info(y),.row_names_info(data.frame(a=1:3)+1)) })",
+    "expected": ["3", "2", "1", "integer", "3", "-3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "frame-format-materializes-display-labels",
+    "code": "local({ f<-function(x){y<-format(x); c(.row_names_info(y),typeof(attr(y,'row.names')),row.names(y))};c(f(data.frame(a=1:3)),f(data.frame(a=1:3,row.names=3:1))) })",
+    "expected": ["3", "character", "1", "2", "3", "3", "character", "3", "2", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "real-powers-magnitude-boundary",
+    "code": "x <- 11 + c(-3,-2,0,2,3)*2^-49; x <- c(x,-x); c(sprintf(\"%.17g\",x^3L),sprintf(\"%.17g\",x^4),as.character(x^3 == x*x*x),as.character(x^4 == x*x*x*x))",
+    "expected": [
+      "1330.9999999999982",
+      "1330.9999999999989",
+      "1331",
+      "1331.0000000000014",
+      "1331.000000000002",
+      "-1330.9999999999982",
+      "-1330.9999999999989",
+      "-1331",
+      "-1331.0000000000014",
+      "-1331.000000000002",
+      "14640.999999999973",
+      "14640.999999999984",
+      "14641",
+      "14641.000000000018",
+      "14641.000000000029",
+      "14640.999999999973",
+      "14640.999999999984",
+      "14641",
+      "14641.000000000018",
+      "14641.000000000029",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "FALSE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "FALSE",
+      "FALSE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "real-powers-shifted-recycling",
+    "code": "x <- c(100.001,300.001,110.99,311.01); y <- c(x-300,x-100); sprintf(\"%.17g\", y^c(3,4) - y*y*y*c(1,y[2],1,y[4],1,y[6],1,y[8]))",
+    "expected": ["9.3132257461547852e-10", "0", "0", "0", "0", "2.384185791015625e-07", "0", "0"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-named-and-quoted",
+    "code": "`_` <- 9; f <- function(a,b) c(a,b); as.character(c(4 |> f(10,b=_), 5 |> f(b=`_`), 3 |> f(a=_,b=7)))",
+    "expected": ["10", "4", "5", "9", "3", "7"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-extraction-chain",
+    "code": "x <- list(a=list(c(5L,6L,7L))); as.character(c(x |> _$a[[1]][2:3], x |> _[[1]][[1]] |> sum()))",
+    "expected": ["6", "7", "18"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-lazy-once",
+    "code": "n <- 0L; bump <- function(){ n <<- n + 1L; n }; ignore <- function(x) 41L; twice <- function(x) x+x; a <- bump() |> ignore(); b <- bump() |> twice(x=_); as.character(c(a,b,n))",
+    "expected": ["41", "2", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-language-objects",
+    "code": "f <- function(x) deparse(substitute(x)); c((1+2) |> f(), deparse(quote(a |> g(k=1,x=_))), deparse(quote(obj |> _$a[[1]])), deparse(quote(a |> f() |> g(z=_))))",
+    "expected": ["(1 + 2)", "g(k = 1, x = a)", "obj$a[[1]]", "g(z = f(a))"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-invalid-placement",
+    "code": "vapply(c('a |> f(_)','a |> f(x=_, y=_)','a |> f(x=g(_))','a |> _()','a |> h','a |> (h())','a |> _[[_]]','a |>\\n f(x=_,y=_)','x |> f(\\n y=g(_)\\n)'),function(s)tryCatch({parse(text=s);'ok'},error=conditionMessage),character(1),USE.NAMES=FALSE)",
+    "expected": [
+      "pipe placeholder can only be used as a named argument (<input>:1:6)",
+      "pipe placeholder may only appear once (<input>:1:6)",
+      "invalid use of pipe placeholder (<input>:1:0)",
+      "pipe placeholder cannot be used in the RHS function (<input>:1:6)",
+      "The pipe operator requires a function call as RHS (<input>:1:6)",
+      "function '(' not supported in RHS call of a pipe (<input>:1:6)",
+      "pipe placeholder may only appear once (<input>:1:6)",
+      "pipe placeholder may only appear once (<input>:2:2)",
+      "invalid use of pipe placeholder (<input>:3:0)"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-call-construction",
+    "code": "c(tryCatch(eval(call(\"|>\",1,quote(sum()))), error=conditionMessage), deparse(quote(x |> base::sum(1))), deparse(quote(a |> _@b$c[[1]])))",
+    "expected": ["could not find function \"|>\"", "base::sum(x, 1)", "a@b$c[[1]]"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-language-laziness",
+    "code": "f <- function(x) list(missing(x),substitute(x)); c(deparse(stop(\"unused\") |> quote()), as.character((stop(\"unused\") |> f())[[1L]]), deparse((foo(7L) |> f())[[2L]]))",
+    "expected": ["stop(\"unused\")", "FALSE", "foo(7L)"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "native-pipe-order-and-visibility",
+    "code": "seen <- character(); logit <- function(x) { seen <<- c(seen,x); 1L }; f <- function(a,b) {force(a); force(b); invisible(a+b+b)}; result <- withVisible(logit(\"input\") |> f(logit(\"first\"), b=_)); c(seen,as.character(result$value),as.character(result$visible))",
+    "expected": ["first", "input", "3", "FALSE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "pairlist-array-whole-cell",
+    "code": "p <- structure(pairlist(1L,2L,3L,4L),dim=c(2L,2L),dimnames=list(c(\"r1\",\"r2\"),c(\"c1\",\"c2\")),note=\"tag\"); q<-p; p[[\"r2\",\"c1\"]]<-list(z=7:9); p[[1,2]]<-NULL; c(typeof(p),attr(p,\"note\"),unlist(dimnames(p)),p[[2,1]]$z,is.null(p[[1,2]]),unlist(q))",
+    "expected": [
+      "pairlist",
+      "tag",
+      "r1",
+      "r2",
+      "c1",
+      "c2",
+      "7",
+      "8",
+      "9",
+      "TRUE",
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "pairlist-array-flat-replacement",
+    "code": "p <- structure(pairlist(1L,2L,3L,4L),dim=c(2L,2L),dimnames=list(c(\"r1\",\"r2\"),c(\"c1\",\"c2\")),note=\"tag\"); z<-p; z[0]<-7; p[matrix(c(2L,1L),1)]<-9L; c(typeof(p),is.null(dim(p)),is.null(dimnames(p)),attr(p,\"note\"),unlist(p),typeof(z),is.null(dim(z)))",
+    "expected": ["list", "TRUE", "TRUE", "tag", "9", "9", "3", "4", "list", "TRUE"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "pairlist-array-direct-and-nested",
+    "code": "p <- structure(pairlist(1L,2L,3L,4L),dim=c(2L,2L),dimnames=list(c(\"r1\",\"r2\"),c(\"c1\",\"c2\")),note=\"tag\"); q<-`[[<-`(p,1L,2L,value=5:6); b<-list(p); b[[1]][[2L,1L]]<-11:13; c(typeof(q),q[[1,2]],typeof(b[[1]]),b[[1]][[2,1]],unlist(p))",
+    "expected": ["pairlist", "5", "6", "pairlist", "11", "12", "13", "1", "2", "3", "4"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "pairlist-array-diagnostics",
+    "code": "p <- structure(pairlist(1L,2L,3L,4L),dim=c(2L,2L),dimnames=list(c(\"r1\",\"r2\"),c(\"c1\",\"c2\")),note=\"tag\"); q<-structure(pairlist(1,2,3,4),dim=c(2,2)); c(tryCatch(p[1,2]<-1,error=conditionMessage),tryCatch(q[[1,2]]<-2,error=conditionMessage),tryCatch(p[[3,2]]<-1,error=conditionMessage),tryCatch(p[[1:2,2]]<-1,error=conditionMessage),tryCatch(p[[,2]]<-1,error=conditionMessage))",
+    "expected": [
+      "incorrect number of subscripts on matrix",
+      "VECTOR_ELT() can only be applied to a 'list', not a 'NULL'",
+      "[[ ]] subscript out of bounds",
+      "attempt to select more than one element in get1index",
+      "missing subscript"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-order",
+    "code": "x<-matrix(1:6,2); y<-x; y[j=2,i=1]<-8L; y[[foo=1,bar=3]]<-9L; as.character(c(x[j=1,i=2],x[[j=2,i=3]],y, x[i=1,,drop=FALSE]))",
+    "expected": ["3", "6", "1", "8", "3", "4", "9", "6", "1", "3", "5"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-controls",
+    "code": "v<-setNames(1:3,c(\"alpha\",\"beta\",\"gamma\")); c(as.character(v[[key=\"al\",exact=FALSE]]),as.character(v[[drop=FALSE,i=2]]),as.character(v[exact=2]),as.character(v[drop=FALSE,drop=3]),as.character(v[[exact=TRUE,exact=2]]))",
+    "expected": ["1", "2", "2", "3", "2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-force-order",
+    "code": "s<-character(); logit<-function(tag,x){s<<-c(s,tag);x}; m<-matrix(1:4,2); a<-m[drop=logit(\"drop\",FALSE),i=logit(\"row\",1),j=logit(\"col\",2)]; b<-m[[exact=logit(\"exact\",TRUE),a=logit(\"a\",2),b=logit(\"b\",1)]]; c(s,dim(a),a,b)",
+    "expected": ["drop", "row", "col", "exact", "a", "b", "1", "1", "3", "2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-nested",
+    "code": "x<-list(a=list(v=1:4)); x[[tag=\"a\"]][[i=\"v\"]][which=2]<-9L; x[[name=\"a\"]][[key=\"v\"]][[exact=3]]<-8L; as.character(x$a$v)",
+    "expected": ["1", "9", "8", "4"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-language",
+    "code": "x<-quote(f(1,2)); v<-expression(1,2); e<-new.env(); e[[key=\"abc\"]]<-7L; x[[arg=2]]<-quote(z); v[i=2]<-expression(b); c(deparse(x[[tag=2]]),deparse(v[[pos=2]]),e[[which=\"abc\"]])",
+    "expected": ["z", "b", "7"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-replacement-controls",
+    "code": "x<-1:4; x[drop=1]<-8L; x[[exact=3]]<-7L; c(as.character(x),tryCatch(x[1,drop=FALSE]<-2,error=conditionMessage),tryCatch(x[[1,exact=TRUE]]<-2,error=conditionMessage))",
+    "expected": [
+      "8",
+      "2",
+      "7",
+      "4",
+      "incorrect number of subscripts on matrix",
+      "[[ ]] improper number of subscripts"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-frame",
+    "code": "w<-character();d<-data.frame(a=1:2,b=3:4); v<-withCallingHandlers({a<-d[j=1,i=2];b<-d[[i=1,j=2]];d[i=2,j=2]<-7L;d[[j=1,i=1]]<-9L;c(a,b,d$a,d$b)},warning=function(e){w<<-c(w,conditionMessage(e));invokeRestart(\"muffleWarning\")});c(w,v)",
+    "expected": [
+      "named arguments other than 'drop' are discouraged",
+      "named arguments other than 'exact' are discouraged",
+      "named arguments are discouraged",
+      "named arguments are discouraged",
+      "2",
+      "3",
+      "9",
+      "2",
+      "3",
+      "7"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "array-element-cell-assignment",
+    "code": "x<-matrix(list(1,2,3,4),2); x[[1,2]]<-list(a=6,b=7); b<-list(x); b[[1]][[2,1]]<-5:6; c(names(x[[1,2]]),unlist(x[[1,2]]),b[[1]][[2,1]],x[[TRUE,1]],tryCatch(x[[1,2]]<-NULL,error=conditionMessage))",
+    "expected": [
+      "a",
+      "b",
+      "6",
+      "7",
+      "5",
+      "6",
+      "1",
+      "incompatible types (from list to NULL) in [[ assignment"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-primitive-replacement",
+    "code": "s<-integer(); logit<-function(v){s<<-c(s,v);v}; x<-matrix(1:4,2); a<-`[<-`(x,value=logit(1L),logit(2L),logit(9L)); b<-`[[<-`(x,x=logit(2L),logit(1L),logit(8L)); c(s,a,b,tryCatch(`[[<-`(x,,2,value=1),error=conditionMessage))",
+    "expected": [
+      "1",
+      "2",
+      "9",
+      "2",
+      "1",
+      "8",
+      "1",
+      "2",
+      "9",
+      "4",
+      "1",
+      "8",
+      "3",
+      "4",
+      "missing subscript"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-direct-frame",
+    "code": "w<-character();d<-data.frame(a=1:2,b=3:4);v<-withCallingHandlers({a<-`[<-`(d,j=1,i=2,value=9L);b<-`[[<-`(d,j=1,i=2,value=7L);c(a$a,a$b,b$a,b$b)},warning=function(e){w<<-c(w,conditionMessage(e));invokeRestart('muffleWarning')});c(w,v)",
+    "expected": [
+      "named arguments are discouraged",
+      "named arguments are discouraged",
+      "1",
+      "9",
+      "3",
+      "4",
+      "1",
+      "7",
+      "3",
+      "4"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "named-subscript-aliased-failed-write",
+    "code": "x<-list(alpha=list(answer=1));y<-x;c(tryCatch(x[[\"al\",exact=FALSE]]$answer<-5,error=conditionMessage),x$alpha$answer,y$alpha$answer)",
+    "expected": ["[[ ]] improper number of subscripts", "1", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "one-dimensional-element-replacement",
+    "code": "a<-structure(1:3,dim=3L);l<-structure(list(1,list(5,6),3),dim=3L);x<-table(c('a','b','a'));b<-a;b[[2]]<-9L;d<-a;d[[5]]<-1L;l[[c(2,1)]]<-0;y<-x;y[['b']]<-7L;z<-x;z[['c']]<-9L;r<-function(e)inherits(try(e,silent=TRUE),'try-error');c(b,dim(b),d,is.null(dim(d)),l[[2]][[1]],dim(l),y,dim(y),names(z),z,r(a[[1:2]]<-0L),r(a[[0]]<-0L),r(a[[-1]]<-0L),r(x[[c('a','b')]]<-0L),r(`[[<-`(a,1:2,0L)),a,x)",
+    "expected": [
+      "1",
+      "9",
+      "3",
+      "3",
+      "1",
+      "2",
+      "3",
+      "NA",
+      "1",
+      "TRUE",
+      "0",
+      "3",
+      "2",
+      "7",
+      "2",
+      "a",
+      "b",
+      "c",
+      "2",
+      "1",
+      "9",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "1",
+      "2",
+      "3",
+      "2",
+      "1"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "one-dimensional-list-element-storage",
+    "code": "a<-structure(1:3,dim=3L);l<-structure(list(1,2,3),dim=3L,dimnames=list(c('u','v','w')));b<-a;b[[2]]<-list(1);k<-l;k[['v']]<-NULL;m<-l;m[['v']]<-1:2;p<-c(u=1,v=2);p[[2]]<-list('q');c(is.list(b),is.null(dim(b)),is.list(b[[2]]),length(k),names(k),is.null(dim(k)),dim(m),m[[2]],names(p),p[[2]][[1]],tryCatch({a[[2]]<-1:2;''},error=conditionMessage),tryCatch({a[[2]]<-integer(0);''},error=conditionMessage))",
+    "expected": [
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "2",
+      "u",
+      "w",
+      "TRUE",
+      "3",
+      "1",
+      "2",
+      "u",
+      "v",
+      "q",
+      "more elements supplied than there are to replace",
+      "replacement has length zero"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "tagged-element-subscript-direct-frame",
+    "code": "d<-data.frame(a=1:2,b=3:4);g<-function(e){w<-'none';r<-tryCatch(withCallingHandlers(e,warning=function(c){w<<-conditionMessage(c);invokeRestart('muffleWarning')}),error=conditionMessage);c(w,r)};c(g(d[[col=2]]),g(d[[j=2]]),g(d[[i=2]]),g(d[[x=2]]),g(`[[`(d,col=2)),g({d[j=1]<-5L;0}),g({d[[j='a']]<-5:6;0}))",
+    "expected": [
+      "named arguments other than 'exact' are discouraged",
+      "unused argument (col = 2)",
+      "named arguments other than 'exact' are discouraged",
+      "unused argument (j = 2)",
+      "named arguments other than 'exact' are discouraged",
+      "3",
+      "4",
+      "named arguments other than 'exact' are discouraged",
+      "attempt to select more than one element in vectorIndex",
+      "named arguments other than 'exact' are discouraged",
+      "unused argument (col = 2)",
+      "named arguments are discouraged",
+      "argument \"i\" is missing, with no default",
+      "named arguments are discouraged",
+      "missing subscript"
     ],
     "expectedCompatibility": "behavioral",
     "tolerance": {

@@ -7,6 +7,7 @@ export {
 } from "./language-metadata.js";
 export {
   matchArguments,
+  matchSubscripts,
   matchArgumentsWithWarnings,
   partialMatchWarning,
   partialMatchWarningsEnabled,
@@ -128,6 +129,7 @@ export {
   dataFrameRowName,
   dataFrameRowNames,
   dataFrameRowNamesAttribute,
+  rowNamesInfo,
   dataFrameValue,
   hasAutomaticRowSequence,
   doubleVector,
@@ -186,6 +188,8 @@ export {
 export {
   extractListMember,
   extractVectorElement,
+  extractArrayCell,
+  isCoordinateMatrixSubscript,
   replaceDimensions,
   replaceCoordinateMatrix,
   replaceListMember,
@@ -196,6 +200,7 @@ export {
   subsetDimensions,
   subsetTwoDimensions,
   subsetVector,
+  withClassAfterRowNames,
 } from "./subset.js";
 export type {
   BuiltinCallArgument,

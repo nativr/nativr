@@ -9,6 +9,119 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Subscripts and array cells in profile 0.547.0
+
+Default bracket operators use positional indices even when tagged. Extraction reserves the first
+`drop` and double brackets also reserve the first `exact`. Replacement treats those tags as indices.
+Direct replacement calls take the target first and the replacement last. The data-frame paths
+recognize method arguments and warn about named subscripts in the tested cases.
+
+Rectangular double brackets resolve one position per axis in column-major order. List arrays can
+store a complete vector or list in a cell. Pairlist arrays with dimension names can also store NULL
+there. Single-bracket replacement converts pairlists to lists, drops shape and rejects rectangular
+indexing. One double-bracket subscript on a one-dimensional array or table replaces a single element
+and keeps the shape unless the length or storage kind changes. A lone tagged double-bracket
+subscript on a data frame accepts only `i`. GNU R 4.6.1 probes cover nested assignment, direct
+calls, alias preservation, evaluation order, warnings and selected errors. Partial matching,
+malformed dimensions, unusual data-frame argument combinations and class-specific dispatch still
+need wider coverage.
+
+## Native pipe substitution in profile 0.546.0
+
+The parser expands `|>` into an ordinary call before evaluation, quotation or substitution. It
+inserts the left expression first by default. A single named argument may instead use the bare `_`
+placeholder. Extraction chains starting at the placeholder support `[`, `[[`, `$` and `@`. A
+backtick-quoted underscore remains a symbol. The normal argument machinery controls promise forcing,
+order, reuse and visibility. Building a call to a symbol named `|>` programmatically uses ordinary
+function lookup. The separate `%>%` path retains its existing behavior.
+
+Black-box GNU R 4.6.1 cases check parsed language objects, unused and repeated promises, nested
+extraction, and selected invalid placements. Invalid pipe targets now produce parser diagnostic
+`NRP1001` before any statement in that input executes. Concrete source tokens retain the original
+pipe spelling. Further work includes other malformed syntax, unusual call heads, diagnostic
+positions with source directives, and retained source metadata on rewritten expressions.
+
+## Real power rounding in profile 0.545.0
+
+The real `^` operator uses successive products for exponents 3 and 4 when the base has magnitude
+below 11. At and above 11 it uses the session's elementary power function. Both paths agree at
+exactly ±11. GNU R 4.6.1 on Linux was probed with signed inputs spaced by one binary64 step around
+the boundary. Exact foundation cases compare 17-digit results, equality to successive products and
+cancellation after exponent recycling. The recursive case checks named results and residuals. Other
+exponents and complex powers retain their existing paths. This evidence does not establish bitwise
+agreement between the Linux math library and the Wasm kernel for arbitrary powers.
+
+## Logarithmic axes and SVG clipping in profile 0.544.0
+
+GNU R 4.6.1 black-box comparisons cover `plot.window()` with one or both axes logarithmic, internal
+and regular expansion, reversed limits, zero-limit corrections and negative-limit errors. File plots
+use the same tick calculations as `axTicks()`. The drawing path transforms the tick locations while
+`axis()` returns sorted values in data units. Tests include short spans, complete decades within
+fractional limits, and wide spans. Mixed linear/logarithmic panels with fixed aspect ratios, extreme
+subnormal ranges and automatic label spacing remain open.
+
+Recorded windows preserve axis modes through `recordPlot()` and `replayPlot()`. SVG point and line
+layers can carry a clipping rectangle in transformed coordinates. Default plot bounds, manual
+`clip()`, and relaxed `xpd` settings have executable examples. A six-by-four-inch SVG probe checks
+the midpoint tick, clipping bounds within 0.005 points of the reference and equality between the
+original and replayed NativR pages. Other graphics primitives, device backends, cross-device layout,
+font metrics and general display-list equivalence require more evidence.
+
+## Polynomial roots and gamma derivatives in profile 0.543.0
+
+GNU R 4.6.1 black-box comparisons cover `polyroot()` on constant and invalid inputs, leading and
+trailing zeros, repeated real and complex roots, and quadratics with roots as small as 1e-200 and as
+large as 1e200. The R closure scales the discriminant by powers of two and uses the product of the
+roots to avoid cancellation. It tests for repeated factors by polynomial division against the
+derivative and checks the remainder before splitting. Tests compare selected complex vectors
+directly and compare sorted components for examples with unstable ordering. General ordering, high
+degrees, extreme scaling and convergence for clustered roots remain open.
+
+`digamma()` and `trigamma()` share the `gamma()` primitive dispatch and vector loop. Public
+observations cover argument checks, specific and Math group methods, attributes, logical and missing
+inputs, poles, positive overflow thresholds and 10,000-element vectors. The scalar kernel uses
+reflection, recurrence and a differentiated Euler–Maclaurin expansion. Recursive matrix comparisons
+allow 2e-14 absolute and relative error. Full numerical accuracy near negative poles, warning call
+attribution and inherited methods remain open.
+
+## Rank tests, tables and linear models in profile 0.542.0
+
+The GNU R 4.6.1 black-box cases compare both rank methods in `cor.test()` on constant, tied,
+infinite and untied observations. Spearman tests count exact permutations through nine observations,
+use a continuity-corrected approximation through 1,290 and exercise the t approximation at 1,291.
+Kendall tests count inversions by default below 50 untied observations. Symmetric summation keeps
+small probabilities nonnegative. The recursive comparisons allow absolute error up to 5e-15 and
+relative error up to 1e-11 for selected numeric graphs. These observations leave large tied samples,
+extreme relative tail accuracy and warning call attribution open.
+
+`summary.table()` retains the independence test for multidimensional tables with zero or missing
+counts. Empty margins retain the storage type of a sum. `pchisq()` propagates NaN inputs silently
+and warns on negative degrees of freedom. Cases distinguish missing values, NaN and zero. Additional
+noncentral tails and higher-dimensional print layouts remain open.
+
+Linear models with no predictors retain fitted offsets and residuals. Zero weights reduce the
+residual degrees of freedom. Likelihood cases cover aliased predictors, missing responses, zero
+weights, restricted likelihood without a stored QR decomposition and multi-model AIC, including
+unequal sample sizes. Further method dispatch, multivariate fits and empty generalized linear models
+remain open.
+
+## Row labels and nested display in profile 0.541.0
+
+GNU R 4.6.1 black-box observations cover the compact, signed-count and absolute-count modes of
+`.row_names_info()`. Automatic names and explicit integer sequences expose the same integer labels
+through `attr()`. Their signs differ in compact form and determine whether `as.matrix()` supplies
+row labels. Explicit short sequences of one or two integers remain uncompressed. The cases exercise
+construction from frames, integer and character labels, row and column selection, resetting and
+replacing labels, duplicate and missing labels, serialization, and automatic names on inner and full
+joins. Column operations in `transform()`, `within()` and frame arithmetic preserve integer labels,
+while `format()` materializes display labels. Malformed attributes, very large frames and all custom
+methods remain outside this evidence.
+
+The `str()` examples cover recursive indentation, labels for unnamed lists, pairlists, names on
+vectors, nested data frames, factor previews, and the `max.level`, `list.len` and `vec.len` controls
+for selected inputs. Recursive inspection has depth and work limits. Wider numeric formatting,
+terminal width, long strings, custom classes and cyclic objects need further evidence.
+
 ## Grouped data topics in profile 0.540.0
 
 `data(package = "datasets")` labels the objects in the `state` and `stackloss` groups with their
@@ -1606,13 +1719,13 @@ preserves that expression column and recycles a singleton expression when requir
 distinguishes `[[<-` list-column replacement from one-dimensional `[<-` column distribution. Simple
 one-dimensional `$`, `[`, and `[[` replacement chains rebuild their containing lists or data-frame
 columns, support non-local rebinding and missing `$` intermediates, and preserve GNU R's repeated
-evaluation of intermediate subscripts. Global partial-match warning options, multidimensional
-intermediate replacement targets, nested replacement-function calls, and rectangular pairlist
-replacement remain outside the current contract. Direct or nested list and data-frame-column
-replacement with NULL deletes the selected component. One-dimensional data-frame replacement appends
-consecutively positioned or named columns, recycles scalar columns, distributes atomic replacements
-column-major, and rejects numeric gaps. Rectangular data-frame replacement treats zero-row or
-zero-column selections as no-ops, including empty atomic/list replacements, and extends numeric or
+evaluation of intermediate subscripts. Global partial-match warning options and nested
+replacement-function calls remain outside the current contract. Profile 0.547.0 covers selected
+rectangular pairlist operations. Direct or nested list and data-frame-column replacement with NULL
+deletes the selected component. One-dimensional data-frame replacement appends consecutively
+positioned or named columns, recycles scalar columns, distributes atomic replacements column-major,
+and rejects numeric gaps. Rectangular data-frame replacement treats zero-row or zero-column
+selections as no-ops, including empty atomic/list replacements, and extends numeric or
 character-named rows, fills intervening cells with each column's missing representation, updates row
 names, and can create a row and column together. Logical row overrun and every missing row subscript
 retain GNU R's rejection behavior. As in GNU R, extending an extracted column through
@@ -3614,10 +3727,10 @@ attributes, classes, dimensions, and dimension names. `parse(text=)` creates own
 vectors from atomic text, honors bounded `n` parsing, and drives the same normalized evaluator;
 parser-backed public symbol/language/expression records are accepted as inputs. File/connection
 parsing and source-reference preservation, `bquote`, inherited substitution lookup, alternate
-`match.call(definition=, call=, envir=)` inputs, pairlist rectangular replacement and out-of-range
-extension corner cases, generic pairlist attributes across the public snapshot, GNU R
-primitive-binding failures under an `emptyenv()`-terminated evaluation chain, full language
-attributes/indexing, and numeric call-frame evaluation selectors remain outside this increment.
+`match.call(definition=, call=, envir=)` inputs, pairlist out-of-range extension corner cases,
+generic pairlist attributes across the public snapshot, GNU R primitive-binding failures under an
+`emptyenv()`-terminated evaluation chain, full language attributes/indexing, and numeric call-frame
+evaluation selectors remain outside this increment.
 
 The apply/map surface comprises `apply`, `lapply`, `sapply`, `vapply`, `mapply`, `Map`, `Reduce`,
 `Filter`, `Find`, `Position`, `by`, `aggregate`, `ave`, and `tapply`. Current implementations target
@@ -4012,9 +4125,8 @@ likelihood intervals, non-`lm` default covariance protocols, robust/sandwich cov
 summary statistic, and inference for generalized or nonlinear model families are not claimed.
 Formula environment serialization remains outside the public snapshot.
 
-Native `|>` evaluates the left side once and inserts it as the first call argument. `%>%`
-additionally supports a bare callable and one dot insertion; it does not reproduce every magrittr
-rewriting rule.
+Native `|>` expands during parsing as described in profile 0.546.0. `%>%` additionally supports a
+bare callable and one dot insertion; it does not reproduce every magrittr rewriting rule.
 
 S3 dispatch supports `UseMethod`, ordered class lookup, `.default`, and `NextMethod`. The bounded S4
 surface supports `setClass`, multi-argument `setGeneric`/`setMethod`, `standardGeneric`, `new`, and

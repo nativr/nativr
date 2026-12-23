@@ -73,6 +73,18 @@ describe("JavaScript reference vector operators", () => {
     });
   });
 
+  it("uses the session power kernel beyond the small-product range on either side of zero", () => {
+    const x = doubleVector([11 + 3 * 2 ** -49, 100.001 - 300, 300.001 - 100]);
+    for (const exponent of [3, 4]) {
+      expect(
+        jsReferenceOperators.binary(context(), "^", x, integerVector([exponent])),
+      ).toMatchObject({
+        type: "double",
+        values: x.values.map((base) => base ** exponent),
+      });
+    }
+  });
+
   it("centralizes non-multiple recycling and emits exactly one warning", () => {
     const state = context();
     expect(recycledLength(state, 3, 2)).toBe(3);

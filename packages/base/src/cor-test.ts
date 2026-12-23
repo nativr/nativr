@@ -93,7 +93,6 @@ async function builtinCorTestDefault(
     "two.sided",
     "alternative",
   );
-  const confidence = await confidenceLevel(invocation, parsed.matched.get("conf.level"));
 
   const xs: number[] = [];
   const ys: number[] = [];
@@ -109,7 +108,7 @@ async function builtinCorTestDefault(
     ) {
       continue;
     }
-    if (!Number.isFinite(xValue) || !Number.isFinite(yValue)) {
+    if (method === "pearson" && (!Number.isFinite(xValue) || !Number.isFinite(yValue))) {
       throw new RTypeMismatchError("NRT3423", "'x' and 'y' must contain finite values");
     }
     xs.push(xValue);
@@ -136,6 +135,7 @@ async function builtinCorTestDefault(
       ].map((value) => ({ value })),
     );
   }
+  const confidence = await confidenceLevel(invocation, parsed.matched.get("conf.level"));
   if (xs.length < 3) {
     throw new RTypeMismatchError("NRT3423", "not enough finite observations");
   }
@@ -304,4 +304,57 @@ function callArgumentName(
     positionalIndex
   ];
   return positional === undefined ? fallback : deparseAst(positional.value);
+}
+
+// Probability by squared displacement (Spearman) or inversion count (Kendall).
+export function rankPermutationMass(
+  { context }: BuiltinInvocation,
+  n: number,
+  spearman: boolean,
+): RValue {
+  if (!Number.isSafeInteger(n) || n < 2 || (spearman && n > 9))
+    throw new RTypeMismatchError("NRT3423", "Invalid rank distribution size");
+  if (spearman) {
+    // Each subset represents every ordering of the first popcount(mask) ranks.
+    const width = 1 + (n * (n * n - 1)) / 3;
+    const states = 1 << n;
+    context.allocate(states * width);
+    const counts = new Float64Array(states * width);
+    counts[0] = 1;
+    for (let mask = 0; mask < states - 1; mask++) {
+      let position = 0;
+      for (let bits = mask; bits; bits &= bits - 1) position++;
+      for (let rank = 0; rank < n; rank++) {
+        if (mask & (1 << rank)) continue;
+        context.checkpoint();
+        const delta = (position - rank) ** 2;
+        const dest = (mask | (1 << rank)) * width + delta;
+        for (let d = 0; d < width - delta; d++)
+          counts[dest + d] = counts[dest + d]! + counts[mask * width + d]!;
+      }
+    }
+    context.allocate(width);
+    const final = counts.subarray(-width);
+    const total = final.reduce((a, b) => a + b, 0);
+    return doubleVector(final.map((count) => count / total));
+  }
+  // Insertion adds a uniform number of inversions. Mirror the rising half
+  // so sliding-window subtraction never cancels a small upper tail.
+  const width = 1 + (n * (n - 1)) / 2;
+  context.allocate(width);
+  context.allocate(width);
+  let mass = new Float64Array(width);
+  let next = new Float64Array(width);
+  mass[0] = 1;
+  for (let k = 2; k <= n; k++) {
+    const end = (k * (k - 1)) / 2;
+    let window = 0;
+    for (let i = 0; i <= end / 2; i++) {
+      if (i % 64 === 0) context.checkpoint();
+      window += mass[i]! - (i >= k ? mass[i - k]! : 0);
+      next[i] = next[end - i] = window / k;
+    }
+    [mass, next] = [next, mass];
+  }
+  return doubleVector(mass);
 }

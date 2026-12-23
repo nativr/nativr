@@ -8633,9 +8633,6 @@ export function createModels({
       invocation,
       options.contrasts,
     );
-    if (design.columns === 0) {
-      throw new RTypeMismatchError("NRT3265", "The model matrix has no columns.");
-    }
     const responseValues = Float64Array.from({ length: response.length }, (_, index) =>
       realAt(response, index),
     );
@@ -8685,32 +8682,41 @@ export function createModels({
           );
     const model = buildModelFrame(prepared, modelFormula, new Map(), naAction, invocation);
 
+    const empty = design.columns === 0;
+    const weightedRows =
+      prepared.weights?.reduce((count, w) => count + Number(w !== 0), 0) ?? design.rows;
     const fields: { readonly name: string; readonly value: RValue }[] = [
-      { name: "coefficients", value: coefficients },
+      { name: "coefficients", value: empty ? doubleVector([]) : coefficients },
       { name: "residuals", value: residuals },
-      { name: "effects", value: effects },
-      { name: "rank", value: integerVector([solved.rank]) },
-      { name: "fitted.values", value: fitted },
-      { name: "assign", value: assign },
     ];
-    if (options.keepQr) fields.push({ name: "qr", value: qr });
-    fields.push({ name: "df.residual", value: integerVector([design.rows - solved.rank]) });
-    if (contrasts !== undefined) fields.push({ name: "contrasts", value: contrasts });
-    fields.push(
-      { name: "xlevels", value: xlevels },
-      { name: "call", value: options.call },
-      { name: "terms", value: modelFormula },
-    );
-    if (options.keepModel) fields.push({ name: "model", value: model });
-    if (options.keepX) fields.push({ name: "x", value: design.matrix });
-    if (options.keepY) fields.push({ name: "y", value: response });
+    if (empty || prepared.weights !== undefined)
+      fields.push({
+        name: "fitted.values",
+        value: empty && prepared.offset !== undefined ? doubleVector(prepared.offset) : fitted,
+      });
+    if (!empty) fields.push({ name: "effects", value: effects });
+    if (prepared.weights !== undefined || empty)
+      fields.push({
+        name: "weights",
+        value: prepared.weights === undefined ? R_NULL : doubleVector(prepared.weights),
+      });
+    fields.push({ name: "rank", value: integerVector([solved.rank]) });
+    if (!empty) {
+      if (prepared.weights === undefined) fields.push({ name: "fitted.values", value: fitted });
+      fields.push({ name: "assign", value: assign });
+      if (options.keepQr) fields.push({ name: "qr", value: qr });
+    }
+    fields.push({ name: "df.residual", value: integerVector([weightedRows - solved.rank]) });
     if (naAction !== undefined) fields.push({ name: "na.action", value: naAction });
-    if (prepared.weights !== undefined) {
-      fields.push({ name: "weights", value: doubleVector(prepared.weights) });
-    }
-    if (prepared.offset !== undefined) {
+    if (prepared.offset !== undefined)
       fields.push({ name: "offset", value: doubleVector(prepared.offset) });
-    }
+    if (contrasts !== undefined) fields.push({ name: "contrasts", value: contrasts });
+    if (!empty) fields.push({ name: "xlevels", value: xlevels });
+    fields.push({ name: "call", value: options.call }, { name: "terms", value: modelFormula });
+    if (options.keepModel) fields.push({ name: "model", value: model });
+    if (options.keepX && !empty) fields.push({ name: "x", value: design.matrix });
+    if (options.keepY)
+      fields.push({ name: "y", value: withNames(doubleVector(responseValues), prepared.rowNames) });
     invocation.context.allocate(fields.length);
     const output = withClasses(
       listValue(
@@ -8826,7 +8832,7 @@ export function createModels({
       const residual = (response[row] ?? 0) - prediction;
       const zeroTolerance =
         8 * Number.EPSILON * Math.max(1, Math.abs(response[row] ?? 0), Math.abs(prediction));
-      residuals[row] = Math.abs(residual) <= zeroTolerance ? 0 : residual;
+      residuals[row] = columns > 0 && Math.abs(residual) <= zeroTolerance ? 0 : residual;
     }
     for (let index = rank; index < rows; index += 1) {
       effects[index] = (residuals[index] ?? 0) * Math.sqrt(weights?.[index] ?? 1);

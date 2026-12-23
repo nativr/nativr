@@ -1,3 +1,4 @@
+import { mapLimitations, unsupportedSites } from "./unsupported-sites.mjs";
 import { datasetDeclarations } from "./dataset-declarations.mjs";
 import { readReferenceAudit } from "./reference-audit.mjs";
 import { readFile, readdir } from "node:fs/promises";
@@ -44,29 +45,19 @@ async function fingerprint(root, inputs) {
     "docs/compatibility-contract.md",
   );
   const sums = [];
-  const limits = new Map();
+  const sites = [];
   for (const file of files.sort()) {
     const bytes = await readFile(path.join(root, file));
     sums.push([file, hash(bytes)]);
     if (!/^packages\/[^/]+\/src\/.*\.ts$/.test(file)) continue;
-    // These are review leads, not a claim that every unsupported path uses this constructor.
-    const source = bytes.toString();
-    let offset = 0,
-      line = 1;
-    for (const match of source.matchAll(/\bnew RUnsupportedFeatureError\(\s*(?:"(NRU\d+)")?/g)) {
-      const key = match[1] ?? "dynamic";
-      if (!limits.has(key)) limits.set(key, []);
-      line += source.slice(offset, match.index).split("\n").length - 1;
-      offset = match.index;
-      limits.get(key).push(file + ":" + line);
-    }
+    sites.push(...unsupportedSites(file, bytes.toString()));
   }
-  return { candidate: hash(JSON.stringify([inputs, sums])), limits };
+  return { candidate: hash(JSON.stringify([inputs, sums])), sites };
 }
 export async function loadCompletion(root) {
   const json = async (name) =>
     JSON.parse(await readFile(path.join(root, "compatibility", name + ".json"), "utf8"));
-  const { surface, datasets, syntax, auditDigest } = await readReferenceAudit(root);
+  const { surface, datasets, observations, auditDigest } = await readReferenceAudit(root);
   const declarations = datasetDeclarations(
     await readFile(path.join(root, "packages/base/src/core-packages.ts"), "utf8"),
   );
@@ -81,7 +72,9 @@ export async function loadCompletion(root) {
     !Array.isArray(evidence.reports)
   )
     throw new Error("Invalid completion evidence");
-  const { candidate, limits } = await fingerprint(root, [
+  const mapping = await json("limitation-mapping");
+  const { candidate, sites } = await fingerprint(root, [
+    mapping,
     inventory.sourceDigests,
     auditDigest,
     scope,
@@ -127,7 +120,16 @@ export async function loadCompletion(root) {
       });
   }
   const tasks = evaluate(
-    requirements({ inventory, corpus, scope, limits, surface, datasets, syntax, declarations }),
+    requirements({
+      inventory,
+      corpus,
+      scope,
+      limits: mapLimitations(sites, mapping),
+      surface,
+      datasets,
+      observations,
+      declarations,
+    }),
     context,
     records,
     evidence.active,

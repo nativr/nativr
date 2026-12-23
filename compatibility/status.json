@@ -5,15 +5,19 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.540.0",
-  "capabilityManifestHash": "b06a27b49a6cf91eba02bcf79dc6ca23ae0722db3573dc1682d19c226d5af808",
+  "semanticProfileVersion": "0.547.0",
+  "capabilityManifestHash": "ebb27519822e9932e7e211d8729d082205c77bcf8dd0b8acacf3dcee23037202",
   "evidence": {
-    "checkedInConformanceCases": 2352,
-    "liveREligibleCases": 2260,
+    "checkedInConformanceCases": 2522,
+    "liveREligibleCases": 2430,
     "packageLoaderCases": 23,
-    "recursiveOracleV2Cases": 890,
-    "recursiveBehaviorallyProvenBindings": 179,
+    "recursiveOracleV2Cases": 932,
+    "recursiveBehaviorallyProvenBindings": 196,
     "recursiveBindingEvidence": [
+      {
+        "binding": "base::.row_names_info",
+        "cases": ["row-info-compact-and-explicit-graph", "row-info-short-and-absent-graph"]
+      },
       { "binding": "base::.subset", "cases": ["default-boundary-internal-extraction"] },
       { "binding": "base::.subset2", "cases": ["default-boundary-internal-extraction"] },
       { "binding": "base::{", "cases": ["first-class-loop-blocks"] },
@@ -225,6 +229,10 @@
         ]
       },
       { "binding": "base::detach", "cases": ["detach-invalid-name"] },
+      {
+        "binding": "base::digamma",
+        "cases": ["digamma-endpoints-graph", "digamma-errors-graph", "digamma-math-methods-graph"]
+      },
       {
         "binding": "base::do.call",
         "cases": [
@@ -476,6 +484,7 @@
       },
       { "binding": "base::Map", "cases": ["mapply-values-forcing-and-methods"] },
       { "binding": "base::mapply", "cases": ["mapply-values-forcing-and-methods"] },
+      { "binding": "base::margin.table", "cases": ["margin-empty-graph"] },
       { "binding": "base::match", "cases": ["factor-na-label-coercion-grouping-and-matching"] },
       {
         "binding": "base::match.arg",
@@ -501,6 +510,7 @@
       { "binding": "base::mean.default", "cases": ["mean-default-dispatch-and-trim"] },
       { "binding": "base::mean.difftime", "cases": ["numeric-time-mean-methods"] },
       { "binding": "base::mean.POSIXct", "cases": ["numeric-time-mean-methods"] },
+      { "binding": "base::merge", "cases": ["merge-inner-result-graph"] },
       {
         "binding": "base::message",
         "cases": ["exiting-condition-handlers-and-unwind", "message-stream-and-invisible-result"]
@@ -579,7 +589,10 @@
         "binding": "base::packageStartupMessage",
         "cases": ["condition-muffling-frames-and-startup-messages"]
       },
-      { "binding": "base::pairlist", "cases": ["pairlist-tags-language-and-missingness"] },
+      {
+        "binding": "base::pairlist",
+        "cases": ["pairlist-array-replacement-graph", "pairlist-tags-language-and-missingness"]
+      },
       {
         "binding": "base::parent.frame",
         "cases": ["evaluation-call-frame-environments-and-parents"]
@@ -587,6 +600,8 @@
       {
         "binding": "base::parse",
         "cases": [
+          "native-pipe-errors-graph",
+          "native-pipe-parse-graph",
           "parse-expression-limits-atomic-and-prefix-graph",
           "parse-expression-limits-first-cell-and-boundaries-graph",
           "parse-expression-limits-nonatomic-unlimited-graph",
@@ -607,6 +622,14 @@
         ]
       },
       {
+        "binding": "base::polyroot",
+        "cases": [
+          "polyroot-degenerate-graph",
+          "polyroot-invalid-graph",
+          "polyroot-separated-scales-graph"
+        ]
+      },
+      {
         "binding": "base::print",
         "cases": [
           "closure-print-environment-attributes-and-visibility",
@@ -624,7 +647,11 @@
       { "binding": "base::print.proc_time", "cases": ["process-time-method-graphs"] },
       {
         "binding": "base::quote",
-        "cases": ["pairlist-tags-language-and-missingness", "quote-missing-adjunct-graph"]
+        "cases": [
+          "native-pipe-quote-graph",
+          "pairlist-tags-language-and-missingness",
+          "quote-missing-adjunct-graph"
+        ]
       },
       {
         "binding": "base::rep",
@@ -800,6 +827,7 @@
         "cases": [
           "embedded-attributed-call-values",
           "escaped-replacement-frame-source-and-value",
+          "native-pipe-promise-graph",
           "nested-replacement-original-and-reconstructed-rhs",
           "quoted-dots-substitution-and-symbol-distinctions-graph",
           "replacement-rhs-source-and-stored-call-values",
@@ -809,6 +837,7 @@
       { "binding": "base::Summary.data.frame", "cases": ["data-frame-summary-recursive-values"] },
       { "binding": "base::Summary.ordered", "cases": ["ordered-summary-recursive-values"] },
       { "binding": "base::summary.proc_time", "cases": ["process-time-method-graphs"] },
+      { "binding": "base::summary.table", "cases": ["table-degenerate-graph"] },
       {
         "binding": "base::suppressMessages",
         "cases": ["condition-muffling-frames-and-startup-messages"]
@@ -874,6 +903,14 @@
         ]
       },
       { "binding": "base::transform", "cases": ["evaluation-control-transform-scope"] },
+      {
+        "binding": "base::trigamma",
+        "cases": [
+          "trigamma-endpoints-graph",
+          "trigamma-errors-graph",
+          "trigamma-math-methods-graph"
+        ]
+      },
       { "binding": "base::tryCatch", "cases": ["exiting-condition-handlers-and-unwind"] },
       {
         "binding": "base::units",
@@ -992,6 +1029,15 @@
         "binding": "base::withVisible",
         "cases": ["evaluation-control-visibility", "expression-evaluation-visibility-and-na-graph"]
       },
+      { "binding": "graphics::axis", "cases": ["log-reversed-graph", "log-window-graph"] },
+      { "binding": "graphics::axTicks", "cases": ["log-reversed-graph", "log-window-graph"] },
+      { "binding": "graphics::plot.window", "cases": ["log-window-graph"] },
+      { "binding": "grDevices::recordPlot", "cases": ["log-replay-graph"] },
+      { "binding": "grDevices::replayPlot", "cases": ["log-replay-graph"] },
+      { "binding": "stats::AIC", "cases": ["aic-unequal-sizes-graph"] },
+      { "binding": "stats::cor.test", "cases": ["rank-constant-graph"] },
+      { "binding": "stats::lm", "cases": ["lm-empty-offset-graph"] },
+      { "binding": "stats::logLik", "cases": ["likelihood-no-qr-graph"] },
       { "binding": "stats::setNames", "cases": ["names-replacement-coercion-and-metadata"] },
       {
         "binding": "utils::getParseData",
@@ -1010,30 +1056,31 @@
           "person-explicit-missing-defaults-and-metadata",
           "person-recursive-records"
         ]
-      }
+      },
+      { "binding": "utils::str", "cases": ["str-nested-visibility-and-output-graph"] }
     ],
-    "recursiveEvidencedBindings": 702,
+    "recursiveEvidencedBindings": 712,
     "note": "Recursive binding counts include only explicit oracle-v2 associations to behavioral or numeric registry entries; name overlap remains inventory only."
   },
   "nameInventory": {
     "referenceVersion": "R version 4.6.1 (2026-06-24 ucrt)",
-    "registeredBindings": 1421,
-    "gnuRNameOverlaps": 1280,
+    "registeredBindings": 1422,
+    "gnuRNameOverlaps": 1281,
     "referenceCoreCallableNames": 2522
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "ec461a163e8c95250187bafa641bfb65d07489af863664fc5408090ed1917401",
+    "sha256": "87950030425615673e444f6bb79a12c86f49bf3055fd7cd39a61a459b7d7dd74",
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
-    "registeredBindings": 1421,
-    "qualifiedOverlaps": 1279,
+    "registeredBindings": 1422,
+    "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1358,
-    "classificationPendingBindings": 1318,
-    "recursiveLinkedBindings": 179,
-    "bindingsWithDeclaredMatrixEvidence": 38,
+    "classifiedBindings": 1369,
+    "classificationPendingBindings": 1307,
+    "recursiveLinkedBindings": 196,
+    "bindingsWithDeclaredMatrixEvidence": 65,
     "incompleteBindings": 2676,
     "incompleteDomains": 13,
     "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."

@@ -895,10 +895,12 @@ function applyArithmetic(
     case "/":
       return left / right;
     case "^":
-      // Exponents 3 and 4 match the Windows oracle more often as products than as pow; this is an
-      // unverified platform boundary until the Linux oracle run (RFC-0007 step 5).
-      if (right === 3) return left * left * left;
-      if (right === 4) return left * left * left * left;
+      // GNU R 4.6.1 rounds each multiplication for small real cubes and fourth powers.
+      // Beyond this magnitude, use the elementary kernel to avoid intermediate rounding.
+      if (Math.abs(left) < 11) {
+        if (right === 3) return left * left * left;
+        if (right === 4) return left * left * left * left;
+      }
       return math.binary("pow", left, right);
     case "%%":
       return left - right * Math.floor(left / right);

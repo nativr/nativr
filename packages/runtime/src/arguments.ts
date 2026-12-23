@@ -213,3 +213,61 @@ function unusedArgumentsMessage(
   const rendered = deparseAstLines(node, { checkWork }).join("\n");
   return `unused argument${arguments_.length === 1 ? "" : "s"} (${missing ? rendered : rendered.slice(5, -1)})`;
 }
+
+/** Primitive brackets use argument order. Only extraction reserves the first drop and
+ * (for [[) exact controls. Data-frame methods have their own formals and warnings. Callers signal
+ * the warnings before throwing the returned error, as GNU R does. */
+export function matchSubscripts<T extends BuiltinCallArgument>(
+  args: readonly T[],
+  single: boolean,
+  replacement: boolean,
+  frame: boolean,
+  checkWork: () => void,
+) {
+  const warnings: string[] = [];
+  let error: REvaluationError | undefined;
+  let drop: T | undefined;
+  let exact: T | undefined;
+  const indices: T[] = [];
+  if (frame && (!single || replacement)) {
+    const { matched } = matchArguments(args, replacement ? ["i", "j"] : ["i", "j", "drop"], {
+      checkWork,
+    });
+    drop = matched.get("drop");
+    if (args.some((arg) => arg.name !== undefined && arg !== drop))
+      warnings.push(
+        replacement
+          ? "named arguments are discouraged"
+          : "named arguments other than 'drop' are discouraged",
+      );
+    const i = matched.get("i");
+    const j = matched.get("j");
+    if (i) indices.push(i);
+    if (j && i) indices.push(j);
+    if (j && !i && replacement)
+      error = single
+        ? new REvaluationError("NRE2204", "missing subscript")
+        : new REvaluationError("NRE2103", 'argument "i" is missing, with no default');
+    if (drop && indices.length < 2) warnings.push("'drop' argument will be ignored");
+  } else {
+    for (const arg of args) {
+      checkWork();
+      if (!replacement && !frame && !drop && arg.name === "drop") drop = arg;
+      else if (!replacement && single && !exact && arg.name === "exact") exact = arg;
+      else indices.push(arg);
+    }
+    if (frame && indices.some((arg) => arg.name !== undefined))
+      warnings.push("named arguments other than 'exact' are discouraged");
+    // One subscript reaches a function whose only index formal is `i`.
+    const [index] = indices;
+    if (frame && indices.length === 1 && index?.name !== undefined && index.name !== "i")
+      error =
+        index.name === "x"
+          ? new REvaluationError(
+              "NRE2204",
+              "attempt to select more than one element in vectorIndex",
+            )
+          : new REvaluationError("NRE2103", unusedArgumentsMessage([index], checkWork));
+  }
+  return { indices, drop, exact, warnings, error };
+}

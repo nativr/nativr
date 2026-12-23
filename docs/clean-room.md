@@ -157,3 +157,11 @@ against John Burkardt's independently distributed MIT-licensed MATLAB reference,
 `7b5a3944ed3c0dbf2d96f9d1847b1bb35a5fd35dc39266d845a5a7acf5374a60`; no GNU R, webR, or R-package
 implementation source was inspected or translated. GNU R 4.6.0 supplied only black-box result and
 random-state observations as a non-normative local advisor; GNU R 4.6.1 remains the target.
+
+Profile 0.542 uses independent subset counting for squared rank displacement and insertion-rank
+convolution for inversions. The Spearman approximation uses an even polynomial multiplying the odd
+correction to a normal tail. The [calibration probe](../scripts/r-spearman-oracle.R) fits
+coefficients to 1,200 public one-sided results from the GNU R 4.6.1 black-box oracle with a fixed
+seed. It uses no implementation text or internal functions. Separate structured permutations
+exercise the fitted approximation and its boundaries. Model and table observations likewise use
+public results only.

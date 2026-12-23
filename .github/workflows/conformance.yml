@@ -47,7 +47,8 @@ jobs:
       # Digest-pinned CORE-MATH sources and wasi-sdk 29.0 for elementary.wasm (RFC-0007).
       - run: node scripts/build-elementary-wasm.mjs --fetch
       - run: pnpm build
-      - run: LC_ALL=C node scripts/collect-r-surface.mjs --check-linux
+      - name: Verify Linux exports, syntax and isolated dataset loading
+        run: LC_ALL=C node scripts/collect-r-surface.mjs --capture-linux
       - run: pnpm conformance
       - run: pnpm conformance:r
       - run: pnpm conformance:r:v2

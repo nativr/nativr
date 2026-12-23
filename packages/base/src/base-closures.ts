@@ -448,7 +448,10 @@ logLik.lm <- function(object, REML = FALSE, ...) {
   df <- if (REML) n - p else n
   rss <- sum(w[used] * r[used]^2)
   ll <- (sum(log(w[used])) - df * (1 + log(2 * pi) + log(rss / df))) / 2
-  if (REML && p > 0) ll <- ll - sum(log(abs(diag(object$qr$qr)[seq_len(p)])))
+  if (REML) {
+    if (is.null(object$qr)) ll <- NA_real_ else
+      ll <- ll - sum(log(abs(diag(object$qr$qr)[1:p])))
+  }
   structure(ll, nall=n, nobs=df, df=p+1, class="logLik")
 }
 AIC <- function(object, ..., k = 2) UseMethod("AIC")
@@ -458,6 +461,9 @@ AIC.default <- function(object, ..., k = 2) {
   df <- vapply(likelihood, function(v) attr(v,"df"), 0)
   score <- k * df - 2 * as.numeric(unlist(likelihood))
   if (length(score) == 1L) return(unname(score))
+  sizes <- unlist(lapply(likelihood, function(v) attr(v,"nobs")))
+  if (length(unique(sizes))>1L)
+    warning("models are not all fitted to the same number of observations")
   labels <- as.character(substitute(list(object,...)))[-1L]
   data.frame(df=df, AIC=score, row.names=labels)
 }
@@ -490,7 +496,7 @@ summary.table <- function(object, ...) {
   d <- dim(object)
   n <- sum(object)
   ans <- list(n.vars=length(d),n.cases=n)
-  if (length(d)>1 && n>0) {
+  if (length(d)>1) {
     expected <- n
     for (j in seq_along(d)) {
       marginal <- as.numeric(margin.table(object,j))/n
@@ -553,56 +559,73 @@ stem <- function(x, scale=1, width=80, atom=1e-8) {
   cat("\\n")
   invisible(NULL)
 }
-digamma <- function(x) {
-  pole <- which(x<=0 & x==floor(x))
-  negative <- which(x<0)
-  z <- x
-  z[negative] <- 1-x[negative]
-  z[pole] <- NaN
-  ans <- 0*z
-  for (k in 1:10) {
-    i <- which(z<10)
-    ans[i] <- ans[i]-1/z[i]
-    z[i] <- z[i]+1
-  }
-  u <- 1/z^2
-  ans <- ans + log(z) - .5/z - u*(1/12-u*(1/120-u*(1/252-u*(1/240-u/132))))
-  ans[negative] <- ans[negative] - pi/tan(pi*x[negative])
-  if (length(pole)) warning("NaNs produced")
-  ans[which(x==Inf)] <- Inf
-  ans
-}
-trigamma <- function(x) {
-  negative <- which(x<0)
-  z <- x
-  z[negative] <- 1-x[negative]
-  ans <- 0*z
-  for (k in 1:10) {
-    i <- which(z<10)
-    ans[i] <- ans[i]+1/z[i]^2
-    z[i] <- z[i]+1
-  }
-  u <- 1/z^2
-  ans <- ans + .5*u + (1 + u*(1/6-u*(1/30-u*(1/42-u*(1/30-5*u/66)))))/z
-  ans[negative] <- (pi/sin(pi*x[negative]))^2-ans[negative]
-  ans[which(x<=0 & x==floor(x))] <- Inf
-  ans[which(x==Inf)] <- 0
-  ans
-}
 polyroot <- function(z) {
-  if (any(!is.finite(z))) stop("invalid polynomial coefficient")
-  nz <- which(z!=0)
+  if (!(typeof(z) %in% c("logical","integer","double","complex")))
+    stop(sprintf("unimplemented type '%s' in 'polyroot'\\n",typeof(z)))
+  z <- as.complex(unclass(z))
+  nz <- which(is.na(z) | z!=0)
   if (!length(nz) || max(nz)==1L) return(complex())
-  zeros <- min(nz)-1L
-  a <- as.complex(z[min(nz):max(nz)]/z[max(nz)])
+  if (any(!is.finite(z))) stop("invalid polynomial coefficient")
+  zeros <- complex(length.out=min(nz)-1L)
+  a <- z[min(nz):max(nz)]/z[max(nz)]
   n <- length(a)-1L
-  if (n==0) return(complex(length.out=zeros))
-  if (n==1) return(c(complex(length.out=zeros),-a[1]))
+  if (!n) return(zeros)
+  if (n==1) {
+    r <- -a[1]
+    if (all(Im(z)==0)) r <- complex(real=Re(r),imaginary=0*Re(z[min(nz)]))
+    return(c(zeros,r))
+  }
   if (n==2) {
+    # Avoid squaring a large coefficient and recover the smaller root by Vieta.
     h <- -a[2]/2
-    delta <- sqrt(h*h-a[1])
-    roots <- c(h+delta,h-delta)
-    return(c(complex(length.out=zeros),roots[order(Mod(roots))]))
+    # Powers of two preserve exact cancellation at a repeated root.
+    scale <- 2^floor(log2(max(Mod(h),sqrt(Mod(a[1])))))
+    delta <- scale*sqrt((h/scale)*(h/scale)-a[1]/scale/scale)
+    plus <- h+delta
+    minus <- h-delta
+    if (Mod(plus)==Mod(minus)) return(c(zeros,plus,minus))
+    large <- if (Mod(plus)>Mod(minus)) plus else minus
+    small <- a[1]/large
+    if (all(Im(a)==0) && Im(large)==0) {
+      large <- complex(real=Re(large),imaginary=0*Re(a[2]))
+      small <- small+0i
+    }
+    return(c(zeros,small,large))
+  }
+  # A common factor with the derivative accounts for repeated roots.
+  # Use pseudo-remainders so small integer coefficients stay exact.
+  left <- a
+  right <- a[-1]*(1:n)
+  while (length(right)>1L) {
+    m <- length(right)
+    while (length(left)>=m) {
+      k <- length(left)
+      ix <- (k-m+1):k
+      lead <- left[k]
+      left <- left*right[m]
+      left[ix] <- left[ix]-lead*right
+      left <- left[-k]
+    }
+    if (any(!is.finite(left))) break
+    nonzero <- which(left!=0)
+    if (!length(nonzero)) {
+      factor <- right/right[m]
+      remainder <- a
+      quotient <- complex(length.out=n-m+2)
+      for (j in length(quotient):1) {
+        quotient[j] <- remainder[j+m-1]
+        ix <- j:(j+m-1)
+        remainder[ix] <- remainder[ix]-quotient[j]*factor
+      }
+      if (all(remainder==0)) {
+        roots <- c(polyroot(factor),polyroot(quotient))+0i
+        return(c(zeros,roots[order(Mod(roots))]))
+      }
+      break
+    }
+    tmp <- left[1:max(nonzero)]
+    left <- right
+    right <- tmp
   }
   # Simultaneous Durand-Kerner iteration on the monic polynomial.
   theta <- 2*pi*((1:n)-0.75)/n
@@ -618,7 +641,7 @@ polyroot <- function(z) {
     }
     correction <- y/denominator
     roots <- roots-correction
-    if (all(Mod(correction)<1e-13*(1+Mod(roots)))) return(c(complex(length.out=zeros),roots))
+    if (all(Mod(correction)<1e-13*(1+Mod(roots)))) return(c(zeros,roots[order(Mod(roots))]))
   }
   stop("root finding code failed")
 }
@@ -630,44 +653,54 @@ q <- function(save="default", status=0, runLast=TRUE) .nativrQuit(save,status,ru
   ties <- anyDuplicated(x)>0 || anyDuplicated(y)>0
   spearman <- method=="spearman"
   if (is.null(exact)) exact <- spearman || n<50
-  if (ties && exact) {
+  constant <- ties && (all(x==x[1]) || all(y==y[1]))
+  if (constant) warning("the standard deviation is zero")
+  if (!constant && ties && exact) {
     warning("cannot compute exact p-value with ties")
     exact <- FALSE
   }
   tailProbability <- function(left,right) {
     if (alternative=="less") left else if (alternative=="greater") right else min(1,2*min(left,right))
   }
-  if (spearman) {
+  if (constant) {
+    statistic <- if (spearman) c(S=NA) else c(T=NA)
+    estimate <- if (spearman) c(rho=NA_real_) else c(tau=NA_real_)
+    p <- NA_real_
+  } else if (spearman) {
     estimate <- cor(rank(x),rank(y))
-    total <- n*(n*n-1)/6
+    total <- n*(n^2-1)/6
     s <- total*(1-estimate)
     statistic <- c(S=s)
-    if (exact && n<=8) {
-      # Insert each successive rank at every position of the smaller permutations.
-      permutations <- matrix(1,1,1)
-      for (k in 2:n) {
-        rows <- rep(seq_len(nrow(permutations)),each=k)
-        at <- rep(seq_len(k),nrow(permutations))
-        nextRows <- matrix(k,length(rows),k)
-        for (j in 1:k) {
-          if (j>1) nextRows[at<j,j] <- permutations[rows[at<j],j-1]
-          if (j<k) nextRows[at>j,j] <- permutations[rows[at>j],j]
-        }
-        permutations <- nextRows
+    if (exact && n<=9) {
+      mass <- .nativrRankMass(n,TRUE)
+      index <- round(s)+1
+      p <- tailProbability(sum(mass[index:length(mass)]),sum(mass[1:index]))
+    } else if (exact && n<=1290) {
+      # Continuity-corrected Edgeworth approximation calibrated on public test results.
+      lower <- function(distance) {
+        if (distance>=2*total) return(1)
+        z <- ((distance+1)/total-1)*sqrt(n-1)
+        a <- c(-.2274,.0758,0,0,0,0)
+        b <- c(-.2531,-.1033,.0879,-.0072,0,0)
+        h <- c(-.1745,-.3932,.0151,.0831,-.0131,.00046)
+        correction <- sum(z^(2*(0:5))*(a+b/n+h/n^2))
+        min(1,max(0,pnorm(z)+exp(-z^2/2)*z*correction/n))
       }
-      distances <- rowSums((permutations - rep(1:n,each=nrow(permutations)))^2)
-      p <- tailProbability(mean(distances>=round(s)),mean(distances<=round(s)))
+      p <- tailProbability(lower(2*total-round(s)),lower(round(s)))
+    } else if (n==2) {
+      warning("NaNs produced")
+      p <- NaN
     } else {
       r <- if (continuity) 1-s/(total+1) else estimate
       t <- r*sqrt((n-2)/(1-r*r))
       p <- tailProbability(pt(t,n-2),pt(t,n-2,lower.tail=FALSE))
     }
     estimate <- c(rho=estimate)
-    null <- c(rho=0)
-    title <- "Spearman's rank correlation rho"
   } else {
     pairs <- n*(n-1)/2
     score <- 0
+    x <- rank(x)
+    y <- rank(y)
     for (i in 2:n) {
       j <- seq_len(i-1)
       score <- score + sum(sign(x[i]-x[j])*sign(y[i]-y[j]))
@@ -676,19 +709,8 @@ q <- function(save="default", status=0, runLast=TRUE) .nativrQuit(save,status,ru
     b <- as.numeric(table(y))
     tiedPairs <- function(v) sum(v*(v-1)/2)
     estimate <- c(tau=score/sqrt((pairs-tiedPairs(a))*(pairs-tiedPairs(b))))
-    null <- c(tau=0)
-    title <- "Kendall's rank correlation tau"
     if (exact) {
-      # Convolve the independent insertion ranks to count inversions.
-      mass <- 1
-      for (k in 2:n) {
-        previous <- mass
-        mass <- numeric(length(previous)+k-1)
-        for (j in 0:(k-1)) {
-          ii <- seq_along(previous)+j
-          mass[ii] <- mass[ii]+previous/k
-        }
-      }
+      mass <- .nativrRankMass(n,FALSE)
       count <- (pairs+score)/2
       statistic <- c(T=count)
       p <- tailProbability(sum(mass[1:(count+1)]),sum(mass[(count+1):length(mass)]))
@@ -698,11 +720,13 @@ q <- function(save="default", status=0, runLast=TRUE) .nativrQuit(save,status,ru
       variance <- (varianceTerm(n)-varianceTerm(a)-varianceTerm(b))/18 +
                   tiedPairs(a)*tiedPairs(b)/pairs
       if (n>2) variance <- variance+triples(a)*triples(b)/(9*triples(n))
-      z <- (score-if (continuity) sign(score) else 0)/sqrt(variance)
+      z <- if (n==2) NaN else (score-if (continuity) sign(score) else 0)/sqrt(variance)
       statistic <- c(z=z)
       p <- tailProbability(pnorm(z),pnorm(z,lower.tail=FALSE))
     }
   }
+  null <- if (spearman) c(rho=0) else c(tau=0)
+  title <- if (spearman) "Spearman's rank correlation rho" else "Kendall's rank correlation tau"
   structure(list(statistic=statistic,parameter=NULL,p.value=p,estimate=estimate,
                  null.value=null,alternative=alternative,method=title,data.name=label),class="htest")
 }

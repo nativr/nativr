@@ -29,6 +29,8 @@ import {
   dataFrameRowName,
   dataFrameRowNames,
   dataFrameRowNamesAttribute,
+  rowNamesInfo,
+  withClassAfterRowNames,
   dataFrameValue,
   decodeRBase64Resource,
   decodeRSerialization,
@@ -105,6 +107,11 @@ import {
   recordErrorConditionCall,
   recordErrorConditionClasses,
   removeBinding,
+  extractArrayCell,
+  isCoordinateMatrixSubscript,
+  matchSubscripts,
+  subsetCoordinateMatrix,
+  replaceCoordinateMatrix,
   replaceDimensions,
   replaceExpressionElement,
   replaceExpressionSubset,
@@ -228,7 +235,7 @@ import { R_COLOUR_NAMES, R_DISTINCT_COLOUR_NAMES, namedRColour, parseRColour } f
 import type { RColour } from "./colours.js";
 import { CONDITION_NUMBER_BUILTIN_SPECS } from "./condition-number.js";
 import { CONVOLUTION_BUILTIN_SPECS } from "./convolution.js";
-import { COR_TEST_BUILTIN_SPECS } from "./cor-test.js";
+import { COR_TEST_BUILTIN_SPECS, rankPermutationMass } from "./cor-test.js";
 import { builtinChiSquareTest, chiSquareTestAsset } from "./chisq-test-specs.js";
 import { DENSITY_BUILTIN_SPECS } from "./density.js";
 import { EIGEN_BUILTIN_SPECS, symmetricEigenDecomposition } from "./eigen.js";
@@ -1120,6 +1127,17 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       { name: "full", defaultValue: { kind: "LogicalLiteral", value: true, span: SYNTHETIC_SPAN } },
     ],
   ),
+  {
+    ...defineBuiltin(".nativrRankMass", ["n", "spearman"], "numeric", async (invocation) => {
+      const matched = await matchExact(invocation, ["n", "spearman"]);
+      return rankPermutationMass(
+        invocation,
+        numericScalar(required(matched, "n", ".nativrRankMass"), "n"),
+        logicalFlag(matched.get("spearman"), false, "spearman"),
+      );
+    }),
+    exported: false,
+  },
   {
     ...defineBuiltin(
       ".nativrQuit",
@@ -4832,6 +4850,12 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     ),
   ),
   defineBuiltin("gamma", ["x"], "behavioral", builtinGamma),
+  defineBuiltin("digamma", ["x"], "behavioral", (invocation) =>
+    builtinGamma(invocation, "digamma"),
+  ),
+  defineBuiltin("trigamma", ["x"], "behavioral", (invocation) =>
+    builtinGamma(invocation, "trigamma"),
+  ),
   defineBuiltin("lgamma", ["x"], "behavioral", builtinLogGamma),
   withBuiltinFormals(
     defineBuiltin("beta", ["a", "b"], "numeric", (invocation) =>
@@ -5394,6 +5418,10 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     ),
     [{ name: "x" }],
   ),
+  withBuiltinFormals(
+    defineBuiltin(".row_names_info", ["x", "type"], "behavioral", builtinRowNamesInfo),
+    [{ name: "x" }, { name: "type", defaultValue: integerAst(1) }],
+  ),
   withBuiltinFormals(defineBuiltin(".set_row_names", ["n"], "behavioral", builtinSetRowNames), [
     { name: "n" },
   ]),
@@ -5424,14 +5452,14 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     "[<-",
     ["x", "...", "value"],
     "behavioral",
-    builtinSubsetReplacementCall,
+    (invocation) => builtinSubsetReplacementCall(invocation, false),
     "primitive",
   ),
   defineBuiltin(
     "[[<-",
     ["x", "...", "value"],
     "behavioral",
-    builtinElementReplacementCall,
+    (invocation) => builtinSubsetReplacementCall(invocation, true),
     "special",
   ),
   {
@@ -6298,13 +6326,9 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
       { name: "..." },
     ],
   ),
-  definePackageBuiltin(
-    "utils",
-    "str",
-    ["object", "...", "max.level", "vec.len", "list.len"],
-    "shape",
-    builtinStr,
-    "invisible",
+  withBuiltinFormals(
+    definePackageBuiltin("utils", "str", ["object", "..."], "behavioral", builtinStr, "invisible"),
+    [{ name: "object" }, { name: "..." }],
   ),
   defineBuiltin(
     "grep",
@@ -12245,6 +12269,13 @@ interface VirtualZipMemberConnection {
   loaded: boolean;
 }
 
+// Replay needs axis state even though the drawing journal already contains
+// transformed coordinates. Keep this metadata local to recorded commands.
+type RecordedGraphicsEvent = RGraphicsEvent & {
+  readonly logAxes?: string;
+  readonly clip?: readonly [number, number, number, number];
+};
+
 interface GraphicsState {
   readonly number: number;
   readonly name: "NativR" | "pdf" | "cairo_pdf" | "png" | "postscript" | "svg" | "tiff";
@@ -12333,7 +12364,7 @@ interface GraphicsState {
   pending: RGraphicsEvent[];
   pendingBytes: number;
   recordingEnabled: boolean;
-  recordedDisplayList: RGraphicsEvent[];
+  recordedDisplayList: RecordedGraphicsEvent[];
   recordedDisplayListBytes: number;
   displayList: RGraphicsEvent[];
   displayListBytes: number;
@@ -28654,6 +28685,27 @@ async function builtinBiplot(invocation: BuiltinInvocation, dispatch: boolean): 
   );
 }
 
+/** Compare frame attributes using the public integer labels without expanding compact ranges. */
+function comparableFrameAttributes(
+  value: RList | RPairlist,
+  checkpoint: () => void,
+): ReadonlyMap<string, RValue> {
+  if (!isDataFrame(value)) return value.attributes;
+  const rows = rowNamesInfo(value, 0, checkpoint);
+  if (rows.type !== "integer") return value.attributes;
+  if (rows.length === 0) return new Map(value.attributes).set("row.names", rows);
+  if (rows.length !== 2 || !isMissing(rows, 0) || isMissing(rows, 1)) return value.attributes;
+  const size = Math.abs(rows.values[1]!);
+  const attributes = new Map(value.attributes);
+  attributes.set(
+    "row.names",
+    size > 2
+      ? integerVector([0, size], [1, 0])
+      : integerVector(Array.from({ length: size }, (_, i) => i + 1)),
+  );
+  return attributes;
+}
+
 function identicalValue(
   left: RValue,
   right: RValue,
@@ -28690,7 +28742,12 @@ function identicalValue(
       const other = right as RList | RPairlist;
       if (
         left.length !== other.length ||
-        !attributesEqual(left.attributes, other.attributes, options, checkpoint)
+        !attributesEqual(
+          comparableFrameAttributes(left, checkpoint),
+          comparableFrameAttributes(other, checkpoint),
+          options,
+          checkpoint,
+        )
       ) {
         return false;
       }
@@ -30641,7 +30698,7 @@ async function builtinTransform(invocation: BuiltinInvocation): Promise<RValue> 
   }
 
   invocation.context.allocate(columns.length + source.rowCount);
-  const output = dataFrameValue(columns, names, source.rowNames);
+  const output = dataFrameValue(columns, names, source.rowNames, true);
   const classes = isDataFrame(input) ? vectorClasses(input) : undefined;
   return classes === undefined ? output : withClasses(output, classes);
 }
@@ -30747,7 +30804,7 @@ function transformSource(
   readonly columns: readonly RVector[];
   readonly names: readonly string[];
   readonly rowCount: number;
-  readonly rowNames: readonly string[];
+  readonly rowNames: readonly string[] | RList;
 } {
   if (input.type !== "list") {
     return {
@@ -30760,7 +30817,7 @@ function transformSource(
 
   if (isDataFrame(input)) {
     const rowCount = dataFrameRowCount(input);
-    const rowNames = dataFrameRowNames(input, invocation.context);
+
     return {
       columns: input.values.map((column) => {
         if (!isVector(column)) {
@@ -30771,10 +30828,7 @@ function transformSource(
       names:
         vectorNames(input) ?? Array.from({ length: input.length }, (_, index) => `X${index + 1}`),
       rowCount,
-      rowNames:
-        rowNames?.type === "character"
-          ? rowNames.values
-          : Array.from({ length: rowCount }, (_, index) => String(index + 1)),
+      rowNames: input,
     };
   }
 
@@ -31016,22 +31070,7 @@ async function builtinInternalSubset(
   callName?: string,
 ): Promise<RValue> {
   const call = callName ?? (single ? ".subset2" : ".subset");
-  let targetArgument: BuiltinCallArgument | undefined;
-  let exact = true;
-  let drop = true;
-  const indexArguments: BuiltinCallArgument[] = [];
-  for (const argument of invocation.arguments) {
-    if (targetArgument === undefined) {
-      targetArgument = argument;
-    } else if (single && argument.name === "exact") {
-      exact = logicalFlag(await invocation.force(argument.promise), true, "exact");
-    } else if (argument.name === "drop") {
-      const value = await invocation.force(argument.promise);
-      if (!single) drop = logicalFlag(value, true, "drop");
-    } else {
-      indexArguments.push(argument);
-    }
-  }
+  const [targetArgument, ...args] = invocation.arguments;
   if (targetArgument === undefined || targetArgument.promise.missing) {
     throw new REvaluationError("NRE2103", `${call}() requires x.`);
   }
@@ -31048,10 +31087,24 @@ async function builtinInternalSubset(
           ),
         }
       : original;
-  const indices: (RValue | undefined)[] = [];
-  for (const argument of indexArguments) {
-    indices.push(argument.promise.missing ? undefined : await invocation.force(argument.promise));
-  }
+  const matched = matchSubscripts(
+    args,
+    single,
+    false,
+    callName !== undefined && isDataFrame(target),
+    () => invocation.context.checkpoint(),
+  );
+  for (const message of matched.warnings) invocation.context.warn({ code: "NRW3305", message });
+  if (matched.error !== undefined) throw matched.error;
+  const values = new Map<BuiltinCallArgument, RValue>();
+  for (const arg of args)
+    if (!arg.promise.missing) values.set(arg, await invocation.force(arg.promise));
+  const indexArguments = matched.indices;
+  const indices = indexArguments.map((arg) => values.get(arg));
+  const dropValue = matched.drop && values.get(matched.drop);
+  const exactValue = matched.exact && values.get(matched.exact);
+  const drop = single || dropValue === undefined || logicalFlag(dropValue, true, "drop");
+  const exact = exactValue === undefined || logicalFlag(exactValue, true, "exact");
 
   if (callName !== undefined && isVector(target) && target.s4 === true) {
     const arguments_: { name: string; value: RValue }[] = [{ name: "x", value: target }];
@@ -31111,6 +31164,10 @@ async function builtinInternalSubset(
     );
   }
 
+  if (single && indices.length > 1 && !isDataFrame(target))
+    return extractArrayCell(target, indices, invocation.context);
+  if (!single && indices.length === 1 && isCoordinateMatrixSubscript(target, indices[0]))
+    return subsetCoordinateMatrix(target, indices[0], invocation.context);
   const dimensions = vectorDimensions(target);
   const dimensional = indices.length >= 2 || (dimensions?.length === 1 && indices.length === 1);
   if (dimensional) {
@@ -39485,26 +39542,59 @@ async function logGammaValue(
   };
 }
 
-async function builtinGamma(invocation: BuiltinInvocation): Promise<RValue> {
-  const matched = await matchLazyArguments(invocation, ["x"]);
-  const argument = matched.get("x");
-  if (argument === undefined || argument.promise.missing) {
-    throw new REvaluationError("NRE2103", "gamma requires x.");
+// Shift away from the poles before evaluating the differentiated
+// Euler-Maclaurin expansion for log Gamma. Reflection uses the original
+// argument, including its rounding when multiplied by pi.
+function gammaDerivative(x: number, second: boolean, math: ElementaryMath): number {
+  if (Number.isNaN(x)) return x;
+  if (x === Infinity) return second ? 0 : Infinity;
+  if (x <= 0 && Math.floor(x) === x) return second ? Infinity : NaN;
+  // Black-box boundary for positive reciprocal powers near overflow.
+  if (x > 0 && x < (second ? 7.292148297716579e-153 : 5.31754267958908e-305)) return NaN;
+  let z = x < 0 ? 1 - x : x;
+  let shift = 0;
+  while (z < 12) {
+    shift += second ? 1 / (z * z) : -1 / z;
+    z++;
   }
+  const r = 1 / z;
+  const u = r * r;
+  if (second) {
+    const series =
+      1 / 6 - u * (1 / 30 - u * (1 / 42 - u * (1 / 30 - u * (5 / 66 - (u * 691) / 2730))));
+    const result = shift + u / 2 + r * (1 + u * series);
+    return x < 0 ? (Math.PI / math.unary("sin", Math.PI * x)) ** 2 - result : result;
+  }
+  const series =
+    1 / 12 - u * (1 / 120 - u * (1 / 252 - u * (1 / 240 - u * (1 / 132 - (u * 691) / 32760))));
+  const result = shift + math.unary("log", z) - r / 2 - u * series;
+  return x < 0 ? result - Math.PI / math.unary("tan", Math.PI * x) : result;
+}
+
+async function builtinGamma(
+  invocation: BuiltinInvocation,
+  call: "gamma" | "digamma" | "trigamma" = "gamma",
+): Promise<RValue> {
+  const args = invocation.arguments;
+  if (args.length !== 1)
+    throw new REvaluationError(
+      "NRE2103",
+      `${args.length} arguments passed to '${call}' which requires 1`,
+    );
+  const argument = args[0]!;
+  if (argument.promise.missing) throw new REvaluationError("NRE2103", "argument 1 is empty");
+  if (argument.name && argument.name !== "x")
+    throw new REvaluationError(
+      "NRE2103",
+      `supplied argument name '${argument.name}' does not match 'x'`,
+    );
   const value = await invocation.force(argument.promise);
-  const dispatched = await invocation.dispatchS3IfPresent("gamma", value, invocation.arguments);
+  const dispatched =
+    (await invocation.dispatchS3IfPresent(call, value, args)) ??
+    (await invocation.dispatchS3IfPresent(call, value, args, true, 0, "Math"));
   if (dispatched !== undefined) return dispatched;
-  const groupDispatched = await invocation.dispatchS3IfPresent(
-    "gamma",
-    value,
-    invocation.arguments,
-    true,
-    0,
-    "Math",
-  );
-  if (groupDispatched !== undefined) return groupDispatched;
   if (isFactor(value)) {
-    throw new RTypeMismatchError("NRT3451", "'gamma' not meaningful for factors.");
+    throw new RTypeMismatchError("NRT3451", `'${call}' not meaningful for factors`);
   }
   const input = requireMathNumeric(value);
   if (input.type === "complex") {
@@ -39517,7 +39607,10 @@ async function builtinGamma(invocation: BuiltinInvocation): Promise<RValue> {
     invocation.context.checkpoint();
     if (isMissing(input, index)) continue;
     const source = numberAt(input, index);
-    const result = gammaReal(source);
+    const result =
+      call === "gamma"
+        ? gammaReal(source)
+        : gammaDerivative(source, call === "trigamma", invocation.context.math);
     if (!Number.isNaN(source) && Number.isNaN(result)) producedNaN = true;
     output[index] = result;
   }
@@ -42921,6 +43014,24 @@ async function builtinRowNames(invocation: BuiltinInvocation): Promise<RValue> {
   return dispatched ?? builtinAxisNames(invocation, "row");
 }
 
+async function builtinRowNamesInfo(invocation: BuiltinInvocation): Promise<RValue> {
+  const matched = await matchExact(invocation, ["x", "type"]);
+  const input = required(matched, "x", ".row_names_info");
+  const control = matched.get("type");
+  let type = 1;
+  if (control !== undefined) {
+    if (!isAtomic(control) || control.length === 0 || isMissing(control, 0))
+      throw new RTypeMismatchError("NRT3358", "invalid 'type' argument");
+    const first =
+      control.length === 1 ? control : atomicCells([{ vector: control, index: 0 }], invocation);
+    const converted = coerceAtomicToInteger(first, invocation);
+    type = converted.values[0]!;
+    if (isMissing(converted, 0) || type < 0 || type > 2)
+      throw new RTypeMismatchError("NRT3358", "invalid 'type' argument");
+  }
+  return rowNamesInfo(input, type, () => invocation.context.checkpoint());
+}
+
 async function builtinSetRowNames(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["n"]);
   const input = required(matched, "n", ".set_row_names");
@@ -42988,20 +43099,46 @@ async function builtinAxisNamesReplacement(
       `attempt to set '${axis}names' on an object with ${axis === "row" ? "no" : "less than two"} dimensions`,
     );
   }
+  if (axis === "row" && isDataFrame(value)) {
+    const count = dataFrameRowCount(value);
+    if (replacement.type === "null") {
+      invocation.context.allocate(count);
+      return {
+        ...withAttribute(value, "row.names", characterVector(automaticDataFrameRowNames(count))),
+        automaticRowNames: true,
+      };
+    }
+    if (!isAtomic(replacement) || replacement.length !== count)
+      throw new REvaluationError("NRE2244", "invalid 'row.names' length");
+    const rows =
+      replacement.type === "integer" && !isFactor(replacement)
+        ? replacement
+        : coerceAtomicToCharacter(replacement, invocation);
+    invocation.context.allocate(count);
+    const seen = new Set<string | number>();
+    const duplicates = new Set<string | number>();
+    for (let i = 0; i < count; i++) {
+      invocation.context.checkpoint();
+      if (isMissing(rows, i))
+        throw new REvaluationError("NRE2244", "missing values in 'row.names' are not allowed");
+      const label = rows.values[i]!;
+      if (seen.has(label)) duplicates.add(label);
+      seen.add(label);
+    }
+    if (duplicates.size) {
+      invocation.context.warn({
+        code: "NRW1121",
+        message: `non-unique ${duplicates.size === 1 ? "value" : "values"} when setting 'row.names': ${[...duplicates].map((x) => "'" + x + "'").join(", ")}`,
+      });
+      throw new REvaluationError("NRE2244", "duplicate 'row.names' are not allowed");
+    }
+    return withAttribute(value, "row.names", rows);
+  }
   const names = axisNamesReplacement(replacement, dimensions[axisIndex] ?? 0, invocation);
   if (isDataFrame(value)) {
-    if (axis === "column") {
-      return names.type === "null"
-        ? withoutAttribute(value, "names")
-        : withAttribute(value, "names", names);
-    }
-    return withAttribute(
-      value,
-      "row.names",
-      names.type === "null"
-        ? characterVector(Array.from({ length: dimensions[0] ?? 0 }, (_, index) => `${index + 1}`))
-        : names,
-    );
+    return names.type === "null"
+      ? withoutAttribute(value, "names")
+      : withAttribute(value, "names", names);
   }
   const existing = validatedDimensionNames(value);
   const entries = Array.from(
@@ -46274,7 +46411,8 @@ async function builtinChiSquareProbability(invocation: BuiltinInvocation): Promi
       );
     }
     const result = logarithmic ? Math.log(probability) : probability;
-    if (Number.isNaN(result)) producedNaN = true;
+    if (Number.isNaN(result) && ![quantile, degree, noncentrality].some(Number.isNaN))
+      producedNaN = true;
     output[index] = result;
   }
   if (producedNaN) {
@@ -49766,7 +49904,7 @@ async function builtinFormatDataFrame(invocation: BuiltinInvocation): Promise<RV
     rowNamesValue.type === "character"
       ? [...rowNamesValue.values]
       : Array.from({ length: dataFrameRowCount(input) }, (_, index) => String(index + 1));
-  return dataFrameValue(columns, names, rowNames, input.automaticRowNames ?? false);
+  return dataFrameValue(columns, names, rowNames);
 }
 
 async function builtinToString(
@@ -54196,24 +54334,30 @@ async function builtinStr(invocation: BuiltinInvocation): Promise<RValue> {
     false,
   );
   if (dispatched !== undefined) return dispatched;
+  const depth = controls.get("max.level");
   const maxLevel =
-    controls.get("max.level") === undefined
-      ? 99
-      : Math.max(0, Math.trunc(numericScalar(controls.get("max.level") as RValue, "max.level")));
+    depth === undefined || (isAtomic(depth) && depth.length === 1 && isMissing(depth, 0))
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, Math.trunc(numericScalar(depth, "max.level")));
   const vectorLength =
     controls.get("vec.len") === undefined
-      ? 10
+      ? 4
       : nonNegativeInteger(controls.get("vec.len"), "vec.len");
   const listLength =
     controls.get("list.len") === undefined
       ? 99
       : nonNegativeInteger(controls.get("list.len"), "list.len");
-  const lines = formatStructureLines(object, { listLength, maxLevel, vectorLength }, 0);
+  const lines = formatStructureLines(
+    object,
+    { listLength, maxLevel, vectorLength, context: invocation.context },
+    0,
+  );
   invocation.context.writeOutput({ stream: "stdout", text: `${lines.join("\n")}\n` });
   return R_NULL;
 }
 
 interface StructureOptions {
+  readonly context: BuiltinInvocation["context"];
   readonly listLength: number;
   readonly maxLevel: number;
   readonly vectorLength: number;
@@ -54248,103 +54392,110 @@ function headTailRequest(value: RValue | undefined): number {
   return Math.trunc(requested);
 }
 
-function formatStructureLines(value: RValue, options: StructureOptions, level: number): string[] {
+function formatStructureLines(
+  value: RValue,
+  options: StructureOptions,
+  level: number,
+  frameColumn = false,
+): string[] {
+  options.context.checkpoint();
+  if (level > options.context.limits.maxCallDepth || level > 512)
+    throw new RResourceLimitError("NRL4004", "Maximum value printing depth exceeded.");
+  const indent = " " + " ..".repeat(level);
   if (value.type === "null") return [" NULL"];
-  if (value.type === "list") {
-    if (isDataFrame(value)) {
-      const rowCount = dataFrameRowCount(value);
-      const names = vectorNames(value) ?? [];
-      const lines = [`'data.frame':\t${rowCount} obs. of  ${value.length} variables:`];
-      const limit = Math.min(value.length, options.listLength);
-      const nameWidth = Math.max(0, ...names.slice(0, limit).map((name) => name.length));
-      for (let index = 0; index < limit; index += 1) {
-        const column = value.values[index] ?? R_NULL;
-        const summary = formatStructureSummary(column, options);
-        lines.push(` $ ${(names[index] ?? "").padEnd(nameWidth)}: ${summary.trimStart()}`);
-      }
-      if (limit < value.length) lines.push(` [list output truncated at ${limit} entries]`);
-      return lines;
+  if (value.type === "list" || value.type === "pairlist") {
+    const frame = isDataFrame(value);
+    if (value.type === "list" && value.length === 0 && !frame) return [" list()"];
+    const label = value.type === "pairlist" ? "Dotted pair list" : "List";
+    const header = frame
+      ? `'data.frame':\t${dataFrameRowCount(value)} obs. of  ${value.length} variable${value.length === 1 ? "" : "s"}${value.length ? ":" : ""}`
+      : `${label} of ${value.length}`;
+    const lines = [header];
+    if (level >= options.maxLevel) return lines;
+    const names = vectorNames(value);
+    const limit = Math.min(value.length, options.listLength);
+    let width = 0;
+    for (const name of names ?? []) {
+      options.context.checkpoint();
+      width = Math.max(width, name.length);
     }
-    return formatStructureListLines(value, options, level);
+    if (width * limit > options.context.limits.maxOutputBytes) {
+      throw new RResourceLimitError("NRL4007", "Evaluation output size limit exceeded.");
+    }
+    for (let index = 0; index < limit; index++) {
+      const child = formatStructureLines(
+        value.values[index] ?? R_NULL,
+        options,
+        level + 1,
+        frame && level === 0,
+      );
+      const prefix = indent + "$ " + (names?.[index] ?? "").padEnd(width) + ":";
+      lines.push(prefix + child[0]);
+      for (let i = 1; i < child.length; i++) lines.push(child[i]!);
+    }
+    if (limit < value.length) lines.push(indent + " [list output truncated]");
+    return lines;
   }
-  if (value.type === "pairlist") return formatStructureListLines(value, options, level);
-  const lines = [formatStructureSummary(value, options)];
+  const lines = [formatStructureSummary(value, options, frameColumn)];
   if (isAttributedSequence(value)) {
     const names = vectorNames(value);
     if (names !== undefined) {
-      const displayed = names
-        .slice(0, options.vectorLength)
-        .map((name) => JSON.stringify(name))
-        .join(" ");
-      lines[0] = ` Named${lines[0] ?? ""}`;
+      lines[0] = " Named" + lines[0];
       lines.push(
-        ` - attr(*, "names")= chr [1:${names.length}] ${displayed}${
-          names.length > options.vectorLength ? " ..." : ""
-        }`,
+        indent +
+          '- attr(*, "names")=' +
+          formatStructureSummary(characterVector(names), options, false),
       );
     }
   }
   return lines;
 }
 
-function formatStructureListLines(
-  value: RList | RPairlist,
+function formatStructureSummary(
+  value: RValue,
   options: StructureOptions,
-  level: number,
-): string[] {
-  const names = vectorNames(value);
-  const label = value.type === "pairlist" ? "Dotted pair list" : "List";
-  const lines = [`${label} of ${value.length}`];
-  if (level >= options.maxLevel) return lines;
-  const limit = Math.min(value.length, options.listLength);
-  const nameWidth = Math.max(
-    0,
-    ...(names?.slice(0, limit).map((name) => name.length) ?? [String(limit).length + 2]),
-  );
-  for (let index = 0; index < limit; index += 1) {
-    const name = names?.[index] ?? `[[${index + 1}]]`;
-    const child = value.values[index] ?? R_NULL;
-    const prefix = ` $ ${name.padEnd(nameWidth)}:`;
-    if (child.type === "list" && !isDataFrame(child) && level + 1 < options.maxLevel) {
-      const nested = formatStructureListLines(child, options, level + 1);
-      lines.push(prefix + nested[0]);
-      for (const line of nested.slice(1))
-        lines.push(line.startsWith("  ..") ? "  .. " + line.slice(2) : "  .." + line.slice(1));
-    } else lines.push(prefix + " " + formatStructureSummary(child, options).trimStart());
-  }
-  if (limit < value.length) lines.push(` [list output truncated at ${limit} entries]`);
-  return lines;
-}
-
-function formatStructureSummary(value: RValue, options: StructureOptions): string {
-  if (value.type === "null") return "NULL";
+  frameColumn: boolean,
+): string {
+  const requested = options.vectorLength;
+  // Integer previews use 2.5 entries per unit, rounded to the nearest even count on ties.
+  const count = roundNumber(requested * 2.5, 0);
   if (isFactor(value)) {
     const levels = factorLevels(value);
-    const levelText = levels.map((level) => JSON.stringify(level)).join(",");
-    const values = Array.from(
-      { length: Math.min(value.length, options.vectorLength) },
-      (_, index) => (isMissing(value, index) ? "NA" : String(value.values[index] ?? 0)),
+    const levelText =
+      levels
+        .slice(0, 4)
+        .map((level) => JSON.stringify(level))
+        .join(",") + (levels.length > 4 ? ",.." : "");
+    const values = Array.from({ length: Math.min(value.length, count) }, (_, index) =>
+      isMissing(value, index) ? "NA" : String(value.values[index] ?? 0),
     );
-    return ` Factor w/ ${levels.length} levels ${levelText}: ${values.join(" ")}${
-      value.length > options.vectorLength ? " ..." : ""
-    }`;
+    return ` Factor w/ ${levels.length} level${levels.length === 1 ? "" : "s"} ${levelText}: ${values.join(" ")}${value.length > count ? " ..." : ""}`;
   }
   if (isAtomic(value)) {
     const type = structureTypeName(value);
     const dimensions = vectorDimensions(value);
+    if (value.length === 0 && dimensions === undefined)
+      return ` ${type}${frameColumn ? "" : "(0)"} `;
     const shape =
       dimensions === undefined
         ? value.length === 1
           ? ""
-          : ` [1:${value.length}]`
+          : frameColumn
+            ? " "
+            : ` [1:${value.length}]`
         : ` [${dimensions.map((dimension) => `1:${dimension}`).join(", ")}]`;
-    const displayed = Array.from(
-      { length: Math.min(value.length, options.vectorLength) },
-      (_, index) => printedAtom(value, index, DEFAULT_PRINT_OPTIONS, true),
-    ).join(" ");
-    return ` ${type}${shape}${displayed === "" ? "" : ` ${displayed}`}${
-      value.length > options.vectorLength ? " ..." : ""
-    }`;
+    const limit =
+      value.type === "character"
+        ? requested
+        : value.type === "logical"
+          ? Math.floor(requested * 1.5)
+          : count;
+    const printOptions = { ...DEFAULT_PRINT_OPTIONS, digits: 3 };
+    const displayed = Array.from({ length: Math.min(value.length, limit) }, (_, index) => {
+      options.context.checkpoint();
+      return printedAtom(value, index, printOptions, true);
+    }).join(" ");
+    return ` ${type}${shape} ${limit === 0 && value.type !== "character" ? "NULL" : displayed}${value.length > limit ? " ..." : ""}`;
   }
   if (value.type === "expression") return ` expression(${value.values.length})`;
   if (value.type === "symbol") return ` symbol ${value.name}`;
@@ -60544,6 +60695,24 @@ function barplotValueLimits(
   return [lower, upper];
 }
 
+function defaultAxisEntries(
+  invocation: BuiltinInvocation,
+  state: GraphicsState,
+  horizontal: boolean,
+): GraphicsAxisEntry[] {
+  const limits = horizontal ? state.xlim : state.ylim;
+  const logarithmic = horizontal ? state.xlog : state.ylog;
+  if (!logarithmic) return [...linearAxisEntries(limits)];
+  const configured = state.parameters.get(horizontal ? "xaxp" : "yaxp");
+  const parameters =
+    configured === undefined
+      ? axisTickParameters(limits, true, 5)
+      : axisParameterNumbers(configured);
+  return axisTickValues(parameters, true, 5, invocation, limits)
+    .map((value, labelIndex) => ({ value, labelIndex, missing: false }))
+    .sort(graphicsAxisOrder);
+}
+
 function linearAxisEntries(limits: readonly [number, number]): readonly GraphicsAxisEntry[] {
   const parameters = linearAxisParameters(limits);
   const intervals = Math.floor(Math.abs(parameters[2]) + 0.25);
@@ -61334,8 +61503,24 @@ async function builtinPlotDefault(invocation: BuiltinInvocation): Promise<RValue
   if (axes && fileLayout) {
     const style = new Map(controls);
     for (const key of ["col", "lty", "lwd"]) style.delete(key);
-    if (!log.x) drawGraphicsAxis(invocation, state, 1, linearAxisEntries(xlim), [], true, style);
-    if (!log.y) drawGraphicsAxis(invocation, state, 2, linearAxisEntries(ylim), [], true, style);
+    drawGraphicsAxis(
+      invocation,
+      state,
+      1,
+      defaultAxisEntries(invocation, state, true),
+      [],
+      true,
+      style,
+    );
+    drawGraphicsAxis(
+      invocation,
+      state,
+      2,
+      defaultAxisEntries(invocation, state, false),
+      [],
+      true,
+      style,
+    );
   }
   if (ann) {
     const annotations = new Map<string, RValue>();
@@ -61611,8 +61796,9 @@ function plotScaledWindowLimits(
 
 function capLogarithmicWindow(limits: readonly [number, number]): readonly [number, number] {
   const cap = 308.2503507545143;
+  const lower = 10 ** limits[0] === 0 ? -307.6483341948061 : limits[0];
   return limits[0] <= limits[1]
-    ? [limits[0], Math.min(limits[1], cap)]
+    ? [lower, Math.min(limits[1], cap)]
     : [Math.min(limits[0], cap), limits[1]];
 }
 
@@ -61676,6 +61862,11 @@ function plotDefaultGeometry(
   controls: ReadonlyMap<string, RValue>,
 ): void {
   if (type === "n" || coordinates.x.length === 0) return;
+  const xpd = controls.get("xpd") ?? state.parameters.get("xpd");
+  const clip =
+    state.kind === "svg" && !graphicsAxisFlag(xpd, true)
+      ? { clip: state.clip ?? ([...state.xlim, ...state.ylim] as const) }
+      : {};
   const colors = graphicsSegmentColours(controls.get("col"), invocation);
   const lineTypes = graphicsSegmentLineTypes(controls.get("lty"));
   const lineWidths = graphicsSegmentLineWidths(controls.get("lwd"));
@@ -61731,7 +61922,8 @@ function plotDefaultGeometry(
       }
     }
   }
-  if (segments.length > 0) writeGraphics(invocation, state, { kind: "segments", segments });
+  if (segments.length > 0)
+    writeGraphics(invocation, state, { kind: "segments", segments, ...clip });
 
   if (type !== "p" && type !== "b" && type !== "o") return;
   const symbols = graphicsPointSymbols(controls.get("pch"), invocation);
@@ -61770,7 +61962,7 @@ function plotDefaultGeometry(
       lineWidth,
     });
   }
-  if (points.length > 0) writeGraphics(invocation, state, { kind: "points", points });
+  if (points.length > 0) writeGraphics(invocation, state, { kind: "points", points, ...clip });
 }
 
 interface GraphicsTitleStyle {
@@ -62402,25 +62594,40 @@ async function builtinPlotWindow(invocation: BuiltinInvocation): Promise<RValue>
   const values = new Map<string, RValue>();
   for (const [name, argument] of matched)
     values.set(name, await invocation.force(argument.promise));
-  for (const argument of dots) await invocation.force(argument.promise);
-  const state = graphicsState(invocation, "plot.window");
-  const xlim = graphicsLimits(required(values, "xlim", "plot.window"), "xlim");
-  const ylim = graphicsLimits(required(values, "ylim", "plot.window"), "ylim");
-  const log = values.get("log");
-  if (log !== undefined && characterScalar(log, "log") !== "") {
-    throw new RUnsupportedFeatureError(
-      "NRU6145",
-      "plot.window(log=) currently supports linear axes only.",
-    );
+  for (const argument of dots) {
+    const v = await invocation.force(argument.promise);
+    if (argument.name === "xaxs" || argument.name === "yaxs") values.set(argument.name, v);
   }
-  // GNU R treats NA, NaN, non-positive, and non-finite asp values as the
-  // no-fixed-aspect sentinel. Positive-aspect window expansion is handled by
-  // the higher-level plotting path; plot.window must still accept the sentinel.
-  state.xlim = xlim;
-  state.ylim = ylim;
-  state.xlog = false;
-  state.ylog = false;
-  state.parameters.set("usr", doubleVector([xlim[0], xlim[1], ylim[0], ylim[1]]));
+  const state = graphicsState(invocation, "plot.window");
+  const log = plotLogAxes(values.get("log"));
+  const limits = (name: "xlim" | "ylim", style: "xaxs" | "yaxs", logarithmic: boolean) => {
+    const supplied = required(values, name, "plot.window");
+    if (!log.x && !log.y) return graphicsLimits(supplied, name);
+    const expansion = plotAxisExpansion(values.get(style) ?? state.parameters.get(style), style);
+    if (logarithmic) {
+      const source = graphicsNumbers(supplied, name);
+      if (source.some((x) => x < 0))
+        throw new RTypeMismatchError("NRT3353", "Logarithmic axis must have positive limits");
+      if (source.length === 2 && source.includes(0)) {
+        const transformed = source.map((x) => Math.log10(x));
+        const label = transformed
+          .map((x) => (Number.isFinite(x) ? formatPrintNumber(x, 6) : "-inf"))
+          .join(",");
+        invocation.context.warn({
+          code: "NRW1161",
+          message: `nonfinite axis=${name === "xlim" ? 1 : 2} limits [GScale(${label},..); log=TRUE] -- corrected now`,
+        });
+        // The window correction precedes the regular four-percent expansion.
+        const corrected = doubleVector(transformed.map((x) => (x === -Infinity ? -320 : x)));
+        return capLogarithmicWindow(plotWindowLimits(corrected, doubleVector([]), name, expansion));
+      }
+    }
+    return plotScaledWindowLimits(supplied, doubleVector([]), logarithmic, name, expansion);
+  };
+  const xlim = limits("xlim", "xaxs", log.x);
+  const ylim = limits("ylim", "yaxs", log.y);
+  state.xlog = log.x;
+  state.ylog = log.y;
   writeGraphics(invocation, state, { kind: "window", xlim, ylim });
   return R_NULL;
 }
@@ -64439,7 +64646,7 @@ function axisTickParameters(
       ? [linear[1], linear[0], -Math.abs(linear[2])]
       : [linear[0], linear[1], -Math.abs(linear[2])];
   }
-  const lowerExponent = Math.max(-323, Math.ceil(lowerUsr - 1e-12));
+  const lowerExponent = Math.max(-307, Math.ceil(lowerUsr - 1e-12));
   const upperExponent = Math.min(308, Math.floor(upperUsr + 1e-12));
   const decades = Math.max(0, upperExponent - lowerExponent);
   const code = decades <= 2 ? 3 : decades <= 3 ? 2 : 1;
@@ -64497,11 +64704,12 @@ function axisTickValues(
   const upperExponent = Math.ceil(Math.log10(upper) - 1e-12);
   const values: number[] = [];
   if (code === 1) {
-    const exponentStep = Math.max(
-      1,
-      Math.round(Math.max(0, upperExponent - lowerExponent) / intervalCount),
-    );
-    for (let exponent = lowerExponent; exponent <= upperExponent; exponent += exponentStep) {
+    // Thin the complete decades selected by axp. Fractional viewport
+    // margins should neither shift the first tick nor increase the stride.
+    const first = Math.round(Math.log10(Math.min(start, end)));
+    const last = Math.round(Math.log10(Math.max(start, end)));
+    const exponentStep = Math.max(1, Math.floor((last - first) / intervalCount));
+    for (let exponent = first; exponent <= last; exponent += exponentStep) {
       const value = 10 ** exponent;
       if (value >= lower * (1 - 1e-12) && value <= upper * (1 + 1e-12)) values.push(value);
     }
@@ -64600,17 +64808,7 @@ async function builtinGraphicsAxis(invocation: BuiltinInvocation): Promise<RValu
   const atValue = await value("at");
   let entries: GraphicsAxisEntry[];
   if (!atSupplied || atValue === undefined || atValue.type === "null") {
-    const parameters = linearAxisParameters(side === 1 || side === 3 ? state.xlim : state.ylim);
-    const intervals = Math.floor(Math.abs(parameters[2]) + 0.25);
-    const step = intervals === 0 ? 0 : (parameters[1] - parameters[0]) / intervals;
-    entries = Array.from({ length: intervals + 1 }, (_, index) => ({
-      value:
-        index === intervals
-          ? parameters[1]
-          : Number((parameters[0] + step * index).toPrecision(15)),
-      missing: false,
-      labelIndex: index,
-    }));
+    entries = defaultAxisEntries(invocation, state, side === 1 || side === 3);
   } else {
     if (!isAtomic(atValue)) {
       throw new RTypeMismatchError("NRT3408", "axis() 'at' must be coercible to numeric.");
@@ -65105,7 +65303,13 @@ function drawGraphicsAxis(
   const limits = horizontal ? state.xlim : state.ylim;
   const lower = Math.min(limits[0], limits[1]);
   const upper = Math.max(limits[0], limits[1]);
-  const drawable = entries.filter(
+  // Keep labels and the invisible return value in data units. Only drawing
+  // coordinates use the log10 window, including explicit tick positions.
+  const logarithmic = horizontal ? state.xlog : state.ylog;
+  const positions = logarithmic
+    ? entries.map((entry) => ({ ...entry, value: Math.log10(entry.value) }))
+    : entries;
+  const drawable = positions.filter(
     (entry) =>
       !entry.missing &&
       Number.isFinite(entry.value) &&
@@ -65123,7 +65327,9 @@ function drawGraphicsAxis(
       : undefined;
   const position =
     suppliedPosition !== undefined && Number.isFinite(suppliedPosition)
-      ? suppliedPosition
+      ? (horizontal ? state.ylog : state.xlog)
+        ? Math.log10(suppliedPosition)
+        : suppliedPosition
       : horizontal
         ? side === 1
           ? state.ylim[0]
@@ -65131,6 +65337,7 @@ function drawGraphicsAxis(
         : side === 2
           ? state.xlim[0]
           : state.xlim[1];
+  if (!Number.isFinite(position)) return;
   const lineTypes = graphicsSegmentLineTypes(controls.get("lty"));
   const lineType = lineTypes[0] ?? "solid";
   const lineWidth = graphicsAxisLineWidth(controls.get("lwd"), invocation, 1);
@@ -65239,7 +65446,7 @@ function drawGraphicsAxis(
   const rotation = las === 2 ? 90 : las === 1 || las === 3 ? 0 : horizontal ? 0 : 90;
   const text: RGraphicsText[] = [];
   for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index]!;
+    const entry = positions[index]!;
     if (
       entry.missing ||
       !Number.isFinite(entry.value) ||
@@ -66358,7 +66565,17 @@ async function builtinGraphicsClip(invocation: BuiltinInvocation): Promise<RValu
     return first;
   };
   const state = graphicsState(invocation, "clip");
-  state.clip = [coordinate("x1"), coordinate("x2"), coordinate("y1"), coordinate("y2")];
+  const x1 = coordinate("x1"),
+    x2 = coordinate("x2"),
+    y1 = coordinate("y1"),
+    y2 = coordinate("y2");
+  const rect = [
+    state.xlog ? Math.log10(x1) : x1,
+    state.xlog ? Math.log10(x2) : x2,
+    state.ylog ? Math.log10(y1) : y1,
+    state.ylog ? Math.log10(y2) : y2,
+  ] as const;
+  if (rect.every(Number.isFinite)) state.clip = rect;
   invocation.setResultVisibility("invisible");
   return R_NULL;
 }
@@ -67831,7 +68048,7 @@ async function builtinPoints(invocation: BuiltinInvocation): Promise<RValue> {
     values.set(name, await invocation.force(argument.promise));
   }
   const controls = new Map<string, RValue>();
-  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty"]);
+  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty", "xpd"]);
   for (const argument of dots) {
     if (
       argument.name &&
@@ -67925,7 +68142,7 @@ async function builtinLinesDefault(
   };
 
   const controls = new Map<string, RValue>();
-  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty"]);
+  const supportedControls = new Set(["pch", "col", "bg", "cex", "lwd", "lty", "xpd"]);
   for (const argument of dots) {
     if (
       argument.name &&
@@ -73220,6 +73437,8 @@ async function builtinReplayPlot(invocation: BuiltinInvocation): Promise<RValue>
   for (const event of commands) {
     invocation.context.checkpoint();
     if (event.kind === "window") {
+      state.xlog = event.logAxes?.includes("x") ?? false;
+      state.ylog = event.logAxes?.includes("y") ?? false;
       state.xlim = event.xlim;
       state.ylim = event.ylim;
     }
@@ -73248,7 +73467,7 @@ function recordedPlotAttribute(value: RList, name: "load" | "attach"): RCharacte
   return attribute;
 }
 
-function graphicsEventValue(event: RGraphicsEvent): RList {
+function graphicsEventValue(event: RecordedGraphicsEvent): RList {
   if (event.kind === "new-page") {
     return listValue(
       [characterVector(["new-page"]), graphicsDisplayCall("C_plot_new", [])],
@@ -73262,14 +73481,15 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
         graphicsDisplayCall("C_plot_window", [
           doubleVector(event.xlim),
           doubleVector(event.ylim),
-          characterVector([""]),
+          characterVector([event.logAxes ?? ""]),
           logicalVector([false], [1]),
         ]),
         doubleVector(event.xlim),
         doubleVector(event.ylim),
         event.viewport === undefined ? R_NULL : doubleVector(event.viewport),
+        ...(event.logAxes ? [characterVector([event.logAxes])] : []),
       ],
-      ["kind", "display", "xlim", "ylim", "viewport"],
+      ["kind", "display", "xlim", "ylim", "viewport", ...(event.logAxes ? ["log"] : [])],
     );
   }
   if (event.kind === "segments") {
@@ -73303,8 +73523,20 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
         characterVector(colors),
         characterVector(lineTypes),
         doubleVector(lineWidths),
+        ...(event.clip ? [doubleVector(event.clip)] : []),
       ],
-      ["kind", "display", "x0", "y0", "x1", "y1", "col", "lty", "lwd"],
+      [
+        "kind",
+        "display",
+        "x0",
+        "y0",
+        "x1",
+        "y1",
+        "col",
+        "lty",
+        "lwd",
+        ...(event.clip ? ["clip"] : []),
+      ],
     );
   }
   if (event.kind === "points") {
@@ -73349,8 +73581,9 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
             ),
           ),
         ),
+        ...(event.clip ? [doubleVector(event.clip)] : []),
       ],
-      ["kind", "display", "points"],
+      ["kind", "display", "points", ...(event.clip ? ["clip"] : [])],
     );
   }
   if (event.kind === "text") {
@@ -73615,7 +73848,7 @@ function graphicsEventValue(event: RGraphicsEvent): RList {
   );
 }
 
-function graphicsEventValues(event: RGraphicsEvent): RList[] {
+function graphicsEventValues(event: RecordedGraphicsEvent): RList[] {
   if (event.kind !== "boxplot") return [graphicsEventValue(event)];
   return lowerRecordedBoxplot(event).map(graphicsEventValue);
 }
@@ -73805,7 +74038,10 @@ function graphicsDisplayCall(
   );
 }
 
-function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): RGraphicsEvent {
+function graphicsEventFromValue(
+  value: RValue,
+  invocation: BuiltinInvocation,
+): RecordedGraphicsEvent {
   if (value.type !== "list") {
     throw new RTypeMismatchError("NRT3333", "A recorded plot command is malformed.");
   }
@@ -73842,8 +74078,18 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
     ) {
       throw new RTypeMismatchError("NRT3333", "A recorded plot viewport is malformed.");
     }
+    const log = field("log");
+    if (
+      log !== undefined &&
+      (log.type !== "character" ||
+        log.length !== 1 ||
+        isMissing(log, 0) ||
+        !["", "x", "y", "xy"].includes(log.values[0] ?? "?"))
+    )
+      throw new RTypeMismatchError("NRT3333", "A recorded plot logarithmic axis is malformed.");
     return {
       kind: "window",
+      ...(log === undefined ? {} : { logAxes: log.values[0]! }),
       xlim: recordedPlotPair(field("xlim"), "xlim"),
       ylim: recordedPlotPair(field("ylim"), "ylim"),
       ...(viewport === undefined
@@ -73853,6 +74099,11 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
           }),
     };
   }
+  const rectangle = field("clip");
+  const bounds = rectangle === undefined ? undefined : recordedPlotNumbers(rectangle, "clip");
+  if (bounds && bounds.length !== 4)
+    throw new RTypeMismatchError("NRT3333", "A recorded plot clipping rectangle is malformed.");
+  const clip = bounds ? { clip: [bounds[0]!, bounds[1]!, bounds[2]!, bounds[3]!] as const } : {};
   if (kind.values[0] === "segments") {
     const x0 = recordedPlotNumbers(field("x0"), "x0");
     const y0 = recordedPlotNumbers(field("y0"), "y0");
@@ -73878,6 +74129,7 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
     invocation.context.allocate(count * 7);
     return {
       kind: "segments",
+      ...clip,
       segments: Array.from({ length: count }, (_, index) => ({
         x0: x0[index] ?? 0,
         y0: y0[index] ?? 0,
@@ -73896,7 +74148,7 @@ function graphicsEventFromValue(value: RValue, invocation: BuiltinInvocation): R
     }
     const points = pointsValue.values.map(recordedGraphicsPoint);
     invocation.context.allocate(points.length * 7);
-    return { kind: "points", points };
+    return { kind: "points", points, ...clip };
   }
   if (kind.values[0] === "text") {
     const labelsValue = field("labels");
@@ -74749,7 +75001,7 @@ function configurePlotMargins(
 function writeGraphics(
   invocation: BuiltinInvocation,
   state: GraphicsState,
-  event: RGraphicsEvent,
+  event: RecordedGraphicsEvent,
 ): void {
   if (event.kind === "segments") {
     const configured = state.parameters.get("lend");
@@ -74771,6 +75023,7 @@ function writeGraphics(
     }
   }
   if (event.kind === "window") {
+    delete state.clip;
     synchronizeGraphicsWindowParameters(state, event.xlim, event.ylim);
     if (state.kind !== "browser" && !event.viewport) {
       const [l, r, b, t] = graphicsParameterNumbers(state.parameters.get("plt")!, "plt");
@@ -74834,7 +75087,11 @@ function writeGraphics(
       state.recordedDisplayList = [event];
       state.recordedDisplayListBytes = 0;
     } else {
-      state.recordedDisplayList.push(event);
+      const recorded =
+        event.kind === "window" && (state.xlog || state.ylog)
+          ? { ...event, logAxes: (state.xlog ? "x" : "") + (state.ylog ? "y" : "") }
+          : event;
+      state.recordedDisplayList.push(recorded);
       state.recordedDisplayListBytes += bytes;
     }
   }
@@ -80917,19 +81174,9 @@ async function builtinOpsDataFrame(invocation: BuiltinInvocation): Promise<RValu
     }
     return column;
   });
-  const rowNames = frame.attributes.get("row.names");
-  const resultRowNames =
-    resultRows === 0
-      ? []
-      : rowNames?.type === "character"
-        ? rowNames.values.map((name) => name ?? "")
-        : Array.from({ length: resultRows }, (_, row) => String(row + 1));
-  return dataFrameValue(
-    columns,
-    names,
-    resultRowNames,
-    resultRows === rows ? (frame.automaticRowNames ?? false) : true,
-  );
+  return resultRows === rows
+    ? dataFrameValue(columns, names, frame)
+    : dataFrameValue(columns, names, automaticDataFrameRowNames(resultRows), true);
 }
 
 async function builtinCompleteCases(invocation: BuiltinInvocation): Promise<RValue> {
@@ -86301,7 +86548,13 @@ async function builtinMarginTable(invocation: BuiltinInvocation): Promise<RValue
     const slice = subsetVector(input, integerVector(positions), invocation.context);
     results.push(await invocation.invoke(sum, [{ value: slice }]));
   }
-  let output = simplifyResults(results, undefined, invocation);
+  // An empty margin still has the result type of summing a slice.
+  let output =
+    outputLength === 0
+      ? await invocation.invoke(sum, [{ value: input }])
+      : simplifyResults(results, undefined, invocation);
+  if (outputLength === 0 && isVector(output))
+    output = subsetVector(output, integerVector([]), invocation.context);
   if (!isVector(output)) return output;
   output = withDimensions(output, marginDimensions);
   if (dimensionNames !== undefined) {
@@ -87243,27 +87496,31 @@ async function builtinDataFrame(invocation: BuiltinInvocation): Promise<RValue> 
     : frame.names;
   const explicitRowNames = matched.get("row.names");
   let rowCount = frame.rowCount;
+  let integerRows: RIntegerVector | undefined;
   let automaticRowNames = true;
   let rowNames: readonly string[];
   if (explicitRowNames === undefined) {
     rowNames = frame.rowNames ?? automaticDataFrameRowNames(rowCount);
     automaticRowNames = frame.rowNames === undefined;
+    integerRows = frame.integerRows;
   } else {
     const value = await invocation.force(explicitRowNames.promise);
     if (value.type === "null") {
       rowNames = automaticDataFrameRowNames(rowCount);
     } else {
       rowNames = explicitDataFrameRowNames(value, rowCount);
+      if (value.type === "integer" && !isFactor(value)) integerRows = value;
       if (frame.columns.length === 0) rowCount = rowNames.length;
       automaticRowNames = false;
     }
   }
-  return dataFrameValue(
+  const result = dataFrameValue(
     frame.columns,
     names,
     rowCount === rowNames.length ? rowNames : automaticDataFrameRowNames(rowCount),
     automaticRowNames,
   );
+  return integerRows === undefined ? result : withAttribute(result, "row.names", integerRows);
 }
 
 function automaticDataFrameRowNames(rowCount: number): readonly string[] {
@@ -87302,11 +87559,20 @@ async function collectDataFrameArguments(
   readonly names: readonly string[];
   readonly rowCount: number;
   readonly rowNames?: readonly string[];
+  readonly integerRows?: RIntegerVector;
 }> {
   const names: string[] = [];
   const supplied: DataFrameColumn[] = [];
   let hasNullArgument = false;
   let sourceRowNames: readonly string[] | undefined;
+  let integerRows: RIntegerVector | undefined;
+  function inheritRows(frame: RList): void {
+    if (sourceRowNames !== undefined || frame.automaticRowNames === true || !isDataFrame(frame))
+      return;
+    const labels = dataFrameRowNamesAttribute(frame, invocation.context);
+    if (labels?.type === "integer") integerRows = labels;
+    sourceRowNames = dataFrameRowNames(frame, invocation.context).values;
+  }
   for (let index = 0; index < arguments_.length; index += 1) {
     const argument = arguments_[index];
     if (argument === undefined) continue;
@@ -87328,14 +87594,7 @@ async function collectDataFrameArguments(
       const frameNames =
         vectorNames(value) ??
         Array.from({ length: value.length }, (_unused, column) => `X${column + 1}`);
-      const rowNamesValue = value.attributes.get("row.names");
-      if (
-        sourceRowNames === undefined &&
-        value.automaticRowNames !== true &&
-        rowNamesValue?.type === "character"
-      ) {
-        sourceRowNames = rowNamesValue.values;
-      }
+      inheritRows(value);
       const namedArgument = argument.name !== undefined && argument.name !== "";
       for (let column = 0; column < value.length; column += 1) {
         const item = value.values[column];
@@ -87386,14 +87645,7 @@ async function collectDataFrameArguments(
           const frameNames =
             vectorNames(listItem) ??
             Array.from({ length: listItem.length }, (_unused, column) => `X${column + 1}`);
-          const rowNamesValue = listItem.attributes.get("row.names");
-          if (
-            sourceRowNames === undefined &&
-            listItem.automaticRowNames !== true &&
-            rowNamesValue?.type === "character"
-          ) {
-            sourceRowNames = rowNamesValue.values;
-          }
+          inheritRows(listItem);
           for (let column = 0; column < listItem.length; column += 1) {
             const child = listItem.values[column];
             if (
@@ -87614,6 +87866,7 @@ async function collectDataFrameArguments(
     names,
     rowCount,
     ...(sourceRowNames?.length === rowCount ? { rowNames: sourceRowNames } : {}),
+    ...(integerRows?.length === rowCount ? { integerRows } : {}),
   };
 }
 
@@ -87917,10 +88170,8 @@ async function builtinMerge(invocation: BuiltinInvocation): Promise<RValue> {
     ...rightRemaining.map(({ column }) => mergeSideColumn(column, rows, "right", invocation)),
   ];
   invocation.context.allocate(outputColumns.length + rows.length);
-  return dataFrameValue(
-    outputColumns,
-    outputNames,
-    Array.from({ length: rows.length }, (_, index) => String(index + 1)),
+  return withClassAfterRowNames(
+    dataFrameValue(outputColumns, outputNames, automaticDataFrameRowNames(rows.length), true),
   );
 }
 
@@ -98450,98 +98701,78 @@ function matchIncomparablesDisabled(value: RValue): boolean {
   );
 }
 
-async function builtinSubsetReplacementCall(invocation: BuiltinInvocation): Promise<RValue> {
-  const matchedArguments = await matchBuiltinArguments(invocation, ["x", "...", "value"]);
-  const matched = matchedArguments.matched;
-  const dots = [...matchedArguments.dots];
-  const inputArgument = matched.get("x");
-  const replacementArgument = matched.get("value") ?? dots.pop();
-  if (inputArgument === undefined || inputArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'x' is missing in [<-().");
-  }
-  if (replacementArgument === undefined || replacementArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'value' is missing in [<-().");
-  }
+async function builtinSubsetReplacementCall(
+  invocation: BuiltinInvocation,
+  single: boolean,
+): Promise<RValue> {
+  const call = single ? "[[<-" : "[<-";
+  // Primitive replacement consumes the first and last arguments positionally.
+  // Even x and value can be tags on intermediate subscripts.
+  const [inputArgument, ...dots] = invocation.arguments;
+  const replacementArgument = dots.pop();
+  if (!inputArgument || inputArgument.promise.missing)
+    throw new REvaluationError("NRE2103", `Argument 'x' is missing in ${call}().`);
+  if (!replacementArgument || replacementArgument.promise.missing)
+    throw new REvaluationError("NRE2103", `Argument 'value' is missing in ${call}().`);
   const input = await invocation.force(inputArgument.promise);
-  const replacement = await invocation.force(replacementArgument.promise);
   const forcedArguments: { readonly name?: string; readonly value: RValue }[] = [
     { name: "x", value: input },
   ];
-  const indices: (RValue | undefined)[] = [];
-  for (const argument of dots) {
-    if (argument.promise.missing) {
-      indices.push(undefined);
-      continue;
-    }
-    const value = await invocation.force(argument.promise);
-    indices.push(value);
-    forcedArguments.push(argument.name === undefined ? { value } : { name: argument.name, value });
+  const values = new Map<BuiltinCallArgument, RValue>();
+  for (const arg of dots) {
+    if (arg.promise.missing) continue;
+    const value = await invocation.force(arg.promise);
+    values.set(arg, value);
+    forcedArguments.push(arg.name === undefined ? { value } : { name: arg.name, value });
   }
-  forcedArguments.push({ name: "value", value: replacement });
-  const s4 = await dispatchRegisteredS4GenericIfPresent("[<-", forcedArguments, invocation);
-  if (s4 !== undefined) return s4;
-  const s3 = await invocation.dispatchS3IfPresent("[<-", input, invocation.arguments, false);
-  if (s3 !== undefined) return s3;
-  if (dots.length > 1) {
-    if (!isVector(input)) {
-      throw new RTypeMismatchError("NRT3306", "[<-() requires a vector-like array or data frame.");
-    }
-    return replaceDimensions(input, indices, replacement, invocation.context);
-  }
-  const index = indices[0];
-  if (input.type === "null") {
-    if (replacement.type === "null") return R_NULL;
-    const empty =
-      replacement.type === "list" || replacement.type === "pairlist"
-        ? listValue([])
-        : isAtomic(replacement)
-          ? subsetVector(replacement, integerVector([]), invocation.context)
-          : logicalVector([]);
-    return replaceVectorSubset(empty, index, replacement, invocation.context);
-  }
-  if (input.type === "expression") {
-    if (dots.length > 1) {
-      throw new REvaluationError("NRE2204", "[<- expression replacement requires one subscript.");
-    }
-    return replaceExpressionSubset(input, index, replacement, invocation.context);
-  }
-  if (!isVector(input) && input.type !== "pairlist") {
-    throw new RTypeMismatchError("NRT3306", "[<-() requires an atomic vector, list, or pairlist.");
-  }
-  return replaceVectorSubset(input, index, replacement, invocation.context);
-}
-
-async function builtinElementReplacementCall(invocation: BuiltinInvocation): Promise<RValue> {
-  const matchedArguments = await matchBuiltinArguments(invocation, ["x", "...", "value"]);
-  const matched = matchedArguments.matched;
-  const dots = [...matchedArguments.dots];
-  const inputArgument = matched.get("x");
-  const replacementArgument = matched.get("value") ?? dots.pop();
-  if (inputArgument === undefined || inputArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'x' is missing in [[<-().");
-  }
-  if (replacementArgument === undefined || replacementArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'value' is missing in [[<-().");
-  }
-  const input = await invocation.force(inputArgument.promise);
   const replacement = await invocation.force(replacementArgument.promise);
-  const indices: RValue[] = [];
-  const forcedArguments: { readonly name?: string; readonly value: RValue }[] = [
-    { name: "x", value: input },
-  ];
-  for (const argument of dots) {
-    if (argument.promise.missing) {
-      throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-    }
-    const value = await invocation.force(argument.promise);
-    indices.push(value);
-    forcedArguments.push(argument.name === undefined ? { value } : { name: argument.name, value });
-  }
   forcedArguments.push({ name: "value", value: replacement });
-  const s4 = await dispatchRegisteredS4GenericIfPresent("[[<-", forcedArguments, invocation);
+  const s4 = await dispatchRegisteredS4GenericIfPresent(call, forcedArguments, invocation);
   if (s4 !== undefined) return s4;
-  const s3 = await invocation.dispatchS3IfPresent("[[<-", input, invocation.arguments, false);
+  const s3 = await invocation.dispatchS3IfPresent(call, input, invocation.arguments, false);
   if (s3 !== undefined) return s3;
+  const matched = matchSubscripts(dots, single, true, isDataFrame(input), () =>
+    invocation.context.checkpoint(),
+  );
+  for (const message of matched.warnings) invocation.context.warn({ code: "NRW3305", message });
+  if (matched.error !== undefined) throw matched.error;
+  const indices = matched.indices.map((arg) => values.get(arg));
+  if (!single) {
+    if (indices.length > 1) {
+      if (!isVector(input) && input.type !== "pairlist") {
+        throw new RTypeMismatchError(
+          "NRT3306",
+          "[<-() requires a vector-like array or data frame.",
+        );
+      }
+      return replaceDimensions(input, indices, replacement, invocation.context);
+    }
+    const index = indices[0];
+    if (isVector(input) && isCoordinateMatrixSubscript(input, index))
+      return replaceCoordinateMatrix(input, index, replacement, invocation.context);
+    if (input.type === "null") {
+      if (replacement.type === "null") return R_NULL;
+      const empty =
+        replacement.type === "list" || replacement.type === "pairlist"
+          ? listValue([])
+          : isAtomic(replacement)
+            ? subsetVector(replacement, integerVector([]), invocation.context)
+            : logicalVector([]);
+      return replaceVectorSubset(empty, index, replacement, invocation.context);
+    }
+    if (input.type === "expression") {
+      return replaceExpressionSubset(input, index, replacement, invocation.context);
+    }
+    if (!isVector(input) && input.type !== "pairlist") {
+      throw new RTypeMismatchError(
+        "NRT3306",
+        "[<-() requires an atomic vector, list, or pairlist.",
+      );
+    }
+    return replaceVectorSubset(input, index, replacement, invocation.context);
+  }
+  if (indices.some((index) => index === undefined))
+    throw new REvaluationError("NRE2204", "missing subscript");
   if (indices.length === 0) {
     throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
   }
@@ -98594,25 +98825,8 @@ async function builtinElementReplacementCall(invocation: BuiltinInvocation): Pro
       "[[<-() requires an atomic vector, list, pairlist, environment, or language.",
     );
   }
-  const dimensions = input.type === "pairlist" ? undefined : vectorDimensions(input);
-  if (indices.length > 1 || (dimensions?.length === 1 && indices.length === 1)) {
-    if (input.type === "pairlist") {
-      throw new RTypeMismatchError("NRT3306", "Rectangular pairlist replacement is invalid.");
-    }
-    const selected = subsetDimensions(input, indices, true, invocation.context);
-    if (selected.length !== 1) {
-      throw new REvaluationError(
-        "NRE2204",
-        "[[ replacement requires exactly one selected element.",
-      );
-    }
-    return replaceDimensions(
-      input,
-      indices,
-      input.type === "list" && !isDataFrame(input) ? listValue([replacement]) : replacement,
-      invocation.context,
-      true,
-    );
+  if (indices.length > 1 || (input.type !== "pairlist" && vectorDimensions(input)?.length === 1)) {
+    return replaceDimensions(input, indices, replacement, invocation.context, true);
   }
   return replaceVectorElement(input, indices[0] as RValue, replacement, invocation.context);
 }

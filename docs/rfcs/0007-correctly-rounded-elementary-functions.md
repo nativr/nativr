@@ -269,3 +269,27 @@ described in the implementation plan.
 - Whether `^` with integer exponents should keep GNU R's observable repeated-multiplication results
   (to be established black-box first) rather than `pow`.
 - Whether to expose the deviation records in the public capability report.
+
+### Linux diagnostic at profile 0.544.0
+
+The [recorded comparison](../../compatibility/package-check-evidence/numDeriv-linux-0.544.0.json)
+uses the pinned numDeriv archive, GNU R 4.6.1 on x86-64 Linux with glibc 2.39 and the default
+verified Wasm module. The package evidence run used seed 20261016 and repeated the oracle. Both
+deterministic mismatches are retained. The timing-sensitive observations in `tests/BWeg.R` and
+`tests/CSD.R` were nonrepeatable and excluded from numerical diagnosis.
+
+A separate local diagnostic observed the scalar Wasm calls during unchanged package execution. It
+reproduced the original output digests. The probe compared each distinct argument tuple with a
+public GNU R call using hexadecimal floating-point inputs. One of 305 distinct calls in
+`tests/hessian01.R` differed. All 96 observed calls in `tests/trig01.R` agreed. The observation
+covers calls reaching scalar Wasm exports only.
+
+Run `python3 scripts/elementary/verify-linux-sine.py` after the production build on x86-64 Linux
+with `NATIVR_RSCRIPT` configured and MPFR 4 available. The probe checks the pinned module, the GNU R
+result and independent MPFR round-to-nearest evaluations at 53, 256 and 512 bits. For
+`sin(0x1.88121d88f4591p+2)`, MPFR reproduced NativR's result at every precision. GNU R differed by
+one binary64 step. In a diagnostic control, returning that oracle value for the three occurrences of
+this exact call reproduced the complete Hessian stdout digest. The trigonometric test's stdout
+digest was unchanged. The control was confined to a separate process and is ineligible for package
+credit. Only the direct sine result is classified. The package reports, comparison policy and
+release gate are unchanged.

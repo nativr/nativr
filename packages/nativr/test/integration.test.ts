@@ -23713,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.540.0",
-      languageSubsetVersion: "0.540.0",
+      semanticProfileVersion: "0.547.0",
+      languageSubsetVersion: "0.547.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -25415,6 +25415,22 @@ NeedsCompilation: no
       code: "NRE2204",
     });
     await expect(runtime.eval("a[NA, 1, 1] <- 0")).rejects.toMatchObject({ code: "NRE2212" });
+    await runtime.dispose();
+  });
+
+  it("routes tagged primitive indices and stores whole objects in array cells", async () => {
+    const runtime = await session();
+    await expect(
+      runtime.eval("m<-matrix(1:4,2);m[j=1,i=2]<-9L;c(m[[row=1,column=2]],m[2,1])"),
+    ).resolves.toEqual([9, 2]);
+    await expect(
+      runtime.eval(
+        "p<-structure(pairlist(1L,2L,3L,4L),dim=c(2L,2L),dimnames=list(NULL,NULL)); b<-list(p);b[[1]][[1,2]]<-list(v=5:6); c(b[[1]][[1,2]]$v,p[[1,2]])",
+      ),
+    ).resolves.toEqual([5, 6, 3]);
+    await expect(runtime.eval("p[1,2]<-7L")).rejects.toMatchObject({
+      message: "incorrect number of subscripts on matrix",
+    });
     await runtime.dispose();
   });
 
@@ -31279,7 +31295,7 @@ NeedsCompilation: no
     ).resolves.toEqual(["1", "a", "b"]);
     await expect(
       runtime.eval('x <- list(alpha = list(answer = 1))\nx[["al", exact = FALSE]]$answer <- 5'),
-    ).rejects.toMatchObject({ code: "NRE2202" });
+    ).rejects.toMatchObject({ code: "NRE2202", message: "[[ ]] improper number of subscripts" });
     await runtime.dispose();
   });
 
@@ -33704,6 +33720,65 @@ NeedsCompilation: no
     }
   });
 
+  it("places logarithmic ticks in device coordinates and replays scoped SVG clipping", async () => {
+    const runtime = await session();
+    try {
+      const pages = await runtime.eval(`
+        f<-tempfile(fileext=".svg")
+        svg(f,width=6,height=4)
+        dev.control("enable")
+        x<-c(1,10,100)
+        plot(x,x,log="xy",xaxs="i",yaxs="i",ann=FALSE)
+        clip(2,50,2,50)
+        lines(c(.5,200),c(10,10),col="red")
+        z<-recordPlot()
+        dev.off()
+        g<-tempfile(fileext=".svg")
+        svg(g,width=6,height=4)
+        replayPlot(z)
+        dev.off()
+        c(paste(readLines(f),collapse=""),paste(readLines(g),collapse=""))
+      `);
+      expect(Array.isArray(pages)).toBe(true);
+      const [first, replay] = pages as string[];
+      expect(replay).toEqual(first);
+      // The 6 by 4 inch reference device has a 59.04 to 401.76 point plot region.
+      expect(first).toMatch(/<text x="230\.4"[^>]*>10<\/text>/);
+      expect(first).toContain(">100</text>");
+      const clips = [
+        ...first!.matchAll(
+          /<clipPath [^>]*><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g,
+        ),
+      ];
+      expect(clips).toHaveLength(2);
+      const [, left, , width] = clips[1]!;
+      expect(Number(left)).toBeCloseTo(110.625, 2);
+      expect(Number(left) + Number(width)).toBeCloseTo(350.176, 2);
+      expect(first).toMatch(/<g clip-path="url\(#plot-2\)"><line [^>]*stroke="#FF0000"/i);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
+  it("keeps manual log axis labels outside SVG data clipping", async () => {
+    const runtime = await session();
+    try {
+      const drawing = await runtime.eval(`
+        f<-tempfile(fileext=".svg");svg(f,width=6,height=4)
+        plot(c(1,100),c(1,100),log="xy",type="n",xaxs="i",yaxs="i",axes=FALSE,ann=FALSE)
+        axis(1,at=c(100,10,1,0),labels=c("high","mid","low","invalid"))
+        lines(c(.5,200),c(10,10),xpd=TRUE)
+        dev.off()
+        paste(readLines(f),collapse="")
+      `);
+      expect(drawing).toMatch(/<text x="230\.4"[^>]*>mid<\/text>/);
+      expect(drawing).not.toContain("invalid");
+      expect(drawing).not.toContain("<clipPath");
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
   it("places SVG annotations outside the plot and honours axis suppression", async () => {
     const runtime = await session();
     try {
@@ -36109,7 +36184,18 @@ NeedsCompilation: no
     await expect(runtime.eval("c(1, NA, 3) |> mean(na.rm = TRUE)")).resolves.toBe(2);
     await expect(runtime.eval("1:3 |> sum(10)")).resolves.toBe(16);
     await expect(runtime.eval("1:3 |> lapply(function(x) x ^ 2)")).resolves.toEqual([1, 4, 9]);
-    await expect(runtime.eval("1:3 |> mean")).rejects.toMatchObject({ code: "NRU6001" });
+    await expect(runtime.eval("1:3 |> mean")).rejects.toMatchObject({
+      code: "NRP1001",
+      message: "The pipe operator requires a function call as RHS (<input>:1:8)",
+    });
+    await expect(runtime.eval('stop("unused") |> (function(x) 7)()')).resolves.toBe(7);
+    await expect(runtime.eval("list(a=c(4,6)) |> _$a[2] |> sum(1, x=_)")).resolves.toBe(7);
+    await expect(runtime.eval("identical(quote(x |> f(y=_)), quote(f(y=x)))")).resolves.toBe(true);
+    await runtime.eval("touched <- 0L");
+    await expect(runtime.eval("touched <- 1L; 1 |> f(x=_,y=_)")).rejects.toMatchObject({
+      code: "NRP1001",
+    });
+    await expect(runtime.eval("touched")).resolves.toBe(0);
     await runtime.dispose();
   });
 

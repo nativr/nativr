@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "kind": "nativr-linux-numerical-diagnostic",
+  "package": {
+    "name": "numDeriv",
+    "version": "2016.8-1.1"
+  },
+  "provenance": {
+    "sourceSha256": "d8c4d19ff9aeb31b0c628bd4a16378e51c1c9a3813b525469a31fe89af00b345",
+    "artifactSha256": "0a5bac977e0b258bc22dedf41adc2c48a0eaa8e197f48dfefede7ad0f3981e45",
+    "capabilitySha256": "cac99d7559d87be954f442b5f933caf486a8c943308363ac901f597cef287edc",
+    "semanticProfile": "0.544.0",
+    "oracle": {
+      "implementation": "GNU R",
+      "version": "4.6.1"
+    },
+    "runtimeLimits": {
+      "maxSteps": 300000000,
+      "maxCallDepth": 200,
+      "maxVectorLength": 50000000,
+      "maxOutputBytes": 32000000,
+      "maxPackageResourceBytes": 268435456
+    }
+  },
+  "platform": "x86_64-pc-linux-gnu",
+  "glibc": "2.39",
+  "mpfrVersion": "4.2.1",
+  "rngSeed": 20261016,
+  "rawReportSha256": "bd563bfa030205d2ab599dfa9bdbc30cc42d931c110ba168335a185af39f3012",
+  "sine": {
+    "classification": "oracle-libm-deviation",
+    "moduleSha256": "0467e7c1a694e4b0eb86343457cfe733d9220132385dfe73f7845d1261837a0a",
+    "input": "0x1.88121d88f4591p+2",
+    "nativr": "-0x1.4060b67a8537dp-3",
+    "oracle": "-0x1.4060b67a8537ep-3",
+    "mpfr": "-0x1.4060b67a8537dp-3",
+    "calls": 3
+  },
+  "workloads": [
+    {
+      "path": "tests/hessian01.R",
+      "inputSha256": "9384a84325a7f48a033c52ec9d9bb8b8f4067bad0e9bc1b2759e7e714a50e4d1",
+      "distinctScalarCalls": {
+        "sin": 220,
+        "pow": 26,
+        "exp": 59
+      },
+      "comparison": "mismatch",
+      "stdoutSha256": {
+        "nativr": "3384aff174fe67bd12108115cac647ea05395abc2e9f554812a0d27fcda5508f",
+        "gnuR": "3b8e64919ef91bba229ceac9217a53bed846ee4e7dab6575399e40e3461d38a0",
+        "trace": "3384aff174fe67bd12108115cac647ea05395abc2e9f554812a0d27fcda5508f",
+        "diagnosticControl": "3b8e64919ef91bba229ceac9217a53bed846ee4e7dab6575399e40e3461d38a0"
+      },
+      "controlComparison": "match"
+    },
+    {
+      "path": "tests/trig01.R",
+      "inputSha256": "a198861da48c14b5ba92e4b681a7109983c9feef2eccc148161fc19b215f6065",
+      "distinctScalarCalls": {
+        "pow": 29,
+        "asin": 27,
+        "cos": 4,
+        "sin": 36
+      },
+      "comparison": "mismatch",
+      "stdoutSha256": {
+        "nativr": "85215e885ce122be6a9d55cf725f22d5168d3726d51f593311c1f907466d2cae",
+        "gnuR": "17050fd5e1913d8b13ab1942b3c04684f73e4f1af032c0b793730837156850e0",
+        "trace": "85215e885ce122be6a9d55cf725f22d5168d3726d51f593311c1f907466d2cae",
+        "diagnosticControl": "85215e885ce122be6a9d55cf725f22d5168d3726d51f593311c1f907466d2cae"
+      },
+      "controlComparison": "mismatch"
+    }
+  ],
+  "tierCredit": false
+}
