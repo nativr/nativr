@@ -164,6 +164,50 @@ export async function forcePromise(
   }
 }
 
+/** Whether a name in one call frame denotes an omitted argument, following forwarded arguments.
+ * Enclosing frames do not count: GNU R reports their missing arguments as errors. */
+function isOmittedArgument(
+  name: string,
+  environment: REnvironment,
+  visited: Set<RPromise> | undefined,
+): boolean {
+  const position = /^\.\.([1-9][0-9]*)$/u.exec(name)?.[1];
+  let binding = environment.bindings.get(position === undefined ? name : "...");
+  if (position !== undefined && binding?.type === "dots")
+    binding = binding.arguments[Number(position) - 1]?.promise;
+  if (binding?.type === "symbol") return binding.name === "";
+  if (binding?.type !== "promise") return false;
+  if (binding.missing) return binding.expression === null;
+  if (binding.state === "forced")
+    return binding.value?.type === "symbol" && binding.value.name === "";
+  if (binding.expression?.kind !== "Identifier" || visited?.has(binding)) return false;
+  return isOmittedArgument(
+    binding.expression.name,
+    binding.environment,
+    (visited ?? new Set()).add(binding),
+  );
+}
+
+/** Whether subscript syntax is empty, or names an omitted argument of the current call. */
+export function isMissingSubscript(
+  expression: AstNode | null | undefined,
+  environment: REnvironment,
+): boolean {
+  if (expression?.kind === "UnsupportedExpression")
+    return expression.feature === "missing argument";
+  return (
+    expression?.kind === "Identifier" && isOmittedArgument(expression.name, environment, undefined)
+  );
+}
+
+/** The same test for a prepared argument. Arguments expanded from dots belong to another call. */
+export function isMissingSubscriptArgument(promise: RPromise, environment: REnvironment): boolean {
+  return (
+    promise.missing ||
+    (promise.environment === environment && isMissingSubscript(promise.expression, environment))
+  );
+}
+
 /** Render the name at the missing promise's origin without forcing forwarded arguments. */
 export function missingArgumentMessage(promise: RPromise): string {
   return `argument${promise.missingName === undefined ? "" : ` "${promise.missingName}"`} is missing, with no default`;

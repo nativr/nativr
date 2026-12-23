@@ -33,6 +33,7 @@ export {
   createEnvironment,
   createForcedPromise,
   createMissingPromise,
+  isMissingSubscriptArgument,
   createPromise,
   forcePromise,
   lookupBinding,

@@ -40881,5 +40881,131 @@
       "absolute": 0,
       "relative": 0
     }
+  },
+  {
+    "id": "omitted-formal-vector-and-matrix-subscripts",
+    "code": "f<-function(x,i)x[i];g<-function(x,i,j)x[i,j];h<-function(x,i,j)g(x,i,j);b<-function(x,i,j)`[`(x,i,j);n<-function(x,i,j)x[i=i,j=j];d<-function(x,i,drop)x[i,,drop=drop];m<-matrix(1:4,2);as.character(c(f(1:3),g(m),g(m,1),g(m,,2),h(m,1),h(m,,1),b(m,1),b(m,,2),n(m,1),d(m,1),dim(g(m))))",
+    "expected": [
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "4",
+      "1",
+      "3",
+      "3",
+      "4",
+      "1",
+      "3",
+      "1",
+      "2",
+      "1",
+      "3",
+      "3",
+      "4",
+      "1",
+      "3",
+      "1",
+      "3",
+      "2",
+      "2"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-formal-subscript-replacement",
+    "code": "r<-function(x,i,j,value){x[i,j]<-value;x};v<-function(x,i,value){x[i]<-value;x};y<-function(x,i,j){x$t[i,j]<-0L;x};b<-function(x,i,j)`[<-`(x,i,j,value=0L);u<-function(x,i,j){x[i,j]<-x[i,j]*2L;x};m<-matrix(1:4,2);d<-r(data.frame(a=1:2,b=3:4),1,value=0L);as.character(c(r(m,1,value=0L),r(m,,2,value=0L),v(1:3,value=9L),y(list(t=m),1)$t,b(m,1),u(m,2),d$a,d$b,m))",
+    "expected": [
+      "0",
+      "2",
+      "0",
+      "4",
+      "1",
+      "2",
+      "0",
+      "0",
+      "9",
+      "9",
+      "9",
+      "0",
+      "2",
+      "0",
+      "4",
+      "0",
+      "2",
+      "0",
+      "4",
+      "1",
+      "4",
+      "3",
+      "8",
+      "0",
+      "2",
+      "0",
+      "4",
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-formal-data-frame-subscripts",
+    "code": "f<-function(x,i)x[i];g<-function(x,i,j)x[i,j];h<-function(x,i,j)g(x,i,j);d<-data.frame(a=1:2,b=3:4);c(names(f(d)),unlist(g(d,1)),g(d,,2),h(d,,1),unlist(f(list(p=1,q=2))))",
+    "expected": ["a", "b", "1", "3", "3", "4", "1", "2", "1", "2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-subscript-scope-and-dots",
+    "code": "e<-function(z)tryCatch(z,error=conditionMessage);m<-matrix(1:4,2);a<-function(x,i=2)b(x,i);b<-function(x,i)x[i];o<-function(x,i){g<-function()x[i];g()};k<-function(x,...)x[...];l<-function(x,i,j)k(x,i,j);p<-function(x,...)x[..1,..2];q<-function(x,i)x[[i]];w<-function(x,i)x[(i)];s<-function(x,i)x[i+1];c(a(1:3),e(o(1:3)),e(l(m,1)),k(m,1,),p(m,,2),e(q(1:3)),e(q(data.frame(a=1))),e(w(1:3)),e(s(1:3)),e((1:3)[[]]))",
+    "expected": [
+      "2",
+      "argument \"i\" is missing, with no default",
+      "argument \"j\" is missing, with no default",
+      "1",
+      "3",
+      "3",
+      "4",
+      "missing subscript",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "missing subscript"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "missing-argument-error-inside-builtin-argument",
+    "code": "e<-function(z)tryCatch(z,error=conditionMessage);o<-function(x,i)i;h<-function(v)deparse(v);c(e(deparse(o(1))),e(h(o(1))),e(rev(o(1))),e(deparse(1:3,width.cutoff=o(1))))",
+    "expected": [
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
   }
 ]

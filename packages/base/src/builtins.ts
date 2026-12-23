@@ -24,6 +24,7 @@ import {
   createEnvironment,
   createForcedPromise,
   createMissingPromise,
+  isMissingSubscriptArgument,
   createPromise,
   dataFrameRowCount,
   dataFrameRowName,
@@ -31098,7 +31099,12 @@ async function builtinInternalSubset(
   if (matched.error !== undefined) throw matched.error;
   const values = new Map<BuiltinCallArgument, RValue>();
   for (const arg of args)
-    if (!arg.promise.missing) values.set(arg, await invocation.force(arg.promise));
+    if (
+      callName === undefined
+        ? !arg.promise.missing
+        : !isMissingSubscriptArgument(arg.promise, invocation.currentEnvironment())
+    )
+      values.set(arg, await invocation.force(arg.promise));
   const indexArguments = matched.indices;
   const indices = indexArguments.map((arg) => values.get(arg));
   const dropValue = matched.drop && values.get(matched.drop);
@@ -98737,7 +98743,7 @@ async function builtinSubsetReplacementCall(
   ];
   const values = new Map<BuiltinCallArgument, RValue>();
   for (const arg of dots) {
-    if (arg.promise.missing) continue;
+    if (isMissingSubscriptArgument(arg.promise, invocation.currentEnvironment())) continue;
     const value = await invocation.force(arg.promise);
     values.set(arg, value);
     forcedArguments.push(arg.name === undefined ? { value } : { name: arg.name, value });
@@ -103314,9 +103320,13 @@ async function matchExact(
     try {
       matched.set(name, await invocation.force(argument.promise));
     } catch (error) {
-      if (error instanceof REvaluationError && error.code === "NRE2006") {
+      // Skip an argument the caller forwarded unset. An error inside its evaluation propagates.
+      if (
+        error instanceof REvaluationError &&
+        error.code === "NRE2006" &&
+        isMissingArgumentBinding(argument.promise, new Set(), true)
+      )
         continue;
-      }
       throw error;
     }
   }

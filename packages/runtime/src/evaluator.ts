@@ -61,6 +61,8 @@ import {
   createPromise,
   forcePromise,
   lookupBinding,
+  isMissingSubscript,
+  isMissingSubscriptArgument,
   missingArgumentMessage,
   setBinding,
   setParentEnvironment,
@@ -2266,8 +2268,7 @@ export class Evaluator {
     environment: REnvironment,
     context: EvaluationContext,
   ): Promise<RValue | undefined> {
-    const missing = node?.kind === "UnsupportedExpression" && node.feature === "missing argument";
-    return node === undefined || missing
+    return node === undefined || isMissingSubscript(node, environment)
       ? undefined
       : this.#evaluateValue(node, environment, context);
   }
@@ -2404,7 +2405,8 @@ export class Evaluator {
       if (matched.error !== undefined) throw matched.error;
       const values = new Map<BuiltinCallArgument, RValue>();
       for (const arg of args)
-        if (!arg.promise.missing) values.set(arg, await this.#force(arg.promise, context));
+        if (!isMissingSubscriptArgument(arg.promise, environment))
+          values.set(arg, await this.#force(arg.promise, context));
       for (const arg of matched.indices) indices.push(values.get(arg));
       const dropValue = matched.drop && values.get(matched.drop);
       if (
@@ -2419,7 +2421,7 @@ export class Evaluator {
     }
     if (target.type === "null" && !replacement) {
       if (single && indices.every((value) => value === undefined))
-        throw new REvaluationError("NRE2204", "no index specified");
+        throw new REvaluationError("NRE2204", "missing subscript");
       return { operator: "[", target, index: undefined };
     }
     if (target.type === "environment" && !single)
@@ -2449,7 +2451,9 @@ export class Evaluator {
     const index = indices[0];
     if (!single) return { operator: "[", target, index };
     if (index === undefined)
-      throw new REvaluationError("NRE2204", "no index specified", { span: node.span });
+      throw frame
+        ? new REvaluationError("NRE2103", 'argument "i" is missing, with no default')
+        : new REvaluationError("NRE2204", "missing subscript", { span: node.span });
     return { operator: "[[", target, index, exact };
   }
 

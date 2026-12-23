@@ -461,8 +461,7 @@ export function replaceDimensions(
   }
   const dimensions = target.type === "pairlist" ? undefined : vectorDimensions(target);
   if (elementReplacement && dimensions?.length === 1) {
-    if (indices[0] === undefined)
-      throw new REvaluationError("NRE2204", "[[ ]] with missing subscript");
+    if (indices[0] === undefined) throw new REvaluationError("NRE2204", "missing subscript");
     return replaceVectorElement(target, indices[0], replacement, context);
   }
   if (dimensions === undefined || dimensions.length !== indices.length) {
