@@ -26,6 +26,17 @@ export function createEnvironment(parent: REnvironment | null, hashed = false): 
   };
 }
 
+/** The environment a value denotes: itself, or the data part of an object whose S4 class extends
+ * "environment". Such an object is a value, but every copy of it shares that environment. */
+export function environmentOf(value: RValue): REnvironment | undefined {
+  if (value.type === "environment") return value;
+  if (value.type !== "list" || value.s4 !== true) return undefined;
+  const names = value.attributes.get("names");
+  const data =
+    names?.type === "character" ? value.values[names.values.indexOf(".xData")] : undefined;
+  return data?.type === "environment" ? data : undefined;
+}
+
 /** Replace an environment parent while preserving R's acyclic lexical-chain invariant. */
 export function setParentEnvironment(environment: REnvironment, parent: REnvironment): void {
   for (let current: REnvironment | null = parent; current !== null; current = current.parent) {
@@ -162,6 +173,108 @@ export async function forcePromise(
     promise.state = "unforced";
     throw error;
   }
+}
+
+/** Whether a name in one call frame denotes an omitted argument, following forwarded arguments.
+ * Enclosing frames do not count: GNU R reports their missing arguments as errors. */
+function isOmittedArgument(
+  name: string,
+  environment: REnvironment,
+  visited: Set<RPromise> | undefined,
+): boolean {
+  const position = /^\.\.([1-9][0-9]*)$/u.exec(name)?.[1];
+  let binding = environment.bindings.get(position === undefined ? name : "...");
+  if (position !== undefined && binding?.type === "dots")
+    binding = binding.arguments[Number(position) - 1]?.promise;
+  if (binding?.type === "symbol") return binding.name === "";
+  if (binding?.type !== "promise") return false;
+  if (binding.missing) return binding.expression === null;
+  if (binding.state === "forced")
+    return binding.value?.type === "symbol" && binding.value.name === "";
+  if (binding.expression?.kind !== "Identifier" || visited?.has(binding)) return false;
+  return isOmittedArgument(
+    binding.expression.name,
+    binding.environment,
+    (visited ?? new Set()).add(binding),
+  );
+}
+
+/** Whether subscript syntax is empty, or names an omitted argument of the current call. A method
+ * that evaluates its subscripts accepts only the first: `forwarded` is false there. */
+export function isMissingSubscript(
+  expression: AstNode | null | undefined,
+  environment: REnvironment,
+  forwarded = true,
+): boolean {
+  if (expression?.kind === "UnsupportedExpression")
+    return expression.feature === "missing argument";
+  return (
+    forwarded &&
+    expression?.kind === "Identifier" &&
+    isOmittedArgument(expression.name, environment, undefined)
+  );
+}
+
+/** The same test for a prepared argument. Arguments expanded from dots belong to another call. */
+export function isMissingSubscriptArgument(
+  promise: RPromise,
+  environment: REnvironment,
+  forwarded = true,
+): boolean {
+  return (
+    promise.missing ||
+    (promise.environment === environment &&
+      isMissingSubscript(promise.expression, environment, forwarded))
+  );
+}
+
+/** Classes whose GNU R methods evaluate the subscripts, so a forwarded omitted one is an error.
+ * Their storage is handled here, without a method that would force it. */
+const SUBSCRIPT_FORCING_CLASSES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  [
+    "[",
+    new Set([
+      "AsIs",
+      "Date",
+      "Dlist",
+      "POSIXct",
+      "difftime",
+      "factor",
+      "formula",
+      "hexmode",
+      "listof",
+      "noquote",
+      "octmode",
+      "roman",
+      "simple.list",
+      "table",
+      "ts",
+    ]),
+  ],
+  ["[[", new Set(["Date", "POSIXct", "POSIXlt", "factor", "numeric_version"])],
+  ["[<-", new Set(["Date", "POSIXct", "difftime", "factor", "ts"])],
+  ["[[<-", new Set(["factor", "numeric_version"])],
+]);
+
+/** Whether an omitted argument forwarded as a subscript of this object counts as empty. */
+export function acceptsForwardedMissingSubscript(target: RValue, generic: string): boolean {
+  const classes = "attributes" in target ? target.attributes.get("class") : undefined;
+  if (classes?.type !== "character") return true;
+  const forcing = SUBSCRIPT_FORCING_CLASSES.get(generic);
+  return !classes.values.some((name) => forcing?.has(name));
+}
+
+/** The subscript a data-frame `[[` reports as omitted. It reads the column of a cell first. */
+export function omittedFrameSubscript(
+  indices: readonly (RValue | undefined)[],
+): number | undefined {
+  return (indices.length > 1 ? [1, 0] : [0]).find((position) => indices[position] === undefined);
+}
+
+/** The error for a subscript left empty in the call, which has no name of its own to report. */
+export function omittedFrameSubscriptError(count: number, position: number): REvaluationError {
+  const name = count > 1 ? `..${position + 1}` : "i";
+  return new REvaluationError("NRE2103", `argument "${name}" is missing, with no default`);
 }
 
 /** Render the name at the missing promise's origin without forcing forwarded arguments. */

@@ -15,6 +15,7 @@ import type {
   CallExpressionNode,
   FunctionExpressionNode,
   FunctionParameter,
+  IdentifierNode,
   ParseWorkCallbacks,
   ProgramNode,
   RetainedParseResult,
@@ -61,6 +62,12 @@ import {
   createPromise,
   forcePromise,
   lookupBinding,
+  acceptsForwardedMissingSubscript,
+  environmentOf,
+  omittedFrameSubscript,
+  omittedFrameSubscriptError,
+  isMissingSubscript,
+  isMissingSubscriptArgument,
   missingArgumentMessage,
   setBinding,
   setParentEnvironment,
@@ -178,6 +185,7 @@ import type {
   RDataViewEvent,
   REnvironment,
   RFormula,
+  OperatorContext,
   RGraphicsEvent,
   RLanguage,
   RList,
@@ -694,6 +702,7 @@ type PreparedSubsetOperation =
       readonly operator: "$";
       readonly target: RValue;
       readonly member: string;
+      readonly memberExpression: AstNode;
     }
   | {
       readonly operator: "[";
@@ -1685,13 +1694,15 @@ export class Evaluator {
             return { value: replacement, visible: false };
           }
           if (node.target.target.kind !== "Identifier") {
-            const replacement = await this.#evaluateNestedSubsetReplacement(
+            const replacement = await this.#evaluateValue(node.value, environment, context);
+            await this.#replaceNestedTarget(
               node.target,
-              node.value,
+              replacement,
               environment,
               context,
               node.operator === "<<-" || node.operator === "->>",
               node.span,
+              node.value,
             );
             return { value: replacement, visible: false };
           }
@@ -1709,99 +1720,39 @@ export class Evaluator {
           this.#invalidateMutableVectorOwnership(replacement);
           const binding = lookupBinding(targetEnvironment, name);
           if (binding === undefined) {
-            throw new REvaluationError("NRE2001", `Object '${name}' not found.`, {
+            throw new REvaluationError("NRE2001", `object '${name}' not found`, {
               span: node.target.target.span,
               details: { symbol: name },
             });
           }
           const target = await this.#force(binding, context);
-          let updated: RValue;
-          if (node.target.operator === "@") {
-            const member = node.target.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The @ operator requires a slot name.");
-            }
-            updated = replaceS4Slot(
+          const local = node.operator !== "<<-" && node.operator !== "->>";
+          const subset = node.target;
+          const replace = () =>
+            this.#replaceSubsetValue(
               target,
-              staticName(member, "slot"),
-              replacement,
-              context,
-              this.#builtinState,
-            );
-          } else if (node.target.operator === "$") {
-            const member = node.target.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The $ operator requires a member name.");
-            }
-            const memberName = staticName(member, "member");
-            updated = await this.#replaceMemberValue(
-              target,
-              memberName,
+              subset,
               replacement,
               environment,
               context,
               node.value,
+              () => local && this.#ownsMutableVector(target, targetEnvironment, name),
             );
-          } else {
-            if (objectClasses(target) !== undefined) {
-              const replacementArguments: ClosureCallFrame["arguments"] = [
-                {
-                  promise: createForcedPromise(target, environment, {
-                    kind: "Identifier",
-                    name: "*tmp*",
-                    span: node.target.target.span,
-                  }),
-                  span: node.target.target.span,
-                },
-                ...this.#prepareArguments(node.target.arguments, environment),
-                {
-                  name: "value",
-                  promise: createForcedPromise(replacement, environment, node.value),
-                  span: node.value.span,
-                },
-              ];
-              const dispatched = await this.#invokeS3MethodIfPresentResult(
-                `${node.target.operator}<-`,
-                this.#baseEnvironment,
-                runtimeClassNames(target),
-                0,
-                replacementArguments,
-                context,
-                false,
-                undefined,
-                environment,
-              );
-              if (dispatched !== undefined) {
-                await this.#assignBinding(targetEnvironment, name, dispatched.value, context);
-                return { value: replacement, visible: false };
-              }
-            }
-            const operation = await this.#prepareSubsetOperation(
-              target,
-              node.target,
-              environment,
-              context,
-              true,
-            );
-            updated = await this.#applyPreparedSubsetReplacement(
-              operation,
-              replacement,
-              environment,
-              context,
-              node.value,
-              node.operator !== "<<-" &&
-                node.operator !== "->>" &&
-                this.#ownsMutableVector(target, targetEnvironment, name),
-            );
-            if (target.type === "environment") return { value: replacement, visible: false };
-          }
-          await this.#assignBinding(
-            targetEnvironment,
-            name,
-            updated,
-            context,
-            node.operator !== "<<-" && node.operator !== "->>",
-          );
+          // Only a method can look the object up again, so plain storage skips the binding.
+          const updated =
+            objectClasses(target) === undefined
+              ? await replace()
+              : await this.#withTemporaryTarget(environment, (bind) => {
+                  bind(target);
+                  return replace();
+                });
+          if (
+            target.type === "environment" &&
+            updated === target &&
+            (node.target.operator === "[" || node.target.operator === "[[")
+          )
+            return { value: replacement, visible: false };
+          await this.#assignBinding(targetEnvironment, name, updated, context, local);
           return { value: replacement, visible: false };
         }
         case "CallExpression": {
@@ -1894,157 +1845,13 @@ export class Evaluator {
             context,
           );
         }
-        case "SubsetExpression": {
-          const target = await this.#evaluateValue(node.target, environment, context);
-          if (node.operator === "@") {
-            const member = node.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The @ operator requires a slot name.", {
-                span: node.span,
-              });
-            }
-            return {
-              value: extractS4Slot(target, staticName(member, "slot"), context),
-              visible: true,
-            };
-          }
-          if (node.operator === "$") {
-            const member = node.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The $ operator requires a member name.", {
-                span: node.span,
-              });
-            }
-            if (member.kind !== "Identifier" && member.kind !== "StringLiteral") {
-              throw new RTypeMismatchError("NRT3305", "The $ member name must be an identifier.");
-            }
-            const name = member.kind === "Identifier" ? member.name : member.value;
-            if (isVector(target) && target.s4 === true) {
-              const binding = this.#baseEnvironment.bindings.get("$");
-              if (binding !== undefined) {
-                const callable = await this.#force(binding, context);
-                if (isCallableValue(callable)) {
-                  return this.#invokeCallableResult(
-                    callable,
-                    [
-                      {
-                        promise: createForcedPromise(target, environment, node.target),
-                        span: node.target.span,
-                      },
-                      {
-                        promise: createForcedPromise(characterVector([name]), environment, member),
-                        span: member.span,
-                      },
-                    ],
-                    context,
-                    undefined,
-                    environment,
-                  );
-                }
-              }
-            }
-            if (objectClasses(target) !== undefined) {
-              const dispatched = await this.#invokeS3MethodIfPresentResult(
-                "$",
-                this.#baseEnvironment,
-                runtimeClassNames(target),
-                0,
-                [
-                  {
-                    promise: createForcedPromise(target, environment, node.target),
-                    span: node.target.span,
-                  },
-                  {
-                    promise: createForcedPromise(characterVector([name]), environment),
-                    span: member.span,
-                  },
-                ],
-                context,
-                false,
-                undefined,
-                environment,
-              );
-              if (dispatched !== undefined) return dispatched;
-            }
-            if (target.type === "environment") {
-              const binding = target.bindings.get(name);
-              return {
-                value: binding === undefined ? R_NULL : await this.#force(binding, context),
-                visible: true,
-              };
-            }
-            if (target.type === "null") return { value: R_NULL, visible: true };
-            if (target.type === "language") {
-              return { value: extractLanguageMember(target, name, context), visible: true };
-            }
-            if (target.type === "expression") {
-              return { value: extractExpressionMember(target, name, context), visible: true };
-            }
-            return {
-              value: extractListMember(target, name, context),
-              visible: true,
-            };
-          }
-          if (isVector(target) && target.s4 === true) {
-            const binding = lookupBinding(this.#baseEnvironment, node.operator);
-            if (binding !== undefined) {
-              const callable = await this.#force(binding, context);
-              if (isCallableValue(callable)) {
-                return this.#invokeCallableResult(
-                  callable,
-                  [
-                    {
-                      promise: createForcedPromise(target, environment, node.target),
-                      span: node.target.span,
-                    },
-                    ...this.#prepareArguments(node.arguments, environment),
-                  ],
-                  context,
-                  undefined,
-                  environment,
-                );
-              }
-            }
-          }
-          if (objectClasses(target) !== undefined) {
-            const dispatched = await this.#invokeS3MethodIfPresentResult(
-              node.operator,
-              this.#baseEnvironment,
-              runtimeClassNames(target),
-              0,
-              [
-                {
-                  promise: createForcedPromise(target, environment, node.target),
-                  span: node.target.span,
-                },
-                ...this.#prepareArguments(node.arguments, environment),
-              ],
-              context,
-              true,
-              undefined,
-              environment,
-            );
-            if (dispatched !== undefined) return dispatched;
-          }
-          if (
-            target.type !== "null" &&
-            target.type !== "environment" &&
-            target.type !== "language" &&
-            target.type !== "formula" &&
-            target.type !== "expression" &&
-            !isVector(target) &&
-            target.type !== "pairlist"
-          )
-            throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
-          const operation = await this.#prepareSubsetOperation(
-            target,
+        case "SubsetExpression":
+          return await this.#evaluateSubsetValue(
+            await this.#evaluateValue(node.target, environment, context),
             node,
             environment,
             context,
-            false,
           );
-          return { value: await this.#extractPreparedSubset(operation, context), visible: true };
-        }
         case "NamespaceExpression": {
           const namespace = staticName(node.namespace, "namespace");
           const member = staticName(node.member, "namespace member");
@@ -2265,91 +2072,374 @@ export class Evaluator {
     node: AstNode | undefined,
     environment: REnvironment,
     context: EvaluationContext,
+    forwarded: boolean,
   ): Promise<RValue | undefined> {
-    const missing = node?.kind === "UnsupportedExpression" && node.feature === "missing argument";
-    return node === undefined || missing
+    return node === undefined || isMissingSubscript(node, environment, forwarded)
       ? undefined
       : this.#evaluateValue(node, environment, context);
   }
 
-  async #evaluateNestedSubsetReplacement(
-    target: SubsetExpressionNode,
-    replacementNode: AstNode,
+  /** Extract from an evaluated target, dispatching on its class before the internal default. */
+  async #evaluateSubsetValue(
+    target: RValue,
+    node: SubsetExpressionNode,
+    environment: REnvironment,
+    context: EvaluationContext,
+    // How methods see the object. Nested assignment reads its levels through `*tmp*`.
+    object: AstNode = node.target,
+  ): Promise<EvaluationResult> {
+    if (node.operator === "@") {
+      const member = node.arguments[0]?.value;
+      if (member === undefined) {
+        throw new REvaluationError("NRE2206", "The @ operator requires a slot name.", {
+          span: node.span,
+        });
+      }
+      return {
+        value: extractS4Slot(target, staticName(member, "slot"), context),
+        visible: true,
+      };
+    }
+    if (node.operator === "$") {
+      const member = node.arguments[0]?.value;
+      if (member === undefined) {
+        throw new REvaluationError("NRE2206", "The $ operator requires a member name.", {
+          span: node.span,
+        });
+      }
+      if (member.kind !== "Identifier" && member.kind !== "StringLiteral") {
+        throw new RTypeMismatchError("NRT3305", "The $ member name must be an identifier.");
+      }
+      const name = member.kind === "Identifier" ? member.name : member.value;
+      if (isVector(target) && target.s4 === true) {
+        const binding = this.#baseEnvironment.bindings.get("$");
+        if (binding !== undefined) {
+          const callable = await this.#force(binding, context);
+          if (isCallableValue(callable)) {
+            return this.#invokeCallableResult(
+              callable,
+              [
+                {
+                  promise: createForcedPromise(target, environment, object),
+                  span: node.target.span,
+                },
+                {
+                  promise: createForcedPromise(characterVector([name]), environment, member),
+                  span: member.span,
+                },
+              ],
+              context,
+              subsetMethodCall(node, object),
+              environment,
+            );
+          }
+        }
+      }
+      if (objectClasses(target) !== undefined) {
+        const dispatched = await this.#invokeS3MethodIfPresentResult(
+          "$",
+          this.#baseEnvironment,
+          runtimeClassNames(target),
+          0,
+          [
+            {
+              promise: createForcedPromise(target, environment, object),
+              span: node.target.span,
+            },
+            {
+              promise: {
+                ...createForcedPromise(characterVector([name]), environment, member),
+                sourceExpression: { kind: "StringLiteral", value: name, span: member.span },
+              },
+              span: member.span,
+            },
+          ],
+          context,
+          false,
+          () => subsetMethodCall(node, object),
+          environment,
+        );
+        if (dispatched !== undefined) return dispatched;
+      }
+      return { value: await this.#extractMemberValue(target, name, context), visible: true };
+    }
+    if (isVector(target) && target.s4 === true) {
+      const binding = lookupBinding(this.#baseEnvironment, node.operator);
+      if (binding !== undefined) {
+        const callable = await this.#force(binding, context);
+        if (isCallableValue(callable)) {
+          return this.#invokeCallableResult(
+            callable,
+            [
+              {
+                promise: createForcedPromise(target, environment, object),
+                span: node.target.span,
+              },
+              ...this.#prepareArguments(subscriptArguments(node), environment),
+            ],
+            context,
+            subsetMethodCall(node, object),
+            environment,
+          );
+        }
+      }
+    }
+    if (objectClasses(target) !== undefined) {
+      const dispatched = await this.#invokeS3MethodIfPresentResult(
+        node.operator,
+        this.#baseEnvironment,
+        runtimeClassNames(target),
+        0,
+        [
+          {
+            promise: createForcedPromise(target, environment, object),
+            span: node.target.span,
+          },
+          ...this.#prepareArguments(subscriptArguments(node), environment),
+        ],
+        context,
+        true,
+        () => subsetMethodCall(node, object),
+        environment,
+      );
+      if (dispatched !== undefined) return dispatched;
+    }
+    if (
+      target.type !== "null" &&
+      target.type !== "environment" &&
+      target.type !== "language" &&
+      target.type !== "formula" &&
+      target.type !== "expression" &&
+      !isVector(target) &&
+      target.type !== "pairlist"
+    )
+      throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
+    const operation = await this.#prepareSubsetOperation(target, node, environment, context, false);
+    return { value: await this.#extractPreparedSubset(operation, context), visible: true };
+  }
+
+  /** Internal `$` extraction, after any class method has been considered. */
+  async #extractMemberValue(
+    target: RValue,
+    name: string,
+    context: EvaluationContext,
+  ): Promise<RValue> {
+    const container = environmentOf(target);
+    if (container !== undefined) {
+      const binding = container.bindings.get(name);
+      return binding === undefined ? R_NULL : this.#force(binding, context);
+    }
+    if (target.type === "null") return R_NULL;
+    if (target.type === "language") return extractLanguageMember(target, name, context);
+    if (target.type === "expression") return extractExpressionMember(target, name, context);
+    return extractListMember(target, name, context);
+  }
+
+  /**
+   * Replace part of an evaluated target. Every assignment level goes through here, so a class
+   * method applies equally to a variable and to an object reached through a nested target.
+   */
+  async #replaceSubsetValue(
+    target: RValue,
+    node: SubsetExpressionNode,
+    replacement: RValue,
+    environment: REnvironment,
+    context: EvaluationContext,
+    sourceExpression?: AstNode,
+    // Asked after the subscripts run, since evaluating one can alias the target.
+    ownsTarget?: () => boolean,
+  ): Promise<RValue> {
+    if ((node.operator === "[" || node.operator === "[[") && objectClasses(target) !== undefined) {
+      // Displaying the value costs work in its length, so only a method that asks pays for it.
+      const valueExpression = lazyEmbeddedValue(replacement);
+      const arguments_: ClosureCallFrame["arguments"] = [
+        {
+          promise: createForcedPromise(target, environment, TEMPORARY_TARGET),
+          span: node.target.span,
+        },
+        ...this.#prepareArguments(subscriptArguments(node), environment),
+        {
+          name: "value",
+          promise: {
+            ...createForcedPromise(replacement, environment, valueExpression),
+            ...(sourceExpression === undefined ? {} : { sourceExpression }),
+          },
+          span: sourceExpression?.span ?? node.span,
+        },
+      ];
+      const call = () => subsetMethodCall(node, TEMPORARY_TARGET, valueExpression);
+      if (isVector(target) && target.s4 === true) {
+        // The primitive owns formal method selection and falls back to S3 and default storage.
+        const binding = this.#baseEnvironment.bindings.get(`${node.operator}<-`);
+        const callable = binding === undefined ? undefined : await this.#force(binding, context);
+        if (callable !== undefined && isCallableValue(callable))
+          return this.#invokeCallable(callable, arguments_, context, call(), environment);
+      }
+      const dispatched = await this.#invokeS3MethodIfPresentResult(
+        `${node.operator}<-`,
+        this.#baseEnvironment,
+        runtimeClassNames(target),
+        0,
+        arguments_,
+        context,
+        false,
+        call,
+        environment,
+      );
+      if (dispatched !== undefined) return dispatched.value;
+    }
+    const operation = await this.#prepareSubsetOperation(target, node, environment, context, true);
+    return this.#applyPreparedSubsetReplacement(
+      operation,
+      replacement,
+      environment,
+      context,
+      sourceExpression,
+      ownsTarget?.(),
+    );
+  }
+
+  /**
+   * Assign through a nested target such as `names(x$a)[i]`. GNU R evaluates the value first, reads
+   * each level once from the variable outwards, then writes the levels back in reverse.
+   */
+  async #replaceNestedTarget(
+    target: SubsetExpressionNode | CallExpressionNode,
+    replacement: RValue,
     environment: REnvironment,
     context: EvaluationContext,
     nonLocal: boolean,
     span: SourceSpan,
+    sourceExpression?: AstNode,
+  ): Promise<void> {
+    const nodes: (SubsetExpressionNode | CallExpressionNode)[] = [];
+    let root: AstNode | undefined = target;
+    while (root?.kind === "SubsetExpression" || root?.kind === "CallExpression") {
+      const node: SubsetExpressionNode | CallExpressionNode =
+        root.kind === "CallExpression" ? (constructedSubsetTarget(root) ?? root) : root;
+      if (
+        node.kind === "CallExpression" &&
+        node.callee.kind !== "Identifier" &&
+        node.callee.kind !== "NamespaceExpression"
+      )
+        throw unsupported("non-identifier replacement functions", node.callee.span);
+      nodes.push(node);
+      root = node.kind === "SubsetExpression" ? node.target : node.arguments[0]?.value;
+    }
+    if (root?.kind !== "Identifier") {
+      throw unsupported(
+        nodes.at(-1)?.kind === "CallExpression"
+          ? "nested replacement assignment"
+          : "replacement paths without an identifier root",
+        span,
+      );
+    }
+    const targetEnvironment = this.#assignmentEnvironment(environment, root.name, nonLocal, span);
+    const binding = lookupBinding(targetEnvironment, root.name);
+    if (binding === undefined) {
+      throw new REvaluationError("NRE2001", `object '${root.name}' not found`, {
+        span: root.span,
+        details: { symbol: root.name },
+      });
+    }
+    let current = await this.#force(binding, context);
+    // A getter or a method may keep the object it is given.
+    this.#invalidateMutableVectorOwnership(current);
+    const updated = await this.#withTemporaryTarget(environment, async (bind) => {
+      const targets: RValue[] = [];
+      for (let level = nodes.length - 1; level >= 0; level -= 1) {
+        targets[level] = current;
+        bind(current);
+        if (level > 0)
+          current = await this.#readTargetLevel(
+            nodes[level] as SubsetExpressionNode | CallExpressionNode,
+            current,
+            environment,
+            context,
+          );
+      }
+      let value = replacement;
+      for (const [level, node] of nodes.entries()) {
+        const object = targets[level] as RValue;
+        const source = level === 0 ? sourceExpression : undefined;
+        bind(object);
+        value =
+          node.kind === "SubsetExpression"
+            ? await this.#replaceSubsetValue(object, node, value, environment, context, source)
+            : await this.#invokeReplacementFunction(
+                node,
+                node.arguments[0] as CallArgument,
+                object,
+                value,
+                environment,
+                context,
+                span,
+                source,
+              );
+      }
+      return value;
+    });
+    await this.#assignBinding(targetEnvironment, root.name, updated, context);
+  }
+
+  /**
+   * Run an assignment with the object of its current level bound to `*tmp*` in the calling frame,
+   * so a getter or method that evaluates its own argument again finds it. As in GNU R, an earlier
+   * `*tmp*` returns afterwards and an error leaves none. A locked frame goes without the binding.
+   */
+  async #withTemporaryTarget(
+    environment: REnvironment,
+    run: (bind: (object: RValue) => void) => Promise<RValue>,
   ): Promise<RValue> {
-    const earlyReplacement =
-      target.operator === "$"
-        ? await this.#evaluateValue(replacementNode, environment, context)
-        : undefined;
-    const path: SubsetExpressionNode[] = [];
-    let root: AstNode = target;
-    while (root.kind === "SubsetExpression") {
-      path.unshift(root);
-      root = root.target;
+    const name = TEMPORARY_TARGET.name;
+    const { bindings } = environment;
+    if (environment.locked || environment.lockedBindings.has(name)) return run(() => undefined);
+    const earlier = bindings.get(name);
+    let completed = false;
+    try {
+      const result = await run((object) => bindings.set(name, object));
+      completed = true;
+      return result;
+    } finally {
+      if (completed && earlier !== undefined) bindings.set(name, earlier);
+      else bindings.delete(name);
     }
-    if (root.kind !== "Identifier" && root.kind !== "CallExpression") {
-      throw unsupported("replacement paths without an identifier root", span);
-    }
-    let targetEnvironment: REnvironment | undefined;
-    let current: RValue;
-    if (root.kind === "Identifier") {
-      targetEnvironment = this.#assignmentEnvironment(environment, root.name, nonLocal, span);
-      const binding = lookupBinding(targetEnvironment, root.name);
-      if (binding === undefined) {
-        throw new REvaluationError("NRE2001", `Object '${root.name}' not found.`, {
-          span: root.span,
-          details: { symbol: root.name },
-        });
-      }
-      current = await this.#force(binding, context);
-    } else {
-      current = await this.#evaluateValue(root, environment, context);
-    }
-    const replacement =
-      earlyReplacement ?? (await this.#evaluateValue(replacementNode, environment, context));
-    const operations: PreparedSubsetOperation[] = [];
-    for (let offset = 0; offset < path.length; offset += 1) {
-      const operation = await this.#prepareSubsetOperation(
-        current,
-        path[offset] as SubsetExpressionNode,
-        environment,
+  }
+
+  /** Read one level of a nested assignment target from its already evaluated object. */
+  async #readTargetLevel(
+    node: SubsetExpressionNode | CallExpressionNode,
+    object: RValue,
+    environment: REnvironment,
+    context: EvaluationContext,
+  ): Promise<RValue> {
+    if (node.kind === "SubsetExpression")
+      return (await this.#evaluateSubsetValue(object, node, environment, context, TEMPORARY_TARGET))
+        .value;
+    const [first, ...rest] = node.arguments as [CallArgument, ...CallArgument[]];
+    const callable = await this.#evaluateCallable(node.callee, environment, context);
+    const warningStart = context.warnings.length;
+    let value: RValue;
+    try {
+      value = await this.#invokeCallable(
+        callable,
+        [
+          {
+            ...(first.name === undefined ? {} : { name: first.name }),
+            promise: createForcedPromise(object, environment, TEMPORARY_TARGET),
+            span: first.span,
+          },
+          ...this.#prepareArguments(rest, environment),
+        ],
         context,
-        offset === path.length - 1,
-      );
-      operations.push(operation);
-      if (offset < path.length - 1) {
-        current = await this.#extractPreparedSubset(operation, context);
-      }
-    }
-    let updated = replacement;
-    for (let offset = operations.length - 1; offset >= 0; offset -= 1) {
-      const operation =
-        offset < operations.length - 1
-          ? await this.#prepareSubsetOperation(
-              (operations[offset] as PreparedSubsetOperation).target,
-              path[offset] as SubsetExpressionNode,
-              environment,
-              context,
-              true,
-            )
-          : (operations[offset] as PreparedSubsetOperation);
-      updated = await this.#applyPreparedSubsetReplacement(
-        operation,
-        updated,
+        { ...node, arguments: [{ ...first, value: TEMPORARY_TARGET }, ...rest] },
         environment,
-        context,
-        offset === operations.length - 1 ? replacementNode : undefined,
       );
+    } catch (error) {
+      return await this.#signalWarningsBeforeError(warningStart, node, context, error);
     }
-    if (root.kind === "Identifier") {
-      await this.#assignBinding(targetEnvironment as REnvironment, root.name, updated, context);
-    } else {
-      await this.#applyCallReplacement(root, updated, environment, context, nonLocal, span);
-    }
-    return replacement;
+    await this.#signalRecordedWarnings(warningStart, node, context);
+    return value;
   }
 
   async #prepareSubsetOperation(
@@ -2371,13 +2461,24 @@ export class Evaluator {
       if (member === undefined) {
         throw new REvaluationError("NRE2206", "The $ operator requires a member name.");
       }
-      return { operator: "$", target, member: staticName(member, "member") };
+      return {
+        operator: "$",
+        target,
+        member: staticName(member, "member"),
+        memberExpression: member,
+      };
     }
     const single = node.operator === "[[";
     const frame = isDataFrame(target);
     const indices: (RValue | undefined)[] = [];
     let exact: boolean | null = true;
     let drop = true;
+    let supplied = node.arguments.length;
+    let sources: readonly BuiltinCallArgument[] | undefined;
+    const forwarded = acceptsForwardedMissingSubscript(
+      target,
+      replacement ? `${node.operator}<-` : node.operator,
+    );
     // Keep the ordinary positional path allocation-light. Tags, dots and data-frame
     // formals require matching, but forcing still follows the supplied argument order.
     if (
@@ -2390,9 +2491,12 @@ export class Evaluator {
       )
     ) {
       for (const arg of node.arguments)
-        indices.push(await this.#evaluateOptionalSubscript(arg.value, environment, context));
+        indices.push(
+          await this.#evaluateOptionalSubscript(arg.value, environment, context, forwarded),
+        );
     } else {
       const args = this.#prepareArguments(node.arguments, environment);
+      supplied = args.length;
       const matched = matchSubscripts(args, single, replacement, frame, () => context.checkpoint());
       for (const message of matched.warnings) {
         const condition = withClasses(
@@ -2404,8 +2508,17 @@ export class Evaluator {
       if (matched.error !== undefined) throw matched.error;
       const values = new Map<BuiltinCallArgument, RValue>();
       for (const arg of args)
-        if (!arg.promise.missing) values.set(arg, await this.#force(arg.promise, context));
-      for (const arg of matched.indices) indices.push(values.get(arg));
+        if (
+          !isMissingSubscriptArgument(
+            arg.promise,
+            environment,
+            // The data-frame method tolerates omitted subscripts, but evaluates `drop`.
+            forwarded && !(frame && arg === matched.drop),
+          )
+        )
+          values.set(arg, await this.#force(arg.promise, context));
+      sources = matched.indices;
+      for (const arg of sources) indices.push(values.get(arg));
       const dropValue = matched.drop && values.get(matched.drop);
       if (
         dropValue !== undefined &&
@@ -2414,12 +2527,34 @@ export class Evaluator {
       )
         drop = conditionState(dropValue, matched.drop?.span);
       const exactValue = matched.exact && values.get(matched.exact);
-      if (exactValue !== undefined)
-        exact = exactMatchState(exactValue, matched.exact?.span ?? node.span);
+      // An omitted `exact` is NA: partial matching with a warning.
+      if (matched.exact !== undefined)
+        exact =
+          exactValue === undefined
+            ? null
+            : exactMatchState(exactValue, matched.exact.span ?? node.span);
+    }
+    // Written `x[[]]` has one empty subscript; only empty dots supply none.
+    if (single && !replacement && !frame && supplied === 0 && node.arguments.length > 0)
+      throw new REvaluationError("NRE2204", "no index specified", { span: node.span });
+    if (single && frame && (!replacement || indices.length > 1)) {
+      const position = omittedFrameSubscript(indices);
+      if (position !== undefined) {
+        if (replacement)
+          throw new REvaluationError(
+            "NRE2204",
+            "only valid calls are x[[j]] <- value or x[[i,j]] <- value",
+          );
+        const source = (sources ?? this.#prepareArguments(node.arguments, environment))[position];
+        // A forwarded name reports itself.
+        if (source !== undefined && !source.promise.missing)
+          await this.#force(source.promise, context);
+        throw omittedFrameSubscriptError(indices.length, position);
+      }
     }
     if (target.type === "null" && !replacement) {
       if (single && indices.every((value) => value === undefined))
-        throw new REvaluationError("NRE2204", "no index specified");
+        throw new REvaluationError("NRE2204", "missing subscript");
       return { operator: "[", target, index: undefined };
     }
     if (target.type === "environment" && !single)
@@ -2436,6 +2571,7 @@ export class Evaluator {
       if (
         indices.length >= 2 ||
         (indices.length === 1 &&
+          !(single && index === undefined) &&
           target.type !== "pairlist" &&
           vectorDimensions(target)?.length === 1)
       )
@@ -2443,13 +2579,21 @@ export class Evaluator {
     } else if (indices.length > 1) {
       throw new REvaluationError(
         "NRE2204",
-        single ? "incorrect number of subscripts" : "incorrect number of dimensions",
+        replacement
+          ? single
+            ? "[[ ]] improper number of subscripts"
+            : "incorrect number of subscripts on matrix"
+          : single
+            ? "incorrect number of subscripts"
+            : "incorrect number of dimensions",
       );
     }
     const index = indices[0];
     if (!single) return { operator: "[", target, index };
+    if (index === undefined && target.type === "environment" && !replacement)
+      throw new RTypeMismatchError("NRT3305", "wrong arguments for subsetting an environment");
     if (index === undefined)
-      throw new REvaluationError("NRE2204", "no index specified", { span: node.span });
+      throw new REvaluationError("NRE2204", "missing subscript", { span: node.span });
     return { operator: "[[", target, index, exact };
   }
 
@@ -2461,13 +2605,7 @@ export class Evaluator {
       return extractS4Slot(operation.target, operation.member, context);
     }
     if (operation.operator === "$") {
-      if (operation.target.type === "environment") {
-        const binding = operation.target.bindings.get(operation.member);
-        return binding === undefined ? R_NULL : this.#force(binding, context);
-      }
-      if (operation.target.type === "expression")
-        return extractExpressionMember(operation.target, operation.member, context);
-      return extractListMember(operation.target, operation.member, context);
+      return this.#extractMemberValue(operation.target, operation.member, context);
     }
     if (operation.operator === "dimensions") {
       if (
@@ -2507,14 +2645,9 @@ export class Evaluator {
         : extractExpressionElement(operation.target, operation.index, context, operation.exact);
     }
     if (operation.target.type === "language" || operation.target.type === "formula") {
-      const language = formulaAsLanguage(operation.target);
-      if (operation.operator !== "[") {
-        return extractLanguageElement(language, operation.index, context, operation.exact);
-      }
-      const rebuilt = subsetLanguage(language, operation.index, context);
-      return operation.target.type === "formula" && rebuilt.type === "language"
-        ? restoreFormulaAfterLanguageReplacement(operation.target, rebuilt)
-        : rebuilt;
+      return operation.operator === "["
+        ? extractLanguageValue(operation.target, "[", operation.index, context)
+        : extractLanguageValue(operation.target, "[[", operation.index, context, operation.exact);
     }
     if (!isVector(operation.target) && operation.target.type !== "pairlist") {
       throw new RTypeMismatchError(
@@ -2537,18 +2670,13 @@ export class Evaluator {
     sourceExpression?: AstNode,
     dispatch = true,
     warningCall?: AstNode,
+    memberExpression: AstNode = { kind: "Identifier", name: member ?? "", span: SYNTHETIC_SPAN },
   ): Promise<RValue> {
     context.checkpoint();
     if (dispatch && objectClasses(target) !== undefined) {
-      const temporary: AstNode = { kind: "Identifier", name: "*tmp*", span: SYNTHETIC_SPAN };
-      const memberExpression: AstNode = {
-        kind: "Identifier",
-        name: member ?? "",
-        span: SYNTHETIC_SPAN,
-      };
-      const valueExpression = embeddedValueAst(replacement, () => context.checkpoint());
+      const valueExpression = lazyEmbeddedValue(replacement);
       const arguments_: BuiltinCallArgument[] = [
-        { promise: { ...createForcedPromise(target, environment), expression: temporary } },
+        { promise: { ...createForcedPromise(target, environment), expression: TEMPORARY_TARGET } },
         {
           promise: {
             ...createForcedPromise(characterVector([member ?? ""]), environment),
@@ -2596,16 +2724,17 @@ export class Evaluator {
       );
       if (result !== undefined) return result.value;
     }
-    if (target.type === "environment") {
+    const container = environmentOf(target);
+    if (container !== undefined) {
       if (
         replacement.type === "symbol" &&
         replacement.name === "" &&
-        target.bindings.get(member ?? "")?.type !== "active-binding"
+        container.bindings.get(member ?? "")?.type !== "active-binding"
       ) {
-        setBinding(target, member ?? "", createMissingPromise(target, member ?? ""));
+        setBinding(container, member ?? "", createMissingPromise(container, member ?? ""));
         return target;
       }
-      await this.#assignBinding(target, member ?? "", replacement, context);
+      await this.#assignBinding(container, member ?? "", replacement, context);
       return target;
     }
     if (target.type === "null") {
@@ -2660,6 +2789,9 @@ export class Evaluator {
         environment,
         context,
         sourceExpression,
+        true,
+        undefined,
+        operation.memberExpression,
       );
     }
     if (operation.operator === "dimensions") {
@@ -2707,31 +2839,18 @@ export class Evaluator {
         : replaceExpressionElement(operation.target, operation.index, replacement, context);
     }
     if (operation.target.type === "language" || operation.target.type === "formula") {
-      const language = formulaAsLanguage(operation.target);
-      if (
-        operation.operator === "[[" &&
-        replacement.type === "null" &&
-        isFirstLanguageEntry(operation.index)
-      ) {
-        return languageTailPairlist(
-          operation.target,
-          replaceVectorElement(languageEntries(language), operation.index, replacement, context),
-        );
-      }
-      const rebuilt =
-        operation.operator === "["
-          ? replaceLanguageSubset(language, operation.index, replacement, context)
-          : replaceLanguageElement(language, operation.index, replacement, context);
-      return operation.target.type === "formula" && rebuilt.type === "language"
-        ? restoreFormulaAfterLanguageReplacement(operation.target, rebuilt)
-        : rebuilt;
+      return replaceLanguageValue(
+        operation.target,
+        operation.operator,
+        operation.index,
+        replacement,
+        context,
+      );
     }
     if (!isVector(operation.target) && operation.target.type !== "pairlist") {
-      throw new RTypeMismatchError(
-        "NRT3306",
-        "Nested replacement requires an atomic vector, list, or pairlist.",
-        { details: { type: operation.target.type } },
-      );
+      throw new RTypeMismatchError("NRT3306", notSubsettableMessage(operation.target), {
+        details: { type: operation.target.type },
+      });
     }
     return operation.operator === "["
       ? replaceVectorSubset(operation.target, operation.index, replacement, context, mutateOwned)
@@ -2762,7 +2881,7 @@ export class Evaluator {
       return result.value;
     }
     const replacement = await this.#evaluateValue(replacementNode, environment, context);
-    await this.#applyCallReplacement(
+    await this.#replaceNestedTarget(
       target,
       replacement,
       environment,
@@ -2772,174 +2891,6 @@ export class Evaluator {
       replacementNode,
     );
     return replacement;
-  }
-
-  async #applyCallReplacement(
-    target: CallExpressionNode,
-    replacement: RValue,
-    environment: REnvironment,
-    context: EvaluationContext,
-    nonLocal: boolean,
-    span: SourceSpan,
-    sourceExpression?: AstNode,
-  ): Promise<void> {
-    const subset = constructedSubsetTarget(target);
-    if (subset !== undefined) {
-      await this.#evaluateNode(
-        {
-          kind: "ReplacementExpression",
-          operator: nonLocal ? "<<-" : "<-",
-          target: subset,
-          value: embeddedValueAst(replacement, () => context.checkpoint()),
-          span,
-        },
-        environment,
-        context,
-      );
-      return;
-    }
-    if (target.callee.kind !== "Identifier" && target.callee.kind !== "NamespaceExpression") {
-      throw unsupported("non-identifier replacement functions", target.callee.span);
-    }
-    const objectArgument = target.arguments[0];
-    if (objectArgument?.value.kind === "SubsetExpression") {
-      await this.#applyCallReplacementToSubset(
-        target,
-        objectArgument,
-        replacement,
-        environment,
-        context,
-        nonLocal,
-        span,
-        sourceExpression,
-      );
-      return;
-    }
-    if (objectArgument?.value.kind === "CallExpression") {
-      const object = await this.#evaluateValue(objectArgument.value, environment, context);
-      const updated = await this.#invokeReplacementFunction(
-        target,
-        objectArgument,
-        object,
-        replacement,
-        environment,
-        context,
-        span,
-        sourceExpression,
-      );
-      await this.#applyCallReplacement(
-        objectArgument.value,
-        updated,
-        environment,
-        context,
-        nonLocal,
-        span,
-      );
-      return;
-    }
-    if (objectArgument?.value.kind !== "Identifier") {
-      throw unsupported("nested replacement assignment", span);
-    }
-    const objectName = objectArgument.value.name;
-    const targetEnvironment = this.#assignmentEnvironment(environment, objectName, nonLocal, span);
-    const binding = lookupBinding(targetEnvironment, objectName);
-    if (binding === undefined) {
-      throw new REvaluationError("NRE2001", `Object '${objectName}' not found.`, {
-        span: objectArgument.value.span,
-        details: { symbol: objectName },
-      });
-    }
-    const object = await this.#force(binding, context);
-    const updated = await this.#invokeReplacementFunction(
-      target,
-      objectArgument,
-      object,
-      replacement,
-      environment,
-      context,
-      span,
-      sourceExpression,
-    );
-    await this.#assignBinding(targetEnvironment, objectName, updated, context);
-  }
-
-  async #applyCallReplacementToSubset(
-    target: CallExpressionNode,
-    objectArgument: CallExpressionNode["arguments"][number],
-    replacement: RValue,
-    environment: REnvironment,
-    context: EvaluationContext,
-    nonLocal: boolean,
-    span: SourceSpan,
-    sourceExpression?: AstNode,
-  ): Promise<void> {
-    const subset = objectArgument.value as SubsetExpressionNode;
-    const path: SubsetExpressionNode[] = [];
-    let root: AstNode = subset;
-    while (root.kind === "SubsetExpression") {
-      path.unshift(root);
-      root = root.target;
-    }
-    if (root.kind !== "Identifier" && root.kind !== "CallExpression") {
-      throw unsupported("replacement paths without an identifier root", span);
-    }
-    let targetEnvironment: REnvironment | undefined;
-    let current: RValue;
-    if (root.kind === "Identifier") {
-      targetEnvironment = this.#assignmentEnvironment(environment, root.name, nonLocal, span);
-      const binding = lookupBinding(targetEnvironment, root.name);
-      if (binding === undefined) {
-        throw new REvaluationError("NRE2001", `Object '${root.name}' not found.`, {
-          span: root.span,
-          details: { symbol: root.name },
-        });
-      }
-      current = await this.#force(binding, context);
-    } else {
-      current = await this.#evaluateValue(root, environment, context);
-    }
-    const operations: PreparedSubsetOperation[] = [];
-    for (const node of path) {
-      const operation = await this.#prepareSubsetOperation(
-        current,
-        node,
-        environment,
-        context,
-        false,
-      );
-      operations.push(operation);
-      current = await this.#extractPreparedSubset(operation, context);
-    }
-    let updated = await this.#invokeReplacementFunction(
-      target,
-      objectArgument,
-      current,
-      replacement,
-      environment,
-      context,
-      span,
-      sourceExpression,
-    );
-    for (let offset = operations.length - 1; offset >= 0; offset -= 1) {
-      const operation = await this.#prepareSubsetOperation(
-        (operations[offset] as PreparedSubsetOperation).target,
-        path[offset] as SubsetExpressionNode,
-        environment,
-        context,
-        true,
-      );
-      updated = await this.#applyPreparedSubsetReplacement(
-        operation,
-        updated,
-        environment,
-        context,
-      );
-    }
-    if (root.kind === "Identifier") {
-      await this.#assignBinding(targetEnvironment as REnvironment, root.name, updated, context);
-    } else {
-      await this.#applyCallReplacement(root, updated, environment, context, nonLocal, span);
-    }
   }
 
   async #invokeReplacementFunction(
@@ -2984,12 +2935,7 @@ export class Evaluator {
     // call frame still carries a synthetic call: the object is `*tmp*`, while
     // the value is the already evaluated result of the right-hand side. The
     // promise separately retains its source for substitute(value).
-    const objectExpression: AstNode = {
-      kind: "Identifier",
-      name: "*tmp*",
-      span: objectArgument.value.span,
-    };
-    const valueExpression = embeddedValueAst(replacement, () => context.checkpoint());
+    const valueExpression = lazyEmbeddedValue(replacement);
     // Direct methods::`slot<-` mutates the wrapper. Replacement syntax owns a
     // temporary wrapper so aliases retain the original slots and attributes.
     const temporary =
@@ -3001,7 +2947,7 @@ export class Evaluator {
         : object;
     const firstArgument = {
       ...(objectArgument.name === undefined ? {} : { name: objectArgument.name }),
-      promise: { ...createForcedPromise(temporary, environment), expression: objectExpression },
+      promise: { ...createForcedPromise(temporary, environment), expression: TEMPORARY_TARGET },
       span: objectArgument.span,
     };
     const call: CallExpressionNode = {
@@ -3010,7 +2956,7 @@ export class Evaluator {
       arguments: [
         {
           ...(objectArgument.name === undefined ? {} : { name: objectArgument.name }),
-          value: objectExpression,
+          value: TEMPORARY_TARGET,
           span: objectArgument.span,
         },
         ...target.arguments.slice(1),
@@ -3445,6 +3391,7 @@ export class Evaluator {
               this.#evaluateLanguageValueResult(value, environment, context, options),
             assignBinding: async (target, name, value) =>
               this.#assignBinding(target, name, value, context),
+            extractMember: async (target, name) => this.#extractMemberValue(target, name, context),
             replaceMember: async (target, name, value) =>
               this.#replaceMemberValue(
                 target,
@@ -6957,6 +6904,19 @@ export class Evaluator {
     }
   }
 
+  /** An internal default evaluates subscripts that a method passed on. Naming an omitted argument
+   * of the method's caller is then an error, except for data frames, which test for it. */
+  async #forceForwardedSubscripts(
+    arguments_: ClosureCallFrame["arguments"],
+    context: EvaluationContext,
+  ): Promise<void> {
+    const [object, ...subscripts] = arguments_;
+    if (object === undefined || isDataFrame(await this.#force(object.promise, context))) return;
+    for (const { promise } of subscripts)
+      if (!promise.missing && isMissingSubscript(promise.expression, promise.environment))
+        await this.#force(promise, context);
+  }
+
   async #nextS3PrimitiveFallback(
     generic: string,
     arguments_: ClosureCallFrame["arguments"],
@@ -6970,6 +6930,8 @@ export class Evaluator {
         ? undefined
         : await this.#force(builtinDefaultBinding, context);
     if (builtinDefault?.type === "builtin") {
+      if (["[", "[[", "[<-", "[[<-"].includes(generic))
+        await this.#forceForwardedSubscripts(arguments_, context);
       // The internal default sees the classed object, as in GNU R, but does not dispatch on it
       // again for this generic; attribute-preserving defaults therefore keep the class.
       const firstArgument = arguments_[0];
@@ -7108,7 +7070,8 @@ export class Evaluator {
     arguments_: ClosureCallFrame["arguments"],
     context: EvaluationContext,
     includeDefault = true,
-    call?: CallExpressionNode,
+    // A function is asked only once a method is found.
+    call?: CallExpressionNode | (() => CallExpressionNode),
     callerEnvironment?: REnvironment,
     group?: string,
     preserveGroup = false,
@@ -7156,12 +7119,13 @@ export class Evaluator {
         (classPolicy === "use-method" && index > startIndex && className !== undefined
           ? s3ClassSuffix(classes, 0, context, classPolicy)
           : undefined);
+      const source = typeof call === "function" ? call() : call;
       const methodCall =
-        call === undefined
+        source === undefined
           ? undefined
           : ({
-              ...call,
-              callee: { kind: "Identifier", name: methodName, span: call.callee.span },
+              ...source,
+              callee: { kind: "Identifier", name: methodName, span: source.callee.span },
             } satisfies CallExpressionNode);
       const dispatchFrame: S3DispatchFrame = {
         generic,
@@ -7459,7 +7423,7 @@ export class Evaluator {
       }
       const binding = lookupBinding(environment, value.name);
       if (binding === undefined) {
-        throw new REvaluationError("NRE2001", `Object '${value.name}' not found.`, {
+        throw new REvaluationError("NRE2001", `object '${value.name}' not found`, {
           details: { symbol: value.name },
         });
       }
@@ -8576,6 +8540,44 @@ function callbackCall(
   };
 }
 
+/** How GNU R names the object while it evaluates a nested or replacement call. */
+const TEMPORARY_TARGET: IdentifierNode = Object.freeze({
+  kind: "Identifier",
+  name: "*tmp*",
+  span: SYNTHETIC_SPAN,
+});
+
+/** Empty brackets still pass one empty subscript, which nargs() counts. */
+function subscriptArguments(node: SubsetExpressionNode): readonly CallArgument[] {
+  const { span } = node;
+  return node.arguments.length > 0
+    ? node.arguments
+    : [{ value: { kind: "UnsupportedExpression", feature: "missing argument", span }, span }];
+}
+
+/** The call a method sees for bracket or member syntax: `[`(x, i) or `[<-`(`*tmp*`, i, value =). */
+function subsetMethodCall(
+  node: SubsetExpressionNode,
+  object: AstNode,
+  value?: AstNode,
+): CallExpressionNode {
+  const { span } = node;
+  return {
+    kind: "CallExpression",
+    callee: {
+      kind: "Identifier",
+      name: value === undefined ? node.operator : `${node.operator}<-`,
+      span,
+    },
+    arguments: [
+      { value: object, span: object.span },
+      ...subscriptArguments(node),
+      ...(value === undefined ? [] : [{ name: "value", value, span }]),
+    ],
+    span,
+  };
+}
+
 function lazyEmbeddedValue(value: RValue): AstNode {
   if (value.type === "symbol" || value.type === "language" || value.type === "null") {
     return embeddedValueAst(value);
@@ -8590,6 +8592,54 @@ function lazyEmbeddedValue(value: RValue): AstNode {
       return display.kind === "ConstantExpression" ? display.display : display;
     },
   };
+}
+
+/** Apply `[` or `[[` to a call or formula; a formula selection keeps its formula shape. */
+export function extractLanguageValue(
+  target: RLanguage | RFormula,
+  operator: "[" | "[[",
+  index: RValue | undefined,
+  context: OperatorContext,
+  exact: boolean | null = true,
+): RValue {
+  const language = formulaAsLanguage(target);
+  if (operator === "[[") {
+    if (index === undefined) throw new REvaluationError("NRE2204", "missing subscript");
+    return extractLanguageElement(language, index, context, exact);
+  }
+  return restoreLanguageShape(target, subsetLanguage(language, index, context));
+}
+
+/** Apply `[<-` or `[[<-` to a call or formula, shared by assignment syntax and direct calls. */
+export function replaceLanguageValue(
+  target: RLanguage | RFormula,
+  operator: "[" | "[[",
+  index: RValue | undefined,
+  replacement: RValue,
+  context: OperatorContext,
+): RValue {
+  const language = formulaAsLanguage(target);
+  if (operator === "[")
+    return restoreLanguageShape(
+      target,
+      replaceLanguageSubset(language, index, replacement, context),
+    );
+  if (index === undefined) throw new REvaluationError("NRE2204", "missing subscript");
+  if (replacement.type === "null" && isFirstLanguageEntry(index))
+    return languageTailPairlist(
+      target,
+      replaceVectorElement(languageEntries(language), index, replacement, context),
+    );
+  return restoreLanguageShape(
+    target,
+    replaceLanguageElement(language, index, replacement, context),
+  );
+}
+
+function restoreLanguageShape(original: RLanguage | RFormula, rebuilt: RValue): RValue {
+  return original.type === "formula" && rebuilt.type === "language"
+    ? restoreFormulaAfterLanguageReplacement(original, rebuilt)
+    : rebuilt;
 }
 
 function isFirstLanguageEntry(index: RValue | undefined): boolean {

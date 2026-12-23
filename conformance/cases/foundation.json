@@ -40881,5 +40881,1204 @@
       "absolute": 0,
       "relative": 0
     }
+  },
+  {
+    "id": "omitted-formal-vector-and-matrix-subscripts",
+    "code": "f<-function(x,i)x[i];g<-function(x,i,j)x[i,j];h<-function(x,i,j)g(x,i,j);b<-function(x,i,j)`[`(x,i,j);n<-function(x,i,j)x[i=i,j=j];d<-function(x,i,drop)x[i,,drop=drop];m<-matrix(1:4,2);as.character(c(f(1:3),g(m),g(m,1),g(m,,2),h(m,1),h(m,,1),b(m,1),b(m,,2),n(m,1),d(m,1),dim(g(m))))",
+    "expected": [
+      "1",
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "4",
+      "1",
+      "3",
+      "3",
+      "4",
+      "1",
+      "3",
+      "1",
+      "2",
+      "1",
+      "3",
+      "3",
+      "4",
+      "1",
+      "3",
+      "1",
+      "3",
+      "2",
+      "2"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-formal-subscript-replacement",
+    "code": "r<-function(x,i,j,value){x[i,j]<-value;x};v<-function(x,i,value){x[i]<-value;x};y<-function(x,i,j){x$t[i,j]<-0L;x};b<-function(x,i,j)`[<-`(x,i,j,value=0L);u<-function(x,i,j){x[i,j]<-x[i,j]*2L;x};m<-matrix(1:4,2);d<-r(data.frame(a=1:2,b=3:4),1,value=0L);as.character(c(r(m,1,value=0L),r(m,,2,value=0L),v(1:3,value=9L),y(list(t=m),1)$t,b(m,1),u(m,2),d$a,d$b,m))",
+    "expected": [
+      "0",
+      "2",
+      "0",
+      "4",
+      "1",
+      "2",
+      "0",
+      "0",
+      "9",
+      "9",
+      "9",
+      "0",
+      "2",
+      "0",
+      "4",
+      "0",
+      "2",
+      "0",
+      "4",
+      "1",
+      "4",
+      "3",
+      "8",
+      "0",
+      "2",
+      "0",
+      "4",
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-formal-data-frame-subscripts",
+    "code": "f<-function(x,i)x[i];g<-function(x,i,j)x[i,j];h<-function(x,i,j)g(x,i,j);d<-data.frame(a=1:2,b=3:4);c(names(f(d)),unlist(g(d,1)),g(d,,2),h(d,,1),unlist(f(list(p=1,q=2))))",
+    "expected": ["a", "b", "1", "3", "3", "4", "1", "2", "1", "2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-subscript-scope-and-dots",
+    "code": "e<-function(z)tryCatch(z,error=conditionMessage);m<-matrix(1:4,2);a<-function(x,i=2)b(x,i);b<-function(x,i)x[i];o<-function(x,i){g<-function()x[i];g()};k<-function(x,...)x[...];l<-function(x,i,j)k(x,i,j);p<-function(x,...)x[..1,..2];q<-function(x,i)x[[i]];w<-function(x,i)x[(i)];s<-function(x,i)x[i+1];c(a(1:3),e(o(1:3)),e(l(m,1)),k(m,1,),p(m,,2),e(q(1:3)),e(q(data.frame(a=1))),e(w(1:3)),e(s(1:3)),e((1:3)[[]]))",
+    "expected": [
+      "2",
+      "argument \"i\" is missing, with no default",
+      "argument \"j\" is missing, with no default",
+      "1",
+      "3",
+      "3",
+      "4",
+      "missing subscript",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "missing subscript"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "missing-argument-error-inside-builtin-argument",
+    "code": "e<-function(z)tryCatch(z,error=conditionMessage);o<-function(x,i)i;h<-function(v)deparse(v);c(e(deparse(o(1))),e(h(o(1))),e(rev(o(1))),e(deparse(1:3,width.cutoff=o(1))))",
+    "expected": [
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-bracket-replacement-methods-in-assignment",
+    "code": "setClass(\"P2\",representation(v=\"numeric\"));setMethod(\"[<-\",\"P2\",function(x,i,...,value){x@v[i]<-value*10;x});setMethod(\"[[<-\",\"P2\",function(x,i,...,value){x@v[i]<-value;x});setMethod(\"[[\",\"P2\",function(x,i,...)x@v[i]);n<-function()new(\"P2\",v=c(1,2,3));p<-n();p[[2]]<-9;q<-n();q[2]<-9;k<-0;r<-n();r[[{k<-k+1;1}]]<-7;f<-function(){r[[3]]<<-0};f();as.character(c(p@v,q@v,is(q,\"P2\"),r@v,k))",
+    "expected": ["1", "9", "3", "1", "90", "3", "1", "7", "2", "0", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-bracket-replacement-methods-in-nested-targets",
+    "code": "setClass(\"P2\",representation(v=\"numeric\"));setMethod(\"[<-\",\"P2\",function(x,i,...,value){x@v[i]<-value*10;x});setMethod(\"[[<-\",\"P2\",function(x,i,...,value){x@v[i]<-value;x});setMethod(\"[[\",\"P2\",function(x,i,...)x@v[i]);n<-function()new(\"P2\",v=c(1,2,3));x<-list(p=n());x$p[2]<-9;x$p[[3]]<-4;y<-list(n());y[[1]][[1]]<-8;setClass(\"H\",representation(l=\"list\"));setMethod(\"[[\",\"H\",function(x,i,...)x@l[[i]]);setMethod(\"[[<-\",\"H\",function(x,i,...,value){x@l[[i]]<-value;x});h<-new(\"H\",l=list(a=1:3,b=n()));h[[\"a\"]][2]<-9L;h[[\"b\"]][[2]]<-7;names(h[[\"a\"]])<-c(\"s\",\"t\",\"u\");c(class(x$p),x$p@v,y[[1]]@v,h@l$a,names(h@l$a),h@l$b@v)",
+    "expected": ["P2", "1", "90", "4", "8", "2", "3", "1", "9", "3", "s", "t", "u", "1", "7", "3"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-matrix-replacement-method-omitted-subscripts",
+    "code": "setClass(\"M\",representation(m=\"matrix\"));setMethod(\"[<-\",\"M\",function(x,i,j,...,value){x@m[i,j]<-value;x});setMethod(\"[<-\",signature(\"M\",\"character\"),function(x,i,j,...,value){x@m[]<-99L;x});m<-function()new(\"M\",m=matrix(1:4,2));a<-m();a[1,]<-0L;b<-m();b[,2]<-0L;d<-m();d[\"a\"]<-5L;as.character(c(a@m,b@m,d@m,`[<-`(m(),,2,value=7L)@m))",
+    "expected": [
+      "0",
+      "2",
+      "0",
+      "4",
+      "1",
+      "2",
+      "0",
+      "0",
+      "99",
+      "99",
+      "99",
+      "99",
+      "1",
+      "2",
+      "7",
+      "7"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-bracket-replacement-default-and-next-method",
+    "code": "setClass(\"N\",contains=\"numeric\");setMethod(\"[<-\",\"N\",function(x,i,...,value){x<-callNextMethod();x@.Data<-x@.Data+1;x});q<-new(\"N\",c(1,2,3));q[2]<-9;setClass(\"Z\",representation(v=\"numeric\"));z<-new(\"Z\",v=1);e<-function(z)tryCatch(z,error=conditionMessage);c(class(q),q@.Data,e({z[1]<-2;\"ok\"}),e({z[[1]]<-2;\"ok\"}),z@v)",
+    "expected": [
+      "N",
+      "2",
+      "10",
+      "4",
+      "object of type 'S4' is not subsettable",
+      "[[<- defined for objects of type \"S4\" only for subclasses of environment",
+      "1"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s3-bracket-replacement-methods-in-nested-targets",
+    "code": "`[<-.foo`<-function(x,i,value){y<-unclass(x);y[i]<-value*2;structure(y,class=\"foo\")};`[[<-.foo`<-function(x,i,value){y<-unclass(x);y[[i]]<-value*3;structure(y,class=\"foo\")};n<-function()list(p=structure(c(1,2,3),class=\"foo\"));a<-n();a$p[2]<-9;b<-n();b$p[[2]]<-9;d<-n();names(d$p[2])<-\"z\";w<-list(d=as.POSIXlt(\"2020-01-01\",tz=\"UTC\"));w$d[1]<-as.POSIXlt(\"2021-01-01\",tz=\"UTC\");as.character(c(unclass(a$p),unclass(b$p),unclass(d$p),format(w$d)))",
+    "expected": ["1", "18", "3", "1", "27", "3", "1", "4", "3", "2021-01-01"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "direct-bracket-calls-on-calls-and-formulas",
+    "code": "d<-function(z)paste(deparse(z),collapse=\"\");f<-quote(f(x));y<-y~x;r<-`[[<-`(y,2,quote(z));t<-`[[<-`(f,1,NULL);c(d(`[<-`(f,2,1)),d(r),class(r),d(`[`(f,2)),typeof(t),length(t),d(`[<-`(f,2,NULL)),d(`[<-`(f,TRUE,list(quote(g),2))),d(`[[`(y,3)),d(`[`(y)),d(`[<-`(y,3,list(quote(w)))),d(`[<-`(y,2,NULL)),d(.subset(f,2)),d(.subset2(y,2)),d(`[[<-`(f,\"a\",5)),sapply(list(f,y),function(v)d(`[[`(v,2))))",
+    "expected": [
+      "f(1)",
+      "z ~ x",
+      "formula",
+      "x()",
+      "pairlist",
+      "1",
+      "f()",
+      "g(2)",
+      "x",
+      "y ~ x",
+      "y ~ w",
+      "~x",
+      "x()",
+      "y",
+      "f(x, a = 5)",
+      "x",
+      "y"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "direct-bracket-calls-subsettability-errors",
+    "code": "e<-function(z)tryCatch({z;\"ok\"},error=conditionMessage);f<-quote(f(x));q<-quote(z);g<-function(x)x;v<-new.env();c(e(`[`(f,1,2)),e(`[<-`(f,1,2,value=3)),e(`[[<-`(f,1,2,value=3)),e(`[[`(f,1,2)),e({f[1,2]<-3}),e({f[[1,2]]<-3}),e(`[`(q,1)),e(`[[<-`(q,1,1)),e({q[1]<-1}),e(`[<-`(g,1,1)),e(`[[`(g,1)),e({g[[1]]<-1}),e(`[`(v,\"a\")),e(`[<-`(v,\"a\",1)))",
+    "expected": [
+      "incorrect number of dimensions",
+      "incorrect number of subscripts on matrix",
+      "[[ ]] improper number of subscripts",
+      "incorrect number of subscripts",
+      "incorrect number of subscripts on matrix",
+      "[[ ]] improper number of subscripts",
+      "object of type 'symbol' is not subsettable",
+      "object of type 'symbol' is not subsettable",
+      "object of type 'symbol' is not subsettable",
+      "object of type 'closure' is not subsettable",
+      "object of type 'closure' is not subsettable",
+      "object of type 'closure' is not subsettable",
+      "object of type 'environment' is not subsettable",
+      "object of type 'environment' is not subsettable"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "matrix-replacement-length-rules",
+    "code": "e<-function(z)tryCatch({z;\"ok\"},error=conditionMessage,warning=function(w)paste(\"W\",conditionMessage(w)));m<-matrix(1:4,2);l<-matrix(list(1,2,3,4),2);a<-array(1:8,c(2,2,2));c(e({m[1,]<-1:3}),e({m[1,1]<-1:2}),e({m[,]<-1:8}),e({m[1,]<-integer()}),e({m[1,2]<-NULL}),e({m[1,1]<-quote(a)}),e({l[1,2]<-NULL}),e({l[1,]<-NULL}),e({l[1,]<-list()}),e({l[1,1]<-quote(a)}),e({l[1,]<-list(5,6,7)}),e({a[1,1,]<-1:3}),e({a[1,,]<-NULL}),e({m[0,1]<-NULL}),e({l[0,1]<-1:3}),e(`[<-`(m,1,,1:3)),e({k<-m;k[1:3]<-1:2}),length(l),m)",
+    "expected": [
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "replacement has length zero",
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "replacement has length zero",
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "number of items to replace is not a multiple of replacement length",
+      "ok",
+      "ok",
+      "number of items to replace is not a multiple of replacement length",
+      "W number of items to replace is not a multiple of replacement length",
+      "4",
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "matrix-replacement-missing-subscripts",
+    "code": "e<-function(z)tryCatch({z;\"ok\"},error=conditionMessage);m<-matrix(1:4,2);l<-matrix(list(1,2,3,4),2);k<-m;k[NA,1]<-1L;r<-m;r[c(1,NA),1]<-5L;s<-m;s[c(TRUE,NA),]<-7L;t<-l;t[c(NA,2),1]<-0;a<-array(1:8,c(2,2,2));a[1,NA,]<-9L;b<-m;b[cbind(c(1,NA),1)]<-6L;c(k,r,s,unlist(t),a,b,typeof({m[1,NA]<-\"a\";m}),e({k[NA,1]<-1:2}),e({k[NA,1]<-integer()}),e({k[NA,1]<-NULL}),e({l[NA,1]<-1:2}),e({k[cbind(c(1,NA),1)]<-1:2}),e({k[c(1,NA)]<-1:2}),e({k[NA]<-NULL}))",
+    "expected": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "2",
+      "3",
+      "4",
+      "7",
+      "2",
+      "7",
+      "4",
+      "1",
+      "0",
+      "3",
+      "4",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "6",
+      "2",
+      "3",
+      "4",
+      "character",
+      "NAs are not allowed in subscripted assignments",
+      "replacement has length zero",
+      "NAs are not allowed in subscripted assignments",
+      "NAs are not allowed in subscripted assignments",
+      "NAs are not allowed in subscripted assignments",
+      "NAs are not allowed in subscripted assignments",
+      "replacement has length zero"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "raw-replacement-type-errors",
+    "code": "e<-function(z)tryCatch({z;\"ok\"},error=conditionMessage);m<-matrix(1:4,2);l<-matrix(list(1,2,3,4),2);r<-as.raw(1:2);v<-1:3;h<-c(\"a\",\"b\");b<-TRUE;D<-data.frame(a=1:2,b=3:4);l[[2,2]]<-as.raw(9);x<-NULL;x[1]<-as.raw(1);r2<-r;r2[4]<-as.raw(5);r3<-r;r3[1]<-list(1);c(e({m[[2,2]]<-as.raw(9)}),e({m[1,]<-as.raw(1)}),e({m[0,1]<-as.raw(1)}),e({v[1]<-as.raw(1)}),e({v[[1]]<-as.raw(1)}),e({r[1]<-1L}),e({r[1]<-NA}),e({h[1]<-as.raw(1)}),e({b[[1]]<-as.raw(1)}),e({D[[2,2]]<-as.raw(9)}),typeof(l[[2,2]]),typeof(x),as.character(r2),typeof(r3),m,v)",
+    "expected": [
+      "incompatible types (from integer to raw) in subassignment type fix",
+      "incompatible types (from integer to raw) in subassignment type fix",
+      "incompatible types (from integer to raw) in subassignment type fix",
+      "incompatible types (from integer to raw) in subassignment type fix",
+      "incompatible types (from integer to raw) in subassignment type fix",
+      "incompatible types (from raw to integer) in subassignment type fix",
+      "incompatible types (from raw to logical) in subassignment type fix",
+      "incompatible types (from character to raw) in subassignment type fix",
+      "incompatible types (from logical to raw) in subassignment type fix",
+      "incompatible types (from integer to raw) in subassignment type fix",
+      "raw",
+      "raw",
+      "01",
+      "02",
+      "00",
+      "05",
+      "list",
+      "1",
+      "2",
+      "3",
+      "4",
+      "1",
+      "2",
+      "3"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "one-dimensional-array-replacement-as-a-vector",
+    "code": "n<-function()array(1:3,3,list(c(\"a\",\"b\",\"c\")));a<-n();a[\"b\"]<-9L;b<-n();b[5]<-9L;d<-n();d[\"z\"]<-9L;l<-array(list(1,2,3),3,list(c(\"a\",\"b\",\"c\")));l[2]<-NULL;t<-table(c(\"a\",\"b\",\"b\"));t[\"b\"]<-5L;w<-tryCatch({k<-a;k[1:2]<-1:3;\"ok\"},warning=conditionMessage);as.character(c(a,dim(a),dimnames(a)[[1]],b,is.null(dim(b)),d,names(d),unlist(l),names(l),is.null(dim(l)),t,names(t),w))",
+    "expected": [
+      "1",
+      "9",
+      "3",
+      "3",
+      "a",
+      "b",
+      "c",
+      "1",
+      "2",
+      "3",
+      "NA",
+      "9",
+      "TRUE",
+      "1",
+      "2",
+      "3",
+      "9",
+      "a",
+      "b",
+      "c",
+      "z",
+      "1",
+      "3",
+      "a",
+      "c",
+      "TRUE",
+      "1",
+      "5",
+      "a",
+      "b",
+      "number of items to replace is not a multiple of replacement length"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "classed-container-nested-write",
+    "code": "d<-data.frame(a=numeric(1000),b=1);for(i in 1:200)d[['a']][i]<-i;s<-sum(d$a);for(i in 1:200)d$a[i]<-i+1;x<-structure(list(v=numeric(50000)),class='unmethodical');x[['v']][1]<-1;x$v[2]<-2;d['b'][3,1]<-7;as.character(c(s,sum(d$a),sum(x$v),d$b[3],class(x)))",
+    "expected": ["20100", "20300", "3", "7", "unmethodical"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "subset-method-call-frames",
+    "code": "`[.cf`<-function(x,i,...)c(deparse(sys.call()),deparse(match.call()),nargs());`[[.cf`<-function(x,i)deparse(match.call());`$.cf`<-function(x,name)c(deparse(match.call()),substitute(name));`[<-.cf`<-function(x,i,...,value)structure(list(),m=c(deparse(sys.call()),deparse(match.call()),deparse(substitute(value)),nargs()));`[[<-.cf`<-function(x,i,value)structure(list(),m=deparse(match.call()));x<-structure(list(a=1),class='cf');j<-1;v<-c(2,3);y<-x;y[j+1]<-v;z<-x;z[]<-v;w<-x;w[['a']]<-v;c(x[j+1],x[],x[j,],x[[j]],x$a,attr(y,'m'),attr(z,'m'),attr(w,'m'))",
+    "expected": [
+      "`[.cf`(x, j + 1)",
+      "`[.cf`(x = x, i = j + 1)",
+      "2",
+      "`[.cf`(x, )",
+      "`[.cf`(x = x)",
+      "2",
+      "`[.cf`(x, j, )",
+      "`[.cf`(x = x, i = j, )",
+      "3",
+      "`[[.cf`(x = x, i = j)",
+      "`$.cf`(x = x, name = a)",
+      "a",
+      "`[<-.cf`(`*tmp*`, j + 1, value = c(2, 3))",
+      "`[<-.cf`(x = `*tmp*`, i = j + 1, value = c(2, 3))",
+      "v",
+      "3",
+      "`[<-.cf`(`*tmp*`, , value = c(2, 3))",
+      "`[<-.cf`(x = `*tmp*`, value = c(2, 3))",
+      "v",
+      "3",
+      "`[[<-.cf`(x = `*tmp*`, i = \"a\", value = c(2, 3))"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "subset-method-condition-call",
+    "code": "`[.cc`<-function(x,i)stop('bad');`[<-.cc`<-function(x,i,value)warning('odd');x<-structure(1:3,class='cc');k<-2;g<-function(e)deparse(conditionCall(e));c(tryCatch(x[k],error=g),tryCatch(x[k]<-9L,warning=g))",
+    "expected": ["`[.cc`(x, k)", "`[<-.cc`(`*tmp*`, k, value = 9L)"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nested-replacement-method-call",
+    "code": "`[<-.nw`<-function(x,i,...,value){mc<-match.call();x<-unclass(x);x[i]<-value;structure(x,class='nw',n=length(mc),call=deparse(mc))};l<-list(a=structure(1:3,class='nw'));l$a[3]<-1L;c(attr(l$a,'n'),attr(l$a,'call'),unclass(l$a))",
+    "expected": ["4", "`[<-.nw`(x = `*tmp*`, i = 3, value = 1L)", "1", "2", "1"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nested-replacement-getters",
+    "code": "n<-character();`$.gt`<-function(x,name){n<<-c(n,name,deparse(substitute(x)),deparse(sys.call()));unclass(x)[[name]]};x<-structure(list(a=c(u=1,v=2)),class='gt');names(x$a)[2]<-'w';y<-structure(list(a=structure(1,k=c(u=1,v=2))),class='gt');names(attr(y$a,'k'))[2]<-'z';k<-0;i<-function(){k<<-k+1;1};z<-list(a=c(u=1,v=2));names(z[[i()]])[2]<-'q';c(n,names(unclass(x)$a),names(attr(unclass(y)$a,'k')),k,names(z$a))",
+    "expected": [
+      "a",
+      "*tmp*",
+      "`$.gt`(`*tmp*`, a)",
+      "a",
+      "*tmp*",
+      "`$.gt`(`*tmp*`, a)",
+      "u",
+      "w",
+      "u",
+      "z",
+      "2",
+      "u",
+      "q"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nested-replacement-function-levels",
+    "code": "h<-function(x,k){m<<-c(m,deparse(substitute(x)),deparse(substitute(k)));attr(x,'h')};`h<-`<-function(x,k,value){m<<-c(m,deparse(substitute(x)),deparse(substitute(value)));attr(x,'h')<-value;x};m<-character();x<-1;h(x,2)<-1:2;h(x,2)[2]<-5L;names(h(x,3))<-c('a','b');names(h(x,3))[1]<-'z';l<-list(q=x);h(l$q,4)[1]<-0L;c(m,names(attr(x,'h')),attr(l$q,'h'))",
+    "expected": [
+      "*tmp*",
+      "1:2",
+      "*tmp*",
+      "2",
+      "*tmp*",
+      "c(1L, 5L)",
+      "*tmp*",
+      "3",
+      "*tmp*",
+      "c(a = 1L, b = 5L)",
+      "*tmp*",
+      "3",
+      "*tmp*",
+      "c(z = 1L, b = 5L)",
+      "*tmp*",
+      "4",
+      "*tmp*",
+      "c(z = 0L, b = 5L)",
+      "z",
+      "b",
+      "0",
+      "5"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nested-replacement-value-first",
+    "code": "l<-list(p=1:3);l$p[2]<-{l$p[1]<-100L;5L};names(l$p)[2]<-{l$p<-7:9;'z'};l[['p']][1]<-{l$q<-1;0L};c(l$p,names(l$p)[2],names(l))",
+    "expected": ["0", "8", "9", "z", "p", "q"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-list-backed-element-replacement",
+    "code": "setClass('CaseEnv',contains='environment');x<-new('CaseEnv');x[['b']]<-2;l<-list(e=x);l$e[['b']]<-3;y<-asS4(structure(list(a=1),class='plainfoo'));y[['b']]<-4;y['c']<-5;setClass('CaseNamed',contains='namedList');z<-new('CaseNamed');z[['b']]<-6;setOldClass('caselst');setClass('CaseOld',contains='caselst',prototype=prototype(structure(list(a=1),class='caselst')));w<-new('CaseOld');w[['b']]<-7;setClass('CaseSlots',representation(a='numeric'));s<-new('CaseSlots',a=1);e<-function(z)tryCatch({z;'none'},error=conditionMessage);c(l$e[['b']],y[['b']],y[['c']],names(z),names(w),e(s[['a']]<-2),e(s['a']<-2),s@a)",
+    "expected": [
+      "3",
+      "4",
+      "5",
+      "b",
+      "a",
+      "b",
+      "[[<- defined for objects of type \"S4\" only for subclasses of environment",
+      "object of type 'S4' is not subsettable",
+      "1"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-next-method-omitted-subscripts",
+    "code": "setClass('CaseMat',representation('matrix'));setMethod('[<-','CaseMat',function(x,i,j,...,value)callNextMethod());setMethod('[','CaseMat',function(x,i,j,...,drop=TRUE)callNextMethod());mk<-function()new('CaseMat',matrix(1:6,2));a<-mk();a[,2]<-9L;b<-mk();b[1,]<-9L;d<-mk();d[2]<-9L;f<-function(x,i,j)x[i,j];x<-mk();as.character(c(a@.Data,b@.Data,d@.Data,x[,2],x[1,],x[2],x[1,2],dim(x[1,,drop=FALSE]),f(x,,3),f(x,2)))",
+    "expected": [
+      "1",
+      "2",
+      "9",
+      "9",
+      "5",
+      "6",
+      "9",
+      "2",
+      "9",
+      "4",
+      "9",
+      "6",
+      "1",
+      "9",
+      "3",
+      "4",
+      "5",
+      "6",
+      "3",
+      "4",
+      "1",
+      "3",
+      "5",
+      "2",
+      "3",
+      "1",
+      "3",
+      "5",
+      "6",
+      "2",
+      "4",
+      "6"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-next-method-chain-missing",
+    "code": "r<-character();setClass('ChainA',representation('matrix'));setClass('ChainB',contains='ChainA');setMethod('[<-','ChainA',function(x,i,j,...,value){r<<-c(r,'A',missing(i),missing(j),nargs());callNextMethod()});setMethod('[<-','ChainB',function(x,i,j,...,value){r<<-c(r,'B',missing(i),missing(j),nargs());callNextMethod()});x<-new('ChainB',new('ChainA',matrix(1:4,2)));x[,2]<-9L;x[1,]<-8L;x[2]<-7L;c(r,x@.Data)",
+    "expected": [
+      "B",
+      "TRUE",
+      "FALSE",
+      "4",
+      "A",
+      "TRUE",
+      "FALSE",
+      "4",
+      "B",
+      "FALSE",
+      "TRUE",
+      "4",
+      "A",
+      "FALSE",
+      "TRUE",
+      "4",
+      "B",
+      "FALSE",
+      "TRUE",
+      "3",
+      "A",
+      "FALSE",
+      "TRUE",
+      "3",
+      "8",
+      "7",
+      "8",
+      "9"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-argument-through-default",
+    "code": "e<-function(z)tryCatch(as.character(z),error=conditionMessage);o<-function(x,i)i;c(e((function(x,levels,labels=levels)factor(x,levels,labels))(c('a','b'))),e((function(x,n,size=n)length(sample(x,size)))(5L)),e((function(x,k,o=k)as.Date(x,format=o))('2020-01-02')),e((function(x,k,o=k)Reduce(`+`,1:3,init=o))(1)),e((function(x,k,o=k)diag(x,nrow=o))(1:2)),e((function(x,...)factor(x,labels=..1))(1:2,)),e((function(x,...)length(sample(x,..1)))(5L,)),e(deparse(1:3,width.cutoff=o(1))),e((function(x,k,o=k+1)diag(x,nrow=o))(1:2)))",
+    "expected": [
+      "a",
+      "b",
+      "5",
+      "2020-01-02",
+      "6",
+      "1",
+      "0",
+      "0",
+      "2",
+      "1",
+      "2",
+      "5",
+      "argument \"i\" is missing, with no default",
+      "argument \"k\" is missing, with no default"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-subscript-of-classed-object",
+    "code": "e<-function(z)tryCatch({z;'ok'},error=conditionMessage);f<-function(x,i)x[i];g<-function(x,i)x[[i]];r<-function(x,i,v){x[i]<-v;x};`[.nmx`<-function(x,i)NextMethod();y<-structure(1:3,class='nmx');d<-as.Date('2020-01-01');c(e(f(factor('a'))),e(f(d)),e(f(table(c(1,1,2)))),e(f(noquote('a'))),e(f(y~x)),e(r(factor(c('a','b')),v='a')),e(r(d,v=d)),e(f(y)),e(y[]),e((function(x,i,j,drop)x[i,j,drop=drop])(data.frame(p=1:3,q=4:6),1)),e(f(data.frame(p=1))),e(g(factor('a'))),e(f(structure(1:3,class='nomethod'))),e(r(structure(1:3,class='nomethod'),v=1L)))",
+    "expected": [
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "ok",
+      "argument \"drop\" is missing, with no default",
+      "ok",
+      "argument \"i\" is missing, with no default",
+      "ok",
+      "ok"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-element-subscript-errors",
+    "code": "e<-function(z)tryCatch({z;'ok'},error=conditionMessage);d<-function(x,...)x[[...]];g<-function(x,i)x[[i]];h<-function(x,i,j)x[[i,j]];b<-function(x,i)`[[`(x,i);f<-data.frame(p=1:3);k<-f;c(e(d(list(1))),e(d(NULL)),e(d(globalenv())),e(g(1:3)),e(g(globalenv())),e(b(1:3)),e(b(globalenv())),e(h(f,1)),e(h(f,,1)),e(h(matrix(1:3),1)),e(f[[1,]]),e(f[[,1]]),e(k[[1,]]<-1L),e(list(1)[[]]))",
+    "expected": [
+      "no index specified",
+      "no index specified",
+      "no index specified",
+      "missing subscript",
+      "wrong arguments for subsetting an environment",
+      "missing subscript",
+      "wrong arguments for subsetting an environment",
+      "argument \"j\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "missing subscript",
+      "argument \"..2\" is missing, with no default",
+      "argument \"..1\" is missing, with no default",
+      "only valid calls are x[[j]] <- value or x[[i,j]] <- value",
+      "missing subscript"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-exact-matches-partially",
+    "code": "p<-function(z){w<-'none';v<-withCallingHandlers(z,warning=function(c){w<<-conditionMessage(c);invokeRestart('muffleWarning')});c(v,w)};f<-function(x,exact)x[['a',exact=exact]];g<-function(x,exact)`[[`(x,'a',exact=exact);c(p(f(list(ab=1))),p(g(list(ab=2))),p(`[[`(list(ab=3),'a',exact=NA)),p(f(list(a=4))))",
+    "expected": [
+      "1",
+      "partial match of 'a' to 'ab'",
+      "2",
+      "partial match of 'a' to 'ab'",
+      "3",
+      "partial match of 'a' to 'ab'",
+      "4",
+      "none"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "zero-length-list-empty-selection",
+    "code": "x<-as.Date('2020-01-01')+0:1;x[0]<-list();p<-as.POSIXct('2020-01-01',tz='UTC');p[0]<-list();z<-integer(0);z[z>1]<-list();s<-character(0);s[]<-list();v<-1:3;v[0]<-list();w<-integer(0);w[0]<-list(1);c(class(x),class(p),typeof(z),typeof(s),typeof(v),typeof(w))",
+    "expected": ["Date", "POSIXct", "POSIXt", "integer", "character", "list", "list"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nested-replacement-missing-root",
+    "code": "e<-function(x)tryCatch(x,error=conditionMessage);c(e(names(nope)[1]<-'a'),e(attr(nope,'k')$b<-1),e(levels(nope$a)[2]<-'a'),e(body(nope)[[1]]<-1),e(names(nope)<-'a'),e(nope$a[1]<-1),e(nope[1]<<-1),e(eval(quote(nope))))",
+    "expected": [
+      "object 'nope' not found",
+      "object 'nope' not found",
+      "object 'nope' not found",
+      "object 'nope' not found",
+      "object 'nope' not found",
+      "object 'nope' not found",
+      "object 'nope' not found",
+      "object 'nope' not found"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-forwarded-omitted-subscript",
+    "code": "setClass('FoA',representation(d='numeric'));setClass('FoB',representation(d='numeric'));setMethod('[','FoB',function(x,i,j,...,drop=TRUE)paste(missing(i),missing(j)));e<-function(x)tryCatch(x,error=conditionMessage);b<-new('FoB',d=1);a<-new('FoA',d=1);f<-function(x,i,j)x[i,j];h<-function(x,i)x[i];g<-function(x,i,j){x[i,j]<-1;'done'};r<-c(f(b,1),h(b));setMethod('[',signature('FoA','numeric','missing'),function(x,i,j,...,drop=TRUE)paste('nm',nargs()));setMethod('[<-',signature('FoA','missing','numeric'),function(x,i,j,...,value)x);r<-c(r,e(f(a,1)),e(f(a,,1)),e(h(a)),a[1,],e(f(b,1)),b[1,],e(g(a,1)),e(g(a,,1)),{a[,1]<-1;'empty'});r",
+    "expected": [
+      "FALSE TRUE",
+      "TRUE TRUE",
+      "argument \"j\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "nm 3",
+      "argument \"j\" is missing, with no default",
+      "FALSE TRUE",
+      "argument \"j\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "empty"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-next-method-tagged-subscripts",
+    "code": "setClass('TgN',representation('matrix'));setMethod('[','TgN',function(x,i,j,...,drop=TRUE)callNextMethod());setMethod('[<-','TgN',function(x,i,j,...,value)callNextMethod());setMethod('[[','TgN',function(x,i,j,...)callNextMethod());x<-new('TgN',matrix(1:6,2));p<-function(v)paste(as.vector(v),collapse=' ');w<-function(f)p(f(x)@.Data);c(p(x[j=2,i=1]),p(x[j=2,]),p(x[,j=2]),p(x[j=2,1]),p(x[2,i=1]),p(x[i=1,]),p(dim(x[j=2,drop=FALSE,i=1])),p(x[[j=2,i=1]]),w(function(x){x[j=2,i=1]<-0L;x}),w(function(x){x[,j=2]<-0L;x}),w(function(x){x[j=2,1]<-0L;x}))",
+    "expected": [
+      "3",
+      "1 2 3 4 5 6",
+      "3 4",
+      "3",
+      "3",
+      "1 3 5",
+      "1 1",
+      "3",
+      "1 2 0 4 5 6",
+      "1 2 0 0 5 6",
+      "1 2 0 4 5 6"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-next-method-assigned-arguments",
+    "code": "setClass('AsN',representation('matrix'));setMethod('[','AsN',function(x,i,j,...,drop=TRUE){i<-2;callNextMethod()});setMethod('[<-','AsN',function(x,i,j,...,value){value<-value+1L;callNextMethod()});x<-new('AsN',matrix(1:6,2));p<-function(v)paste(as.vector(v),collapse=' ');y<-x;y[1,2]<-0L;c(p(x[1,2]),p(x[,2]),p(x[j=3,i=1]),p(y@.Data))",
+    "expected": ["4", "3 4", "6", "1 2 1 4 5 6"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-subscript-method-by-position",
+    "code": "setClass('PoK',representation(d='numeric'));setMethod('[',c('PoK','numeric','character'),function(x,i,j,...,drop=TRUE)paste('nc',i,j));setMethod('[',c('PoK','character','numeric'),function(x,i,j,...,drop=TRUE)paste('cn',i,j));setMethod('[[',c('PoK','numeric','character'),function(x,i,j,...)paste('nc',i,j));k<-new('PoK',d=1);c(k[1,'a'],k[j=1,i='a'],k[i=1,j='a'],k['a',i=1],k[[j=1,i='a']],k[[j='a',1]])",
+    "expected": ["nc 1 a", "nc a 1", "nc 1 a", "cn 1 a", "nc a 1", "nc 1 a"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "unused-argument-is-not-evaluated",
+    "code": "f<-function(x,o){m<-merge(x,data.frame(a=2:3),by='a',suffixes=c('.x',paste0('.',o)));c(m$a,fivenum(1:3,na.rm=!o),which(c(b=1)>0,useNames=!o),Reduce(`+`,1:3,simplify=!o),as.Date('1970-01-09',optional=!o),as.Date('1970-01-10',format='%Y-%m-%d',tryFormats=!o),diag(1:2,names=!o))};e<-function(x)tryCatch(x,error=conditionMessage);g<-function(o)c(e(fivenum(c(1,NA),na.rm=!o)),e(matrix(1:4,nrow=o+1)),e(which(matrix(TRUE),arr.ind=TRUE,useNames=!o)),e(merge(data.frame(k=1,v=1),data.frame(k=1,v=2),by='k',suffixes=!o)));c(as.character(f(data.frame(a=1:2))),g())",
+    "expected": [
+      "2",
+      "1",
+      "1.5",
+      "2",
+      "2.5",
+      "3",
+      "1",
+      "6",
+      "8",
+      "9",
+      "1",
+      "0",
+      "0",
+      "2",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "optional-argument-read-where-it-applies",
+    "code": "e<-function(x)tryCatch(paste(as.character(x),collapse=' '),error=conditionMessage);(function(o)c(e(symnum(c(TRUE,FALSE),eps=!o,show.max=!o,na=!o)),e(symnum(c(TRUE,NA),na=!o)),e(symnum(0.5,eps=!o)),e(sort.list(c(1L,3L),method=!o)),e(sort.list(c(3,1),method=!o)),e(isClass('numeric',formal=!o)),e(extends('numeric','numeric',fullInfo=!o)),e(extends('numeric','integer',fullInfo=!o)),e(isGeneric('noSuchGeneric',getName=!o)),e(suppressWarnings(packageDescription('noSuchPackage',drop=!o))),e(apropos('^noSuchName$',where=!o)),e(apropos('^lapply$',where=!o))))()",
+    "expected": [
+      "| .",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "1 2",
+      "argument \"o\" is missing, with no default",
+      "TRUE",
+      "TRUE",
+      "argument \"o\" is missing, with no default",
+      "FALSE",
+      "NA",
+      "",
+      "argument \"o\" is missing, with no default"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "nested-replacement-getter-reevaluates-argument",
+    "code": "zg<-function(x)eval(substitute(x),parent.frame())$z;`zg<-`<-function(x,value){x$z<-value;x};ka<-function(x)attr(x,'k');mg<-function(x){m<-match.call();m[[1]]<-quote(ka);eval(m,parent.frame())};`mg<-`<-function(x,value){attr(x,'k')<-value;x};ng<-function(x)get(deparse(substitute(x)),envir=parent.frame())$z;`ng<-`<-`zg<-`;p<-function(v)paste(v,collapse=' ');x<-list(z=1:3);zg(x)[2]<-9L;ng(x)[3]<-7L;y<-structure(1,k=1:3);mg(y)[2]<-9L;l<-list(q=list(z=1:3));zg(l$q)[1]<-5L;setClass('ZgS',representation(z='numeric'));sg<-function(x)eval.parent(substitute(x@z));`sg<-`<-function(x,value){x@z<-value;x};a<-new('ZgS',z=c(1,2));sg(a)[1]<-5;c(p(x$z),p(attr(y,'k')),p(l$q$z),p(a@z))",
+    "expected": ["1 9 7", "1 9 3", "5 2 3", "5 2"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "replacement-method-reevaluates-target",
+    "code": "`[<-.kw`<-function(x,i,value){v<-eval(substitute(x),parent.frame());y<-unclass(v);y[i]<-value;structure(y,class='kw')};`[[.kr`<-function(x,i){n<-substitute(x);unclass(eval(n,parent.frame()))[[i]]};`$<-.kd`<-function(x,name,value){v<-unclass(eval.parent(substitute(x)));v[[name]]<-value;structure(v,class='kd')};`names<-.kn`<-function(x,value){v<-unclass(eval.parent(substitute(x)));names(v)<-toupper(value);structure(v,class='kn')};p<-function(v)paste(unclass(v),collapse=' ');l<-list(q=structure(1:3,class='kw'));l$q[2]<-9L;w<-l$q;w[1]<-4L;r<-structure(list(a=1:3),class='kr');r[['a']][2]<-9L;d<-structure(list(a=1),class='kd');d$b<-3:4;d$b[2]<-9L;n<-structure(1:2,class='kn');names(n)<-c('a','b');names(n)[2]<-'zz';c(p(l$q),p(w),p(r[['a']]),p(unclass(d)$b),p(names(n)))",
+    "expected": ["1 9 3", "4 9 3", "1 9 3", "3 9", "A ZZ"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "temporary-target-binding",
+    "code": "seen<-character();at<-function(e)seen<<-c(seen,if(exists('*tmp*',envir=e,inherits=FALSE))paste(deparse(get('*tmp*',envir=e)),collapse='')else'none');sh<-function(x){at(parent.frame());x};`sh<-`<-function(x,value){at(parent.frame());value};e<-environment();x<-list(a=list(z=1:2));y<-list(3);sh(sh(x)$a)$z[{sh(y[[1]])<-4;at(e);2}]<-{at(e);7L};at(e);bad<-function(x)stop('no');try(bad(x)[1]<-1,silent=TRUE);at(e);`*tmp*`<-'mine';sh(x)$a<-1;at(e);c(seen,paste(deparse(x),collapse=''),paste(y[[1]]))",
+    "expected": [
+      "none",
+      "list(a = list(z = 1:2))",
+      "list(z = 1:2)",
+      "3",
+      "1:2",
+      "list(z = 1:2)",
+      "list(a = list(z = 1:2))",
+      "none",
+      "none",
+      "list(a = list(z = c(1L, 7L)))",
+      "list(a = list(z = c(1L, 7L)))",
+      "\"mine\"",
+      "list(a = 1)",
+      "4"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "cross-join-and-empty-options-not-read",
+    "code": "e<-function(x)tryCatch(paste(unlist(lapply(x,as.character)),collapse=' '),error=conditionMessage);a<-data.frame(a=1:2);b<-data.frame(b=3:4);(function(o)c(e(merge(a,b,by=NULL,all=!o)),e(merge(a,b,by=NULL,all.x=!o,all.y=!o,no.dups=!o,incomparables=!o)),e(merge(a,b,sort=!o)),e(merge(a,data.frame(a=5:6),by=NULL,no.dups=!o)),e(merge(a,data.frame(a=5:6),by=NULL,suffixes=!o)),e(merge(a,a,sort=!o)),e(factor(1:3,levels=1:3,nmax=!o)),e(factor(factor(1:3),nmax=!o)),e(factor(1:3,nmax=!o)),e(is.null(Reduce(`+`,list(),accumulate=!o))),e(is.null(Reduce(`+`,list(),accumulate=TRUE,right=!o))),e(Reduce(`+`,list(),1,right=!o)),e(Reduce(`+`,list(1),right=!o))))()",
+    "expected": [
+      "1 2 1 2 3 3 4 4",
+      "1 2 1 2 3 3 4 4",
+      "1 2 1 2 3 3 4 4",
+      "1 2 1 2 5 5 6 6",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "1 2 3",
+      "1 2 3",
+      "argument \"o\" is missing, with no default",
+      "TRUE",
+      "TRUE",
+      "1",
+      "argument \"o\" is missing, with no default"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "omitted-data-frame-column-names-caller",
+    "code": "e<-function(x)tryCatch(x,error=conditionMessage);d<-data.frame(a=1:2,b=3:4);f<-function(d,col)d[[col]];g<-function(d,col)`[[`(d,col);k<-function(d,...)d[[...]];c(e(f(d)),e(g(d)),e(f(d['a'])),e((function(d,o)f(d,o))(d)),e((function(d,o)g(d,o))(d)),e((function(d,o)k(d,o))(d)),e((function(d,o)d[[o,1]])(d)),e((function(d,o)`[[`(d,1,o))(d)),e(d[[]]),e(d[[,1]]),e((function(d,o){d[[o]]<-2L;d})(d)),e((function(d,o){d[[o]][1]<-2L;d})(d)),e(f(list(1))))",
+    "expected": [
+      "argument \"col\" is missing, with no default",
+      "argument \"col\" is missing, with no default",
+      "argument \"col\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "argument \"o\" is missing, with no default",
+      "argument \"i\" is missing, with no default",
+      "argument \"..1\" is missing, with no default",
+      "missing subscript",
+      "argument \"o\" is missing, with no default",
+      "missing subscript"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "member-method-next-method-reads-default",
+    "code": "s<-function(x)paste(deparse(x),collapse='');`$.sub`<-function(x,name)NextMethod();d<-structure(data.frame(a=1:3),class=c('sub','data.frame'));d$a[2]<-9L;`$.k`<-function(x,name)NextMethod();`$<-.k`<-function(x,name,value)NextMethod();x<-structure(list(a=list(b=1),abc=5),class='k');x$a$b<-2;x$new$z<-3;e<-structure(new.env(),class='k');assign('v',3,e);e$v[2]<-4;`$.two`<-function(x,name)list(NextMethod(),.Generic);y<-structure(list(a=1),class=c('two','k'));`$.m`<-function(x,name){name<-'b';NextMethod()};m<-structure(list(a=1,b=2),class='m');at<-structure(1:2,class='k');c(s(as.list(d)),s(d$a),s(unclass(x)),s(x$ab),s(x$zz),s(`$`(x,'abc')),s(e$v),s(e$w),s(structure(quote(f(a=1)),class='k')$a),s(structure(expression(a=1,b=z),class='k')$b),s(y$a),s(m$a),tryCatch(at$b,error=conditionMessage))",
+    "expected": [
+      "list(a = c(1L, 9L, 3L))",
+      "c(1L, 9L, 3L)",
+      "list(a = list(b = 2), abc = 5, new = list(z = 3))",
+      "5",
+      "NULL",
+      "5",
+      "c(3, 4)",
+      "NULL",
+      "1",
+      "z",
+      "list(1, \"$\")",
+      "2",
+      "$ operator is invalid for atomic vectors"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "formal-member-method-calls-next-method",
+    "code": "s<-function(x)paste(deparse(x),collapse='');setClass('NmL',contains='list',where=environment());setMethod('$','NmL',function(x,name)callNextMethod(),where=environment());x<-new('NmL',list(1,2));names(x)<-c('a','name');r<-c(s(x$a),s(`$`(x,'a')));x$a[2]<-3;r<-c(r,s(x[['a']]));setMethod('$<-','NmL',function(x,name,value)callNextMethod(),where=environment());x$zz<-7;x$q[2]<-8;r<-c(r,names(x),s(x[['name']]));setClass('NmB',contains='list',where=environment());setMethod('$','NmB',function(x,name)name,where=environment());setClass('NmC',contains='NmB',where=environment());setMethod('$','NmC',function(x,name)callNextMethod(),where=environment());y<-new('NmC',list(1));r<-c(r,y$zz);setMethod('$','NmC',function(x,name){name<-'changed';callNextMethod()},where=environment());r<-c(r,y$zz);setClass('NmS',contains='list',where=environment());`$.NmS`<-function(x,name)paste('s3',name);z<-new('NmS',list(1));c(r,z$q,`$`(z,q))",
+    "expected": ["2", "2", "c(2, 3)", "a", "name", "c(7, 8)", "zz", "changed", "s3 q", "s3 q"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "as-basic-superclass-gives-plain-data",
+    "code": "s<-function(x)paste(deparse(x),collapse='');w<-environment();setClass('AbN',contains='numeric',where=w);setMethod('[','AbN',function(x,i,j,...,drop=TRUE)as(x,'numeric')[i],where=w);x<-new('AbN',c(1,2,3));x[2:3][1]<-5;r<-c(s(x@.Data),s(x[2]));for(t in c('numeric','character','integer','logical','complex','raw','list')){a<-paste0('Ab1',t);b<-paste0('Ab2',t);setClass(a,contains=t,where=w);setClass(b,contains=a,where=w);v<-as.vector(1:2,t);names(v)<-c('p','q');o<-new(a,v);p<-as(new(b,o),t);l<-as(o,t,strict=FALSE);r<-c(r,s(as(o,t)),s(p),isS4(p),isS4(l),class(l),s(as(o,'vector')))};setClass('AbM',contains='matrix',representation(k='numeric'),where=w);m<-new('AbM',matrix(1:4,2,dimnames=list(NULL,c('a','b'))),k=1);for(t in c('matrix','array','structure','vector','integer','numeric'))r<-c(r,s(as(m,t)));setClass('AbV',contains='vector',where=w);r<-c(r,isS4(as(new('AbV',1:2),'vector')));setAs('AbN','numeric',function(from)99,where=w);c(r,s(as(x,'numeric')),typeof(as(new('Ab1integer',1:2),'numeric')))",
+    "expected": [
+      "c(1, 5, 3)",
+      "5",
+      "c(1, 2)",
+      "c(1, 2)",
+      "FALSE",
+      "TRUE",
+      "Ab1numeric",
+      "c(1, 2)",
+      "c(\"1\", \"2\")",
+      "c(\"1\", \"2\")",
+      "FALSE",
+      "TRUE",
+      "Ab1character",
+      "c(\"1\", \"2\")",
+      "1:2",
+      "1:2",
+      "FALSE",
+      "TRUE",
+      "Ab1integer",
+      "1:2",
+      "c(TRUE, TRUE)",
+      "c(TRUE, TRUE)",
+      "FALSE",
+      "TRUE",
+      "Ab1logical",
+      "c(TRUE, TRUE)",
+      "c(1+0i, 2+0i)",
+      "c(1+0i, 2+0i)",
+      "FALSE",
+      "TRUE",
+      "Ab1complex",
+      "c(1+0i, 2+0i)",
+      "as.raw(c(0x01, 0x02))",
+      "as.raw(c(0x01, 0x02))",
+      "FALSE",
+      "TRUE",
+      "Ab1raw",
+      "as.raw(c(0x01, 0x02))",
+      "list(1L, 2L)",
+      "list(1L, 2L)",
+      "FALSE",
+      "TRUE",
+      "Ab1list",
+      "list(1L, 2L)",
+      "structure(1:4, dim = c(2L, 2L), dimnames = list(NULL, c(\"a\", \"b\")))",
+      "structure(1:4, dim = c(2L, 2L), dimnames = list(NULL, c(\"a\", \"b\")))",
+      "structure(1:4, dim = c(2L, 2L), dimnames = list(NULL, c(\"a\", \"b\")))",
+      "1:4",
+      "1:4",
+      "c(1, 2, 3, 4)",
+      "TRUE",
+      "99",
+      "integer"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-explicit-next-method-omitted-subscripts",
+    "code": "w<-environment();s<-function(x)paste(x,collapse=' ');setClass('XnA',contains='matrix',where=w);setClass('XnB',contains='XnA',where=w);setMethod('[<-','XnA',function(x,i,j,...,value){y<-x@.Data;y[i,j]<-value;x@.Data<-y;x},where=w);setMethod('[<-','XnB',function(x,i,j,...,value)callNextMethod(x,i,j,...,value=value),where=w);b<-new('XnB',matrix(1:4,2));b[,1]<-0L;r<-s(b@.Data);b[2,]<-7L;r<-c(r,s(b@.Data));b[1,2]<-9L;r<-c(r,s(b@.Data));b[]<-5L;r<-c(r,s(b@.Data),class(b));setMethod('[','XnA',function(x,i,j,...,drop=TRUE)c(missing(i),missing(j),missing(drop),nargs(),x@.Data[i,j]),where=w);setMethod('[','XnB',function(x,i,j,...,drop=TRUE)callNextMethod(x,i,j,...,drop=drop),where=w);b[1,2]<-9L;r<-c(r,s(b[,1]),s(b[2,]),s(b[]),s(b[1,2]));setClass('XnN',contains='numeric',where=w);setClass('XnM',contains='XnN',where=w);setMethod('[<-','XnN',function(x,i,...,value){y<-x@.Data;y[i]<-value;x@.Data<-y;x},where=w);setMethod('[<-','XnM',function(x,i,...,value)callNextMethod(x,i,...,value=value),where=w);m<-new('XnM',c(1,2,3));m[2]<-9;r<-c(r,s(m@.Data));m[]<-0;c(r,s(m@.Data))",
+    "expected": [
+      "0 0 3 4",
+      "0 7 3 7",
+      "0 7 9 7",
+      "5 5 5 5",
+      "XnB",
+      "1 0 0 4 5 5",
+      "0 1 0 4 5 5",
+      "1 1 0 4 5 5 9 5",
+      "0 0 0 4 9",
+      "1 9 3",
+      "0 0 0"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-explicit-next-method-lazy-arguments",
+    "code": "w<-environment();setClass('XlA',representation(k='numeric'),where=w);setClass('XlB',contains='XlA',where=w);setClass('XlC',contains='XlB',where=w);suppressMessages(setGeneric('xlg',function(x,y,z,...)standardGeneric('xlg'),where=w,signature='x'));e<-function(x)tryCatch(paste(x,collapse=' '),error=conditionMessage);b<-new('XlB',k=1);cc<-new('XlC',k=1);setMethod('xlg','XlA',function(x,y,z,...)c(missing(y),missing(z),nargs()),where=w);setMethod('xlg','XlB',function(x,y,z,...)callNextMethod(x,y,z,...),where=w);r<-c(e(xlg(b)),e(xlg(b,z=1)),e(xlg(b,1)));setMethod('xlg','XlC',function(x,y,z,...)callNextMethod(x,z=z,y=y),where=w);r<-c(r,e(xlg(cc)),e(xlg(cc,z=1)));setMethod('xlg','XlA',function(x,y,z,...)y,where=w);r<-c(r,e(xlg(b)),e(xlg(cc)),e(xlg(cc,3)));setMethod('xlg','XlA',function(x,y,z,...)'unread',where=w);setMethod('xlg','XlB',function(x,y,z,...)callNextMethod(x,stop('read')),where=w);r<-c(r,e(xlg(b)));setMethod('xlg','XlA',function(x,y,z,...)if(missing(y))'base' else paste('A',y),where=w);setMethod('xlg','XlB',function(x,y,z,...)callNextMethod(x,callNextMethod(x)),where=w);c(r,e(xlg(b)))",
+    "expected": [
+      "1 1 3",
+      "1 0 3",
+      "0 1 3",
+      "1 1 3",
+      "1 0 3",
+      "argument \"y\" is missing, with no default",
+      "argument \"y\" is missing, with no default",
+      "3",
+      "unread",
+      "A base"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-environment-object-shares-bindings",
+    "code": "w<-environment();setClass('EnvO',contains='environment',representation(n='numeric'),where=w);setMethod('[[<-','EnvO',function(x,i,...,value){assign(i,value,envir=x);x},where=w);e<-new('EnvO',n=1);e[['q']]<-1;f<-e;f$z<-2;g<-function(o){o[['fn']]<-3;NULL};g(e);r<-c(e[['q']],e$z,get('fn',envir=e),paste(ls(e),collapse=' '),exists('nope',envir=e),is.environment(e),length(e),is.null(e$n),identical(as.environment(e),e@.xData),identical(as(e,'environment'),e@.xData));e$n<-5;f@n<-7;r<-c(r,e@n,f@n,e$n,eval(quote(q+z),e),with(e,z),evalq(fn,e),paste(sort(names(e)),collapse=' '),paste(sort(names(as.list(e))),collapse=' '));setMethod('[[<-','EnvO',function(x,i,...,value){assign(i,value,envir=x@.xData);x},where=w);e[['v']]<-8;setMethod('[[<-','EnvO',function(x,i,...,value){assign(i,value,envir=as.environment(x));x},where=w);e[['u']]<-9;setMethod('$<-','EnvO',function(x,name,value){assign(name,value*2,envir=x);x},where=w);e$t<-5;rm('q',envir=e);c(r,f$v,f$u,f$t,paste(ls(f),collapse=' '),ls(new('EnvO')))",
+    "expected": [
+      "1",
+      "2",
+      "3",
+      "fn q z",
+      "FALSE",
+      "TRUE",
+      "1",
+      "TRUE",
+      "TRUE",
+      "TRUE",
+      "1",
+      "7",
+      "5",
+      "3",
+      "2",
+      "3",
+      "fn n q z",
+      "fn n q z",
+      "8",
+      "9",
+      "10",
+      "fn n t u v z"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-environment-object-initialization",
+    "code": "w<-environment();setClass('EnvP',contains='environment',representation(n='numeric'),where=w);setClass('EnvQ',contains='EnvP',where=w);h<-new.env();assign('a',1,h);d<-function(x)paste(c(ls(x),identical(x@.xData,h),x@n),collapse=' ');e<-new('EnvP',h,n=2);r<-c(d(e),d(new('EnvP',h)),d(new('EnvP',e)),d(new('EnvP',e,n=1)),d(new('EnvP',.xData=h)),d(initialize(e)),d(initialize(e,n=5)),d(initialize(e,h)),identical(new('EnvP'),new('EnvP')));setMethod('initialize','EnvQ',function(.Object,...,start=0){.Object<-callNextMethod(.Object,...);assign('s',start,envir=.Object);.Object},where=w);i<-new('EnvQ',start=4,n=2);j<-new('EnvQ');k<-new('EnvQ',h,n=3);b<-new.env(parent=i);fn<-function()s;environment(fn)<-i;lockBinding('s',i);c(r,i$s,i@n,j$s,i[['s']],d(k),h$s,get('s',b),fn(),bindingIsLocked('s',i),bindingIsLocked('s',j),validObject(i))",
+    "expected": [
+      "a TRUE 2",
+      "FALSE",
+      "FALSE",
+      "a TRUE 1",
+      "a TRUE",
+      "FALSE 2",
+      "FALSE 5",
+      "FALSE 2",
+      "FALSE",
+      "4",
+      "2",
+      "0",
+      "4",
+      "a s TRUE 3",
+      "0",
+      "4",
+      "4",
+      "TRUE",
+      "FALSE",
+      "TRUE"
+    ],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-next-method-argument-order",
+    "code": "w<-environment();setClass('NmOrderA',representation(v='numeric'),where=w);setClass('NmOrderB',contains='NmOrderA',where=w);setClass('NmOrderC',contains='NmOrderB',where=w);b<-new('NmOrderB',v=1);k<-new('NmOrderC',v=1);e<-function(x)tryCatch(paste(x,collapse=' '),error=conditionMessage);setGeneric('nmF',function(obj,y)standardGeneric('nmF'),signature='obj',where=w);setMethod('nmF','NmOrderA',function(obj,y)missing(y),where=w);setMethod('nmF','NmOrderB',function(obj,y)callNextMethod(y=y,obj=obj),where=w);setGeneric('nmG',function(y,obj)standardGeneric('nmG'),signature='obj',where=w);setMethod('nmG','NmOrderA',function(y,obj)'unused',where=w);setMethod('nmG','NmOrderB',function(y,obj)callNextMethod(y,obj),where=w);r<-c(e(nmF(b)),e(nmF(b,2)),e(nmG(stop('ev'),b)));setMethod('nmG','NmOrderB',function(y,obj)callNextMethod(),where=w);setMethod('nmG','NmOrderC',function(y,obj)callNextMethod(obj=obj,y=y),where=w);r<-c(r,e(nmG(stop('ev'),k)));setMethod('nmF','NmOrderA',function(obj,y)paste(class(obj),y),where=w);setMethod('nmF','NmOrderB',function(obj,y)callNextMethod(),where=w);setMethod('nmF','NmOrderC',function(obj,y)callNextMethod(y=y+1,ob=obj),where=w);c(r,e(nmF(k,3)))",
+    "expected": ["TRUE", "FALSE", "unused", "unused", "NmOrderC 4"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "s4-next-member-argument-order",
+    "code": "w<-environment();setClass('NdA',representation(a='numeric'),where=w);setClass('NdB',contains='NdA',where=w);setClass('NdC',contains='NdB',where=w);b<-new('NdB',a=1);k<-new('NdC',a=1);e<-function(x)tryCatch(paste(x,collapse=' '),error=conditionMessage);setMethod('$','NdA',function(x,name)'unused',where=w);setMethod('$','NdB',function(x,name)callNextMethod(name=stop('ev'),x=x),where=w);r<-e(b$foo);setMethod('$','NdB',function(x,name)callNextMethod(x,stop('ev')),where=w);r<-c(r,e(b$foo));setMethod('$','NdA',function(x,name)paste(class(x),name,deparse(substitute(name))),where=w);setMethod('$','NdB',function(x,name)callNextMethod(),where=w);setMethod('$','NdC',function(x,name)callNextMethod(name='zz',x=x),where=w);r<-c(r,e(b$foo),e(k$foo));setMethod('$','NdC',function(x,name)callNextMethod(name=stop('later'),x),where=w);r<-c(r,e(k$foo));setMethod('$<-','NdA',function(x,name,value){x@a<-c(x@a,value,nchar(name));x},where=w);setMethod('$<-','NdB',function(x,name,value){value<-value*2;callNextMethod()},where=w);setMethod('$<-','NdC',function(x,name,value)callNextMethod(value=value+1,name='four',x=x),where=w);b$q<-3;k$q<-3;c(r,e(b@a),e(k@a))",
+    "expected": ["unused", "unused", "NdB foo name", "NdC zz name", "later", "1 6 1", "1 8 4"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
   }
 ]

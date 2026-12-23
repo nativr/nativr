@@ -13079,7 +13079,7 @@ package_probe <- function() c(packageName(), as.character(packageVersion("R6")))
     expect(recycled.warnings).toEqual([
       {
         code: "NRW1001",
-        message: "longer object length is not a multiple of shorter object length",
+        message: "number of items to replace is not a multiple of replacement length",
       },
     ]);
     await expect(runtime.eval("replace(1:3, c(-1, 2), 9)")).rejects.toMatchObject({
@@ -23713,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.547.0",
-      languageSubsetVersion: "0.547.0",
+      semanticProfileVersion: "0.548.0",
+      languageSubsetVersion: "0.548.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -25414,7 +25414,10 @@ NeedsCompilation: no
     await expect(runtime.eval("a[[c(1, 2), 1, 1]] <- 0")).rejects.toMatchObject({
       code: "NRE2204",
     });
-    await expect(runtime.eval("a[NA, 1, 1] <- 0")).rejects.toMatchObject({ code: "NRE2212" });
+    await expect(runtime.eval("identical({ b <- a; b[NA, 1, 1] <- 0L; b }, a)")).resolves.toBe(
+      true,
+    );
+    await expect(runtime.eval("a[NA, 1, 1] <- c(0, 1)")).rejects.toMatchObject({ code: "NRE2212" });
     await runtime.dispose();
   });
 

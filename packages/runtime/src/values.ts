@@ -396,6 +396,8 @@ export interface BuiltinInvocation {
     environment: REnvironment,
   ): Promise<{ readonly value: RValue; readonly visible: boolean }>;
   assignBinding(environment: REnvironment, name: string, value: RValue): Promise<void>;
+  /** Internal `$` extraction, after the caller has handled dispatch and argument syntax. */
+  extractMember(target: RValue, name: string): Promise<RValue>;
   /** Shared default `$<-` storage, after the caller has handled dispatch and argument syntax. */
   replaceMember(target: RValue, name: string | undefined, value: RValue): Promise<RValue>;
   /**

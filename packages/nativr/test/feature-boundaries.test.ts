@@ -388,9 +388,10 @@ describe("measured feature boundary coverage", () => {
       code: "NRT3312",
     });
     await expect(runtime.eval("1$missing")).rejects.toMatchObject({ code: "NRT3304" });
-    await expect(runtime.eval("m <- matrix(1:4, 2)\nm[NA, 1] <- 3")).rejects.toMatchObject({
-      code: "NRE2212",
-    });
+    await expect(runtime.eval("m <- matrix(1:4, 2)\nm[NA, 1] <- 3\nc(m)")).resolves.toEqual([
+      1, 2, 3, 4,
+    ]);
+    await expect(runtime.eval("m[NA, 1] <- 3:4")).rejects.toMatchObject({ code: "NRE2212" });
     await expect(
       runtime.eval(
         'local({ .integer <- function(x) 19L; g <- function(x) UseMethod("", 1L); g(1L) })',

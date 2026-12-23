@@ -6,6 +6,7 @@ import {
   complexVector,
   deparseLanguageMarker,
   doubleVector,
+  environmentOf,
   expressionValue,
   integerVector,
   languageValue,
@@ -257,14 +258,19 @@ export function valueToSnapshot(value: RValue): RValueSnapshot {
         ),
         vectorDimensions(value),
       );
-    case "list":
+    case "list": {
+      // An S4 object that extends "environment" crosses as its slots, without that environment.
+      const names = vectorNames(value);
+      const data = environmentOf(value) === undefined ? -1 : (names?.indexOf(".xData") ?? -1);
+      const crosses = (_: unknown, index: number): boolean => index !== data;
       return withSnapshotDimensions(
         withSnapshotNames(
-          { version: 1, type: "list", values: value.values.map(valueToSnapshot) },
-          vectorNames(value),
+          { version: 1, type: "list", values: value.values.filter(crosses).map(valueToSnapshot) },
+          names?.filter(crosses),
         ),
         vectorDimensions(value),
       );
+    }
     case "pairlist": {
       return withSnapshotDimensions(
         withSnapshotNames(
