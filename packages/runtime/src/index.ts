@@ -7,6 +7,7 @@ export {
 } from "./language-metadata.js";
 export {
   matchArguments,
+  matchSubscripts,
   matchArgumentsWithWarnings,
   partialMatchWarning,
   partialMatchWarningsEnabled,
@@ -187,6 +188,8 @@ export {
 export {
   extractListMember,
   extractVectorElement,
+  extractArrayCell,
+  isCoordinateMatrixSubscript,
   replaceDimensions,
   replaceCoordinateMatrix,
   replaceListMember,

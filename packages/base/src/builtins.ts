@@ -107,6 +107,11 @@ import {
   recordErrorConditionCall,
   recordErrorConditionClasses,
   removeBinding,
+  extractArrayCell,
+  isCoordinateMatrixSubscript,
+  matchSubscripts,
+  subsetCoordinateMatrix,
+  replaceCoordinateMatrix,
   replaceDimensions,
   replaceExpressionElement,
   replaceExpressionSubset,
@@ -5447,14 +5452,14 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     "[<-",
     ["x", "...", "value"],
     "behavioral",
-    builtinSubsetReplacementCall,
+    (invocation) => builtinSubsetReplacementCall(invocation, false),
     "primitive",
   ),
   defineBuiltin(
     "[[<-",
     ["x", "...", "value"],
     "behavioral",
-    builtinElementReplacementCall,
+    (invocation) => builtinSubsetReplacementCall(invocation, true),
     "special",
   ),
   {
@@ -31065,22 +31070,7 @@ async function builtinInternalSubset(
   callName?: string,
 ): Promise<RValue> {
   const call = callName ?? (single ? ".subset2" : ".subset");
-  let targetArgument: BuiltinCallArgument | undefined;
-  let exact = true;
-  let drop = true;
-  const indexArguments: BuiltinCallArgument[] = [];
-  for (const argument of invocation.arguments) {
-    if (targetArgument === undefined) {
-      targetArgument = argument;
-    } else if (single && argument.name === "exact") {
-      exact = logicalFlag(await invocation.force(argument.promise), true, "exact");
-    } else if (argument.name === "drop") {
-      const value = await invocation.force(argument.promise);
-      if (!single) drop = logicalFlag(value, true, "drop");
-    } else {
-      indexArguments.push(argument);
-    }
-  }
+  const [targetArgument, ...args] = invocation.arguments;
   if (targetArgument === undefined || targetArgument.promise.missing) {
     throw new REvaluationError("NRE2103", `${call}() requires x.`);
   }
@@ -31097,10 +31087,24 @@ async function builtinInternalSubset(
           ),
         }
       : original;
-  const indices: (RValue | undefined)[] = [];
-  for (const argument of indexArguments) {
-    indices.push(argument.promise.missing ? undefined : await invocation.force(argument.promise));
-  }
+  const matched = matchSubscripts(
+    args,
+    single,
+    false,
+    callName !== undefined && isDataFrame(target),
+    () => invocation.context.checkpoint(),
+  );
+  for (const message of matched.warnings) invocation.context.warn({ code: "NRW3305", message });
+  if (matched.error !== undefined) throw matched.error;
+  const values = new Map<BuiltinCallArgument, RValue>();
+  for (const arg of args)
+    if (!arg.promise.missing) values.set(arg, await invocation.force(arg.promise));
+  const indexArguments = matched.indices;
+  const indices = indexArguments.map((arg) => values.get(arg));
+  const dropValue = matched.drop && values.get(matched.drop);
+  const exactValue = matched.exact && values.get(matched.exact);
+  const drop = single || dropValue === undefined || logicalFlag(dropValue, true, "drop");
+  const exact = exactValue === undefined || logicalFlag(exactValue, true, "exact");
 
   if (callName !== undefined && isVector(target) && target.s4 === true) {
     const arguments_: { name: string; value: RValue }[] = [{ name: "x", value: target }];
@@ -31160,6 +31164,10 @@ async function builtinInternalSubset(
     );
   }
 
+  if (single && indices.length > 1 && !isDataFrame(target))
+    return extractArrayCell(target, indices, invocation.context);
+  if (!single && indices.length === 1 && isCoordinateMatrixSubscript(target, indices[0]))
+    return subsetCoordinateMatrix(target, indices[0], invocation.context);
   const dimensions = vectorDimensions(target);
   const dimensional = indices.length >= 2 || (dimensions?.length === 1 && indices.length === 1);
   if (dimensional) {
@@ -98693,98 +98701,78 @@ function matchIncomparablesDisabled(value: RValue): boolean {
   );
 }
 
-async function builtinSubsetReplacementCall(invocation: BuiltinInvocation): Promise<RValue> {
-  const matchedArguments = await matchBuiltinArguments(invocation, ["x", "...", "value"]);
-  const matched = matchedArguments.matched;
-  const dots = [...matchedArguments.dots];
-  const inputArgument = matched.get("x");
-  const replacementArgument = matched.get("value") ?? dots.pop();
-  if (inputArgument === undefined || inputArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'x' is missing in [<-().");
-  }
-  if (replacementArgument === undefined || replacementArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'value' is missing in [<-().");
-  }
+async function builtinSubsetReplacementCall(
+  invocation: BuiltinInvocation,
+  single: boolean,
+): Promise<RValue> {
+  const call = single ? "[[<-" : "[<-";
+  // Primitive replacement consumes the first and last arguments positionally.
+  // Even x and value can be tags on intermediate subscripts.
+  const [inputArgument, ...dots] = invocation.arguments;
+  const replacementArgument = dots.pop();
+  if (!inputArgument || inputArgument.promise.missing)
+    throw new REvaluationError("NRE2103", `Argument 'x' is missing in ${call}().`);
+  if (!replacementArgument || replacementArgument.promise.missing)
+    throw new REvaluationError("NRE2103", `Argument 'value' is missing in ${call}().`);
   const input = await invocation.force(inputArgument.promise);
-  const replacement = await invocation.force(replacementArgument.promise);
   const forcedArguments: { readonly name?: string; readonly value: RValue }[] = [
     { name: "x", value: input },
   ];
-  const indices: (RValue | undefined)[] = [];
-  for (const argument of dots) {
-    if (argument.promise.missing) {
-      indices.push(undefined);
-      continue;
-    }
-    const value = await invocation.force(argument.promise);
-    indices.push(value);
-    forcedArguments.push(argument.name === undefined ? { value } : { name: argument.name, value });
+  const values = new Map<BuiltinCallArgument, RValue>();
+  for (const arg of dots) {
+    if (arg.promise.missing) continue;
+    const value = await invocation.force(arg.promise);
+    values.set(arg, value);
+    forcedArguments.push(arg.name === undefined ? { value } : { name: arg.name, value });
   }
-  forcedArguments.push({ name: "value", value: replacement });
-  const s4 = await dispatchRegisteredS4GenericIfPresent("[<-", forcedArguments, invocation);
-  if (s4 !== undefined) return s4;
-  const s3 = await invocation.dispatchS3IfPresent("[<-", input, invocation.arguments, false);
-  if (s3 !== undefined) return s3;
-  if (dots.length > 1) {
-    if (!isVector(input)) {
-      throw new RTypeMismatchError("NRT3306", "[<-() requires a vector-like array or data frame.");
-    }
-    return replaceDimensions(input, indices, replacement, invocation.context);
-  }
-  const index = indices[0];
-  if (input.type === "null") {
-    if (replacement.type === "null") return R_NULL;
-    const empty =
-      replacement.type === "list" || replacement.type === "pairlist"
-        ? listValue([])
-        : isAtomic(replacement)
-          ? subsetVector(replacement, integerVector([]), invocation.context)
-          : logicalVector([]);
-    return replaceVectorSubset(empty, index, replacement, invocation.context);
-  }
-  if (input.type === "expression") {
-    if (dots.length > 1) {
-      throw new REvaluationError("NRE2204", "[<- expression replacement requires one subscript.");
-    }
-    return replaceExpressionSubset(input, index, replacement, invocation.context);
-  }
-  if (!isVector(input) && input.type !== "pairlist") {
-    throw new RTypeMismatchError("NRT3306", "[<-() requires an atomic vector, list, or pairlist.");
-  }
-  return replaceVectorSubset(input, index, replacement, invocation.context);
-}
-
-async function builtinElementReplacementCall(invocation: BuiltinInvocation): Promise<RValue> {
-  const matchedArguments = await matchBuiltinArguments(invocation, ["x", "...", "value"]);
-  const matched = matchedArguments.matched;
-  const dots = [...matchedArguments.dots];
-  const inputArgument = matched.get("x");
-  const replacementArgument = matched.get("value") ?? dots.pop();
-  if (inputArgument === undefined || inputArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'x' is missing in [[<-().");
-  }
-  if (replacementArgument === undefined || replacementArgument.promise.missing) {
-    throw new REvaluationError("NRE2103", "Argument 'value' is missing in [[<-().");
-  }
-  const input = await invocation.force(inputArgument.promise);
   const replacement = await invocation.force(replacementArgument.promise);
-  const indices: RValue[] = [];
-  const forcedArguments: { readonly name?: string; readonly value: RValue }[] = [
-    { name: "x", value: input },
-  ];
-  for (const argument of dots) {
-    if (argument.promise.missing) {
-      throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-    }
-    const value = await invocation.force(argument.promise);
-    indices.push(value);
-    forcedArguments.push(argument.name === undefined ? { value } : { name: argument.name, value });
-  }
   forcedArguments.push({ name: "value", value: replacement });
-  const s4 = await dispatchRegisteredS4GenericIfPresent("[[<-", forcedArguments, invocation);
+  const s4 = await dispatchRegisteredS4GenericIfPresent(call, forcedArguments, invocation);
   if (s4 !== undefined) return s4;
-  const s3 = await invocation.dispatchS3IfPresent("[[<-", input, invocation.arguments, false);
+  const s3 = await invocation.dispatchS3IfPresent(call, input, invocation.arguments, false);
   if (s3 !== undefined) return s3;
+  const matched = matchSubscripts(dots, single, true, isDataFrame(input), () =>
+    invocation.context.checkpoint(),
+  );
+  for (const message of matched.warnings) invocation.context.warn({ code: "NRW3305", message });
+  if (matched.error !== undefined) throw matched.error;
+  const indices = matched.indices.map((arg) => values.get(arg));
+  if (!single) {
+    if (indices.length > 1) {
+      if (!isVector(input) && input.type !== "pairlist") {
+        throw new RTypeMismatchError(
+          "NRT3306",
+          "[<-() requires a vector-like array or data frame.",
+        );
+      }
+      return replaceDimensions(input, indices, replacement, invocation.context);
+    }
+    const index = indices[0];
+    if (isVector(input) && isCoordinateMatrixSubscript(input, index))
+      return replaceCoordinateMatrix(input, index, replacement, invocation.context);
+    if (input.type === "null") {
+      if (replacement.type === "null") return R_NULL;
+      const empty =
+        replacement.type === "list" || replacement.type === "pairlist"
+          ? listValue([])
+          : isAtomic(replacement)
+            ? subsetVector(replacement, integerVector([]), invocation.context)
+            : logicalVector([]);
+      return replaceVectorSubset(empty, index, replacement, invocation.context);
+    }
+    if (input.type === "expression") {
+      return replaceExpressionSubset(input, index, replacement, invocation.context);
+    }
+    if (!isVector(input) && input.type !== "pairlist") {
+      throw new RTypeMismatchError(
+        "NRT3306",
+        "[<-() requires an atomic vector, list, or pairlist.",
+      );
+    }
+    return replaceVectorSubset(input, index, replacement, invocation.context);
+  }
+  if (indices.some((index) => index === undefined))
+    throw new REvaluationError("NRE2204", "missing subscript");
   if (indices.length === 0) {
     throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
   }
@@ -98837,25 +98825,8 @@ async function builtinElementReplacementCall(invocation: BuiltinInvocation): Pro
       "[[<-() requires an atomic vector, list, pairlist, environment, or language.",
     );
   }
-  const dimensions = input.type === "pairlist" ? undefined : vectorDimensions(input);
-  if (indices.length > 1 || (dimensions?.length === 1 && indices.length === 1)) {
-    if (input.type === "pairlist") {
-      throw new RTypeMismatchError("NRT3306", "Rectangular pairlist replacement is invalid.");
-    }
-    const selected = subsetDimensions(input, indices, true, invocation.context);
-    if (selected.length !== 1) {
-      throw new REvaluationError(
-        "NRE2204",
-        "[[ replacement requires exactly one selected element.",
-      );
-    }
-    return replaceDimensions(
-      input,
-      indices,
-      input.type === "list" && !isDataFrame(input) ? listValue([replacement]) : replacement,
-      invocation.context,
-      true,
-    );
+  if (indices.length > 1 || (input.type !== "pairlist" && vectorDimensions(input)?.length === 1)) {
+    return replaceDimensions(input, indices, replacement, invocation.context, true);
   }
   return replaceVectorElement(input, indices[0] as RValue, replacement, invocation.context);
 }

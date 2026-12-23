@@ -5,13 +5,13 @@
   "platformProfile": "browser-admissible",
   "nativrVersion": "0.2.0",
   "protocolVersion": 1,
-  "semanticProfileVersion": "0.546.0",
-  "capabilityManifestHash": "d0b612285243307ad4cb3c286d38bf06d3483048abe0a011daa4f537ff218215",
+  "semanticProfileVersion": "0.547.0",
+  "capabilityManifestHash": "ebb27519822e9932e7e211d8729d082205c77bcf8dd0b8acacf3dcee23037202",
   "evidence": {
-    "checkedInConformanceCases": 2504,
-    "liveREligibleCases": 2412,
+    "checkedInConformanceCases": 2522,
+    "liveREligibleCases": 2430,
     "packageLoaderCases": 23,
-    "recursiveOracleV2Cases": 928,
+    "recursiveOracleV2Cases": 932,
     "recursiveBehaviorallyProvenBindings": 196,
     "recursiveBindingEvidence": [
       {
@@ -589,7 +589,10 @@
         "binding": "base::packageStartupMessage",
         "cases": ["condition-muffling-frames-and-startup-messages"]
       },
-      { "binding": "base::pairlist", "cases": ["pairlist-tags-language-and-missingness"] },
+      {
+        "binding": "base::pairlist",
+        "cases": ["pairlist-array-replacement-graph", "pairlist-tags-language-and-missingness"]
+      },
       {
         "binding": "base::parent.frame",
         "cases": ["evaluation-call-frame-environments-and-parents"]
@@ -1067,17 +1070,17 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "d189f2c9aea29690ed0476b91bf21f37b73441191e70e7070a70c3708f60ec38",
+    "sha256": "87950030425615673e444f6bb79a12c86f49bf3055fd7cd39a61a459b7d7dd74",
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
     "registeredBindings": 1422,
     "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1367,
-    "classificationPendingBindings": 1309,
+    "classifiedBindings": 1369,
+    "classificationPendingBindings": 1307,
     "recursiveLinkedBindings": 196,
-    "bindingsWithDeclaredMatrixEvidence": 60,
+    "bindingsWithDeclaredMatrixEvidence": 65,
     "incompleteBindings": 2676,
     "incompleteDomains": 13,
     "note": "Qualified bindings use exact package and name identity. Classification and causal links are declarations, not completed compatibility. Completion requires reviewed candidate evidence for all applicable dimensions."

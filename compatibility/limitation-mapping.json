@@ -556,9 +556,8 @@
     "task": "M4/language-syntax",
     "review": "Check evaluator dispatch, nested replacement roots, pairlist coordinates, named indices and replacement functions.",
     "sites": [
-      ["runtime/evaluator", "#evaluateNode", "helper", 4],
+      ["runtime/evaluator", "#evaluateNode", "helper", 1],
       ["runtime/evaluator", "#evaluateNestedSubsetReplacement", "helper", 1],
-      ["runtime/evaluator", "#prepareNestedSubsetOperation", "helper", 1],
       ["runtime/evaluator", "#applyCallReplacement", "helper", 2],
       ["runtime/evaluator", "#applyCallReplacementToSubset", "helper", 1],
       ["runtime/evaluator", "#invokeReplacementFunction", "helper", 1]

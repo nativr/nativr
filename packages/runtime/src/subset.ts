@@ -193,7 +193,7 @@ export function subsetDimensions(
   }
   const dimensions = vectorDimensions(target);
   if (dimensions === undefined || dimensions.length !== indices.length) {
-    throw new RTypeMismatchError("NRT3310", "Incorrect number of array dimensions.");
+    throw new RTypeMismatchError("NRT3310", "incorrect number of dimensions");
   }
   const dimNames = arrayDimensionNames(target, dimensions);
   const selectedAxes = dimensions.map((length, axis) =>
@@ -268,6 +268,27 @@ export function subsetDimensions(
   return output;
 }
 
+/** Whether a subscript is a matrix with one column per target dimension. */
+export function isCoordinateMatrixSubscript(
+  target: RValue,
+  index: RValue | undefined,
+): index is RValue {
+  if (
+    index === undefined ||
+    (target.type !== "pairlist" && !isVector(target)) ||
+    (index.type !== "integer" && index.type !== "double" && index.type !== "character")
+  ) {
+    return false;
+  }
+  const targetDimensions = isDataFrame(target) ? [0, 0] : vectorDimensions(target);
+  const indexDimensions = vectorDimensions(index);
+  return (
+    targetDimensions !== undefined &&
+    indexDimensions?.length === 2 &&
+    indexDimensions[1] === targetDimensions.length
+  );
+}
+
 /** Apply GNU R's row-wise coordinate-matrix array subscript semantics. */
 export function subsetCoordinateMatrix(
   target: IndexableValue,
@@ -302,15 +323,104 @@ export function replaceTwoDimensions(
   return replaceDimensions(target, [rowIndex, columnIndex], replacement, context);
 }
 
+// A rectangular [[ selects a single cell per axis. Resolving it as [ would recycle
+// logical indices, allow ranges and lose the distinction between a list and its contents.
+function arrayCell(
+  target: IndexableValue,
+  indices: readonly (RValue | undefined)[],
+  replacement: boolean,
+  context: OperatorContext,
+): number {
+  const dimensions = vectorDimensions(target);
+  if (!dimensions && replacement)
+    throw new REvaluationError("NRE2202", "[[ ]] improper number of subscripts");
+  if (!dimensions || dimensions.length !== indices.length)
+    throw new RTypeMismatchError(
+      "NRT3311",
+      replacement ? "[[ ]] improper number of subscripts" : "incorrect number of subscripts",
+    );
+  const names = arrayDimensionNames(target, dimensions);
+  if (replacement && target.type === "pairlist" && !names)
+    throw new REvaluationError(
+      "NRE2204",
+      "VECTOR_ELT() can only be applied to a 'list', not a 'NULL'",
+    );
+  let offset = 0,
+    stride = 1;
+  for (const [axis, size] of dimensions.entries()) {
+    context.checkpoint();
+    const index = indices[axis];
+    if (index === undefined) throw new REvaluationError("NRE2204", "missing subscript");
+    if (index.type === "null" || ("length" in index && index.length === 0))
+      throw new REvaluationError("NRE2204", "attempt to select less than one element in get1index");
+    if ("length" in index && index.length > 1)
+      throw new REvaluationError("NRE2204", "attempt to select more than one element in get1index");
+    let cell: number | undefined;
+    if (index.type === "character") {
+      cell = resolveCharacterSubset(index, names?.axes[axis], names?.value.values[axis])[0];
+    } else if (index.type === "integer" || index.type === "logical" || index.type === "double") {
+      if (!isMissing(index, 0)) {
+        const n = Math.trunc(index.values[0] ?? 0);
+        if (n === 0 || n < 0) {
+          if (replacement && size === 2 && (n === -1 || n === -2)) cell = 2 + n;
+          else
+            throw new REvaluationError(
+              "NRE2205",
+              index.type !== "double"
+                ? "attempt to select less than one element in integerOneIndex"
+                : n === 0
+                  ? "attempt to select less than one element in get1index <real>"
+                  : "invalid negative subscript in get1index <real>",
+            );
+        } else cell = n - 1;
+      }
+    } else throw new RTypeMismatchError("NRT3303", `invalid subscript type '${index.type}'`);
+    if (cell === undefined || !Number.isFinite(cell) || cell >= size)
+      throw new REvaluationError(
+        "NRE2202",
+        replacement ? "[[ ]] subscript out of bounds" : "subscript out of bounds",
+      );
+    offset += stride * cell;
+    stride *= size;
+  }
+  return offset;
+}
+
+export function extractArrayCell(
+  target: IndexableValue,
+  indices: readonly (RValue | undefined)[],
+  context: OperatorContext,
+): RValue {
+  return extractVectorElement(
+    target,
+    integerVector([arrayCell(target, indices, false, context) + 1]),
+    context,
+  );
+}
+
 /** Replace a rectangular array or data-frame selection in column-major order. */
 export function replaceDimensions(
   target: RVector,
   indices: readonly (RValue | undefined)[],
   replacement: RValue,
   context: OperatorContext,
+  elementReplacement?: boolean,
+): RVector;
+export function replaceDimensions(
+  target: IndexableValue,
+  indices: readonly (RValue | undefined)[],
+  replacement: RValue,
+  context: OperatorContext,
+  elementReplacement?: boolean,
+): IndexableValue;
+export function replaceDimensions(
+  target: IndexableValue,
+  indices: readonly (RValue | undefined)[],
+  replacement: RValue,
+  context: OperatorContext,
   elementReplacement = false,
-): RVector {
-  if (isDataFrame(target)) {
+): IndexableValue {
+  if (target.type === "list" && Boolean(isDataFrame(target))) {
     if (indices.length !== 2) {
       throw new RTypeMismatchError("NRT3311", "A data frame requires two replacement subscripts.");
     }
@@ -325,9 +435,43 @@ export function replaceDimensions(
     );
     return output.type === "list" ? dataFrameReplacementResult(output) : output;
   }
-  const dimensions = vectorDimensions(target);
+  if (elementReplacement && indices.length > 1) {
+    const position = arrayCell(target, indices, true, context);
+    if (target.type === "list" || target.type === "pairlist") {
+      if (target.type === "list" && replacement.type === "null")
+        throw new REvaluationError(
+          "NRE2204",
+          "incompatible types (from list to NULL) in [[ assignment",
+        );
+      context.allocate(target.length);
+      const values = target.values.slice();
+      values[position] = replacement;
+      return { ...target, values: Object.freeze(values) };
+    }
+    if (replacement.type === "null" || ("length" in replacement && replacement.length === 0))
+      throw new REvaluationError("NRE2213", "replacement has length zero");
+    if ("length" in replacement && replacement.length > 1)
+      throw new REvaluationError("NRE2204", "more elements supplied than there are to replace");
+    return replaceVectorSubset(
+      target,
+      integerVector([position + 1]),
+      replacement.type === "list" ? listValue([replacement]) : replacement,
+      context,
+    );
+  }
+  const dimensions = target.type === "pairlist" ? undefined : vectorDimensions(target);
+  if (elementReplacement && dimensions?.length === 1) {
+    if (indices[0] === undefined)
+      throw new REvaluationError("NRE2204", "[[ ]] with missing subscript");
+    return replaceVectorElement(target, indices[0], replacement, context);
+  }
   if (dimensions === undefined || dimensions.length !== indices.length) {
-    throw new RTypeMismatchError("NRT3311", "Incorrect number of array replacement dimensions.");
+    throw new RTypeMismatchError(
+      "NRT3311",
+      indices.length === 2
+        ? "incorrect number of subscripts on matrix"
+        : "incorrect number of subscripts",
+    );
   }
   const dimNames = arrayDimensionNames(target, dimensions);
   const selectedAxes = dimensions.map((length, axis) =>
@@ -472,6 +616,14 @@ export function replaceVectorSubset(
   context: OperatorContext,
   mutateOwned = false,
 ): IndexableValue {
+  // [<- turns a pairlist into an ordinary undimensioned list before index resolution.
+  // Matrix subscripts then act as a flat vector, including zero-length selections.
+  if (target.type === "pairlist") {
+    const attributes = new Map(target.attributes);
+    attributes.delete("dim");
+    attributes.delete("dimnames");
+    target = { type: "list", values: target.values, length: target.length, attributes };
+  }
   if (target.type === "list" && isDataFrame(target))
     return replaceDataFrameColumns(target, index, replacement, context);
   const selection = resolveReplacementSelection(target, index);
@@ -644,6 +796,8 @@ export function replaceVectorElement(
   context: OperatorContext,
   mutateOwned = false,
 ): IndexableValue {
+  if (isVector(target) && !isDataFrame(target) && vectorDimensions(target)?.length === 1)
+    return replaceOneDimensionalElement(target, index, replacement, context);
   if (
     (target.type === "list" || target.type === "pairlist") &&
     (index.type === "integer" || index.type === "double" || index.type === "character") &&
@@ -670,6 +824,28 @@ export function replaceVectorElement(
   const selection = resolveElementReplacement(target, index);
   const output = replaceVectorElementResolved(target, replacement, context, selection, mutateOwned);
   return restoreReplacementMissingNames(output, selection);
+}
+
+/**
+ * One subscript addresses a one-dimensional array as a vector named by its dimnames. The shape
+ * survives only while the length and storage kind do.
+ */
+function replaceOneDimensionalElement(
+  target: RVector,
+  index: RValue,
+  replacement: RValue,
+  context: OperatorContext,
+): IndexableValue {
+  const attributes = new Map(target.attributes);
+  attributes.delete("dim");
+  attributes.delete("dimnames");
+  const dimNames = target.attributes.get("dimnames");
+  const names = dimNames?.type === "list" ? dimNames.values[0] : undefined;
+  if (names?.type === "character") attributes.set("names", names);
+  const updated = replaceVectorElement({ ...target, attributes }, index, replacement, context);
+  return updated.length === target.length && (updated.type === "list") === (target.type === "list")
+    ? { ...updated, attributes: target.attributes }
+    : updated;
 }
 
 function replaceVectorElementResolved(
@@ -706,6 +882,25 @@ function replaceVectorElementResolved(
     values[position] = replacement;
     context.allocate(values.length);
     return cloneListLike(target, values, selection.names);
+  }
+  if (replacement.type === "null" || ("length" in replacement && replacement.length === 0))
+    throw new REvaluationError("NRE2213", "replacement has length zero");
+  if ("length" in replacement && replacement.length > 1)
+    throw new REvaluationError("NRE2204", "more elements supplied than there are to replace");
+  if (replacement.type === "list") {
+    const names = target.attributes.get("names");
+    const elements = listValue(
+      Array.from({ length: target.length }, (_, offset) =>
+        subsetAtomic(target, [offset], undefined, context),
+      ),
+    );
+    context.allocate(target.length);
+    return replaceVectorElementResolved(
+      names === undefined ? elements : withAttribute(elements, "names", names),
+      replacement,
+      context,
+      selection,
+    );
   }
   if (!isAtomic(replacement) || replacement.length !== 1) {
     throw new RTypeMismatchError("NRT3130", "Atomic [[ replacement requires one atomic value.");
@@ -2743,7 +2938,7 @@ function replacementAttributes(
   sourcePositions?: readonly number[],
 ): ReadonlyMap<string, RValue> {
   const attributes = new Map(target.attributes);
-  if (resultLength !== target.length) {
+  if (target.type !== "pairlist" && resultLength !== target.length) {
     attributes.delete("dim");
     attributes.delete("dimnames");
   }

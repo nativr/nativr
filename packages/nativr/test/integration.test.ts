@@ -23713,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.546.0",
-      languageSubsetVersion: "0.546.0",
+      semanticProfileVersion: "0.547.0",
+      languageSubsetVersion: "0.547.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -25415,6 +25415,22 @@ NeedsCompilation: no
       code: "NRE2204",
     });
     await expect(runtime.eval("a[NA, 1, 1] <- 0")).rejects.toMatchObject({ code: "NRE2212" });
+    await runtime.dispose();
+  });
+
+  it("routes tagged primitive indices and stores whole objects in array cells", async () => {
+    const runtime = await session();
+    await expect(
+      runtime.eval("m<-matrix(1:4,2);m[j=1,i=2]<-9L;c(m[[row=1,column=2]],m[2,1])"),
+    ).resolves.toEqual([9, 2]);
+    await expect(
+      runtime.eval(
+        "p<-structure(pairlist(1L,2L,3L,4L),dim=c(2L,2L),dimnames=list(NULL,NULL)); b<-list(p);b[[1]][[1,2]]<-list(v=5:6); c(b[[1]][[1,2]]$v,p[[1,2]])",
+      ),
+    ).resolves.toEqual([5, 6, 3]);
+    await expect(runtime.eval("p[1,2]<-7L")).rejects.toMatchObject({
+      message: "incorrect number of subscripts on matrix",
+    });
     await runtime.dispose();
   });
 
@@ -31279,7 +31295,7 @@ NeedsCompilation: no
     ).resolves.toEqual(["1", "a", "b"]);
     await expect(
       runtime.eval('x <- list(alpha = list(answer = 1))\nx[["al", exact = FALSE]]$answer <- 5'),
-    ).rejects.toMatchObject({ code: "NRE2202" });
+    ).rejects.toMatchObject({ code: "NRE2202", message: "[[ ]] improper number of subscripts" });
     await runtime.dispose();
   });
 

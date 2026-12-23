@@ -11477,5 +11477,30 @@
     "bindings": ["base::parse"],
     "bindingEvidence": ["base::parse"],
     "code": "local({ probe <- function(s) tryCatch(parse(text=s,keep.source=FALSE),error=function(e){m<-conditionMessage(e);if(!grepl('(<input>:',m,fixed=TRUE)) stop(e);m}); list(missing=probe(\"x |> f\"), unnamed=probe(\"x |> f(_)\"), duplicate=probe(\"x |> f(a=_,b=_)\"), nested=probe(\"x |> f(y=g(_))\"), callee=probe(\"x |> _()\")) })"
+  },
+  {
+    "id": "pairlist-array-replacement-graph",
+    "policy": "exact",
+    "bindings": ["base::pairlist", "base::[[<-", "base::[<-"],
+    "code": "local({ p <- structure(pairlist(1L,2L,3L,4L),dim=c(2L,2L),dimnames=list(c(\"r1\",\"r2\"),c(\"c1\",\"c2\")),note=\"tag\"); q<-p; p[[\"r2\",\"c1\"]]<-list(z=7:9); p[[1,2]]<-NULL; z<-q;z[2]<-8L;list(original=q,updated=p,flat=z) })",
+    "bindingEvidence": ["base::pairlist"]
+  },
+  {
+    "id": "named-subscript-graph",
+    "policy": "exact",
+    "bindings": ["base::[", "base::[["],
+    "code": "local({ x<-matrix(1:6,2,dimnames=list(c(\"a\",\"b\"),letters[3:5])); list(block=x[j=1,i=2,drop=FALSE],cell=x[[j=2,i=1]],direct=`[`(x,drop=FALSE,row=2,col=3)) })"
+  },
+  {
+    "id": "array-list-cell-graph",
+    "policy": "exact",
+    "bindings": ["base::[[<-", "base::[["],
+    "code": "local({ x<-matrix(list(1,2,3,4),2); x[[1,2]]<-list(a=6,b=7); b<-list(x); b[[1]][[2,1]]<-5:6;list(original=x,nested=b,cell=b[[1]][[2,1]]) })"
+  },
+  {
+    "id": "array-coordinate-call-graph",
+    "policy": "exact",
+    "bindings": ["base::[", "base::[<-"],
+    "code": "local({ x<-matrix(1:6,2); k<-matrix(c(2L,1L,1L,3L),2);list(selection=`[`(x,k),updated=`[<-`(x,k,value=c(7L,8L)),original=x) })"
   }
 ]

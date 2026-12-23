@@ -8,8 +8,8 @@ export const CAPABILITIES = Object.freeze({
   nativrVersion: "0.2.0",
   protocolVersion: PROTOCOL_VERSION,
   targetRVersion: "4.6.1",
-  semanticProfileVersion: "0.546.0",
-  languageSubsetVersion: "0.546.0",
+  semanticProfileVersion: "0.547.0",
+  languageSubsetVersion: "0.547.0",
   syntax: {
     literals: "supported",
     assignment: "supported",

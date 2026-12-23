@@ -3,19 +3,19 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.546.0",
+  "semanticProfileVersion": "0.547.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "0a15dfd566dd9c827085f390d94450c4028808a9baa19c4e0cec7865262d695a",
+    "capabilities": "756341da3530d40b3521e9f756c8574d37497c2aadb957990f905012f54cca97",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "9891375d2b1dd0cc8b9dda81b59de850ec579263f59b87dbe5b59c78f62477d7",
-    "oracleV2": "3f1f8dfe18a8da86a2a32b9874582c460c283a3a55336fefd6317b39b397bf09",
+    "foundation": "4c76c9a29523e8da015f83c7dcc2774ee1c4df548d4b0bdcc9dd5ba2db90afa3",
+    "oracleV2": "9ee30e2067a6309a9d9800b07ea00d191aebfc4630a4bfeb71aa3fb1d5a2799c",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
-    "annotations": "94e7bf2e0d6ac01726e14e58025d25a40c04fc52e6f2a939cf632053ad291a7b"
+    "annotations": "3a56414a1b848d4974f5fc4463ccf0394beaac7b1e5e9dee20ecafa4adf3fbaf"
   },
   "requiredBehavioralDimensions": [
     "ordinary",
@@ -50,10 +50,10 @@
     "registeredBindings": 1422,
     "qualifiedOverlaps": 1280,
     "registeredOutsideExportSnapshot": 142,
-    "classifiedBindings": 1367,
-    "classificationPendingBindings": 1309,
+    "classifiedBindings": 1369,
+    "classificationPendingBindings": 1307,
     "recursiveLinkedBindings": 196,
-    "bindingsWithDeclaredMatrixEvidence": 60,
+    "bindingsWithDeclaredMatrixEvidence": 65,
     "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
@@ -128,8 +128,8 @@
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 143,
-          "partialDeclaredBindings": 5
+          "pendingBindings": 142,
+          "partialDeclaredBindings": 6
         },
         {
           "dimension": "visibility",
@@ -243,42 +243,42 @@
       "label": "Vector semantics",
       "requirement": "Coercion, recycling, names/attributes, NA/NaN/Inf, indexing, replacement, and dispatch across every atomic/list type.",
       "completion": "incomplete",
-      "assignedBindings": 427,
+      "assignedBindings": 429,
       "recursiveLinkedBindings": 73,
       "matrix": [
         {
           "dimension": "ordinary",
           "pendingBindings": 406,
-          "partialDeclaredBindings": 21
+          "partialDeclaredBindings": 23
         },
         {
           "dimension": "boundaries",
-          "pendingBindings": 408,
+          "pendingBindings": 410,
           "partialDeclaredBindings": 19
         },
         {
           "dimension": "errors",
-          "pendingBindings": 414,
+          "pendingBindings": 416,
           "partialDeclaredBindings": 13
         },
         {
           "dimension": "attributes",
-          "pendingBindings": 410,
-          "partialDeclaredBindings": 17
+          "pendingBindings": 411,
+          "partialDeclaredBindings": 18
         },
         {
           "dimension": "visibility",
-          "pendingBindings": 416,
+          "pendingBindings": 418,
           "partialDeclaredBindings": 11
         },
         {
           "dimension": "side-effects",
-          "pendingBindings": 418,
-          "partialDeclaredBindings": 9
+          "pendingBindings": 419,
+          "partialDeclaredBindings": 10
         },
         {
           "dimension": "identity",
-          "pendingBindings": 415,
+          "pendingBindings": 417,
           "partialDeclaredBindings": 12
         }
       ]
@@ -4484,6 +4484,25 @@
         "domains": ["vector-semantics"]
       },
       "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "side-effects",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "named-subscript-force-order"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "named-subscript-frame"
+            }
+          ],
+          "remainingGaps": [
+            "Forcing and warning order for class methods and forwarded arguments need further probes."
+          ]
+        }
+      ],
       "remainingGaps": [
         "Index/replacement/coercion, structural attributes, empty and malformed objects, dispatch and identity behavior remain incompletely evidenced.",
         "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
@@ -4739,9 +4758,32 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["vector-semantics"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "named-subscript-direct-frame"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "named-subscript-order"
+            }
+          ],
+          "remainingGaps": [
+            "Class dispatch, recycling and malformed shapes remain incompletely tested."
+          ]
+        }
+      ],
+      "remainingGaps": [
+        "Class dispatch, recycling and malformed shapes remain incompletely tested."
+      ]
     },
     {
       "binding": "base::[<-.Date",
@@ -4864,6 +4906,25 @@
         "domains": ["vector-semantics"]
       },
       "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "named-subscript-controls"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "named-subscript-language"
+            }
+          ],
+          "remainingGaps": [
+            "Partial matching with duplicate and missing names needs further probes."
+          ]
+        }
+      ],
       "remainingGaps": [
         "Index/replacement/coercion, structural attributes, empty and malformed objects, dispatch and identity behavior remain incompletely evidenced.",
         "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
@@ -4978,9 +5039,30 @@
         "compatibility": "behavioral"
       },
       "classification": {
-        "status": "pending"
+        "status": "assigned",
+        "domains": ["vector-semantics"]
       },
-      "completion": "incomplete"
+      "completion": "incomplete",
+      "matrix": [
+        {
+          "dimension": "attributes",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "array-element-cell-assignment"
+            },
+            {
+              "suite": "foundation",
+              "caseId": "pairlist-array-whole-cell"
+            }
+          ],
+          "remainingGaps": [
+            "Deletion, stale dimensions and classed cell values need wider coverage."
+          ]
+        }
+      ],
+      "remainingGaps": ["Deletion, stale dimensions and classed cell values need wider coverage."]
     },
     {
       "binding": "base::[[<-.POSIXlt",
@@ -18962,7 +19044,29 @@
         "domains": ["value-types"]
       },
       "completion": "incomplete",
-      "recursiveCaseIds": ["pairlist-tags-language-and-missingness"],
+      "recursiveCaseIds": [
+        "pairlist-array-replacement-graph",
+        "pairlist-tags-language-and-missingness"
+      ],
+      "matrix": [
+        {
+          "dimension": "attributes",
+          "status": "partial-declared",
+          "evidence": [
+            {
+              "suite": "foundation",
+              "caseId": "pairlist-array-flat-replacement"
+            },
+            {
+              "suite": "oracle-v2",
+              "caseId": "pairlist-array-replacement-graph"
+            }
+          ],
+          "remainingGaps": [
+            "Malformed dimensions and attribute restoration after length changes need further probes."
+          ]
+        }
+      ],
       "remainingGaps": [
         "Existing exact causal observations cover bounded cases; the complete behavioral matrix has not been audited or established."
       ]

@@ -1,6 +1,7 @@
 import { runtimePackageDependencySatisfied } from "./package-version.js";
 import {
   matchArguments,
+  matchSubscripts,
   matchArgumentsWithWarnings,
   partialMatchWarning,
   partialMatchWarningsEnabled,
@@ -153,6 +154,8 @@ import {
   extractVectorElement,
   prepareListMemberTarget,
   replaceCoordinateMatrix,
+  extractArrayCell,
+  isCoordinateMatrixSubscript,
   replaceDimensions,
   replaceListMember,
   replaceVectorElement,
@@ -705,14 +708,14 @@ type PreparedSubsetOperation =
     }
   | {
       readonly operator: "dimensions";
-      readonly target: RVector;
+      readonly target: RVector | RPairlist;
       readonly indices: readonly (RValue | undefined)[];
       readonly drop: boolean;
       readonly elementReplacement: boolean;
     }
   | {
       readonly operator: "coordinates";
-      readonly target: RVector;
+      readonly target: RVector | RPairlist;
       readonly index: RValue;
     };
 
@@ -1773,263 +1776,24 @@ export class Evaluator {
                 return { value: replacement, visible: false };
               }
             }
-            if (target.type === "environment") {
-              if (node.target.operator !== "[[") {
-                throw new RTypeMismatchError(
-                  "NRT3306",
-                  "Environment replacement requires [[ or $.",
-                );
-              }
-              const positional = node.target.arguments.filter(
-                (argument) => argument.name === undefined,
-              );
-              if (positional.length !== 1 || positional[0]?.value === undefined) {
-                throw new REvaluationError(
-                  "NRE2204",
-                  "Environment [[ replacement requires one subscript.",
-                );
-              }
-              const index = await this.#evaluateValue(positional[0].value, environment, context);
-              await this.#assignBinding(
-                target,
-                environmentSubscriptName(index),
-                replacement,
-                context,
-              );
-              return { value: replacement, visible: false };
-            }
-            if (target.type === "null") {
-              const arguments_ = node.target.arguments;
-              if (arguments_.length > 1) {
-                throw new REvaluationError(
-                  "NRE2204",
-                  `${node.target.operator} replacement requires one-dimensional subsetting on NULL.`,
-                );
-              }
-              const argument = arguments_[0]?.value;
-              const missing =
-                argument?.kind === "UnsupportedExpression" &&
-                argument.feature === "missing argument";
-              if (node.target.operator === "[[" && (argument === undefined || missing)) {
-                throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-              }
-              const index =
-                argument === undefined || missing
-                  ? undefined
-                  : await this.#evaluateValue(argument, environment, context);
-              if (replacement.type === "null") {
-                updated = R_NULL;
-              } else if (node.target.operator === "[") {
-                const emptyTarget =
-                  replacement.type === "list" || replacement.type === "pairlist"
-                    ? listValue([])
-                    : isAtomic(replacement)
-                      ? subsetVector(replacement, integerVector([]), context)
-                      : logicalVector([]);
-                updated = replaceVectorSubset(emptyTarget, index, replacement, context);
-              } else {
-                if (index === undefined) {
-                  throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-                }
-                updated = replaceVectorElement(listValue([]), index, replacement, context);
-              }
-              await this.#assignBinding(targetEnvironment, name, updated, context);
-              return { value: replacement, visible: false };
-            }
-            if (target.type === "expression") {
-              const positional = node.target.arguments.filter(
-                (argument) => argument.name === undefined,
-              );
-              if (
-                positional.length > 1 ||
-                (node.target.operator === "[[" && positional.length !== 1)
-              ) {
-                throw new REvaluationError(
-                  "NRE2204",
-                  "Expression replacement accepts at most one subscript.",
-                );
-              }
-              if (node.target.arguments.some((entry) => entry.name !== undefined)) {
-                throw new REvaluationError(
-                  "NRE2202",
-                  "Language replacement requires positional subscripts.",
-                );
-              }
-              const argument = positional[0]?.value;
-              const missing =
-                argument?.kind === "UnsupportedExpression" &&
-                argument.feature === "missing argument";
-              if (node.target.operator === "[[" && (argument === undefined || missing)) {
-                throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-              }
-              const index =
-                argument === undefined || missing
-                  ? undefined
-                  : await this.#evaluateValue(argument, environment, context);
-              updated =
-                node.target.operator === "["
-                  ? replaceExpressionSubset(target, index, replacement, context)
-                  : replaceExpressionElement(target, index as RValue, replacement, context);
-              await this.#assignBinding(targetEnvironment, name, updated, context);
-              return { value: replacement, visible: false };
-            }
-            if (target.type === "language" || target.type === "formula") {
-              const positional = node.target.arguments.filter(
-                (argument) => argument.name === undefined,
-              );
-              if (
-                positional.length > 1 ||
-                (node.target.operator === "[[" && positional.length !== 1)
-              ) {
-                throw new REvaluationError(
-                  "NRE2204",
-                  "Language replacement accepts at most one subscript.",
-                );
-              }
-              if (node.target.arguments.some((entry) => entry.name !== undefined)) {
-                throw new REvaluationError(
-                  "NRE2202",
-                  "Language replacement requires positional subscripts.",
-                );
-              }
-              const argument = positional[0]?.value;
-              const missing =
-                argument?.kind === "UnsupportedExpression" &&
-                argument.feature === "missing argument";
-              if (node.target.operator === "[[" && (argument === undefined || missing)) {
-                throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-              }
-              const index =
-                argument === undefined || missing
-                  ? undefined
-                  : await this.#evaluateValue(argument, environment, context);
-              const language = formulaAsLanguage(target);
-              if (
-                node.target.operator === "[[" &&
-                replacement.type === "null" &&
-                isFirstLanguageEntry(index)
-              ) {
-                updated = languageTailPairlist(
-                  target,
-                  replaceVectorElement(
-                    languageEntries(language),
-                    index as RValue,
-                    replacement,
-                    context,
-                  ),
-                );
-              } else {
-                const rebuilt =
-                  node.target.operator === "["
-                    ? replaceLanguageSubset(language, index, replacement, context)
-                    : replaceLanguageElement(language, index as RValue, replacement, context);
-                updated =
-                  target.type === "formula" && rebuilt.type === "language"
-                    ? restoreFormulaAfterLanguageReplacement(target, rebuilt)
-                    : rebuilt;
-              }
-              await this.#assignBinding(targetEnvironment, name, updated, context);
-              return { value: replacement, visible: false };
-            }
-            if (!isVector(target) && target.type !== "pairlist") {
-              throw new RTypeMismatchError(
-                "NRT3306",
-                "Replacement requires an atomic vector, list, or pairlist.",
-                { details: { type: target.type } },
-              );
-            }
-            const positional = node.target.arguments.filter(
-              (argument) => argument.name === undefined,
+            const operation = await this.#prepareSubsetOperation(
+              target,
+              node.target,
+              environment,
+              context,
+              true,
             );
-            if (
-              node.target.operator === "[[" &&
-              node.target.arguments.some((argument) => argument.name !== undefined)
-            ) {
-              throw new REvaluationError(
-                "NRE2202",
-                "[[ replacement does not accept named subscript arguments.",
-              );
-            }
-            const targetDimensions = vectorDimensions(target);
-            const dimensional =
-              positional.length >= 2 ||
-              (target.type !== "pairlist" &&
-                targetDimensions?.length === 1 &&
-                positional.length === 1);
-            if (dimensional) {
-              if (target.type === "pairlist") {
-                throw unsupported("rectangular pairlist replacement", node.span);
-              }
-              const indices: (RValue | undefined)[] = [];
-              for (const argument of positional) {
-                indices.push(
-                  await this.#evaluateOptionalSubscript(argument.value, environment, context),
-                );
-              }
-              const coordinateIndex =
-                node.target.operator === "[" &&
-                indices.length === 1 &&
-                isCoordinateMatrixSubscript(target, indices[0]);
-              if (node.target.operator === "[[") {
-                const selected = subsetDimensions(target, indices, true, context);
-                if (selected.length !== 1) {
-                  throw new REvaluationError(
-                    "NRE2204",
-                    "[[ replacement requires exactly one selected element.",
-                  );
-                }
-              }
-              updated = coordinateIndex
-                ? replaceCoordinateMatrix(target, indices[0] as RValue, replacement, context)
-                : replaceDimensions(
-                    target,
-                    indices,
-                    replacement,
-                    context,
-                    node.target.operator === "[[",
-                  );
-              await this.#assignBinding(targetEnvironment, name, updated, context);
-              return { value: replacement, visible: false };
-            }
-            const argument = positional[0]?.value;
-            const missing =
-              argument?.kind === "UnsupportedExpression" && argument.feature === "missing argument";
-            if (node.target.operator === "[") {
-              const index =
-                argument === undefined || missing
-                  ? undefined
-                  : await this.#evaluateValue(argument, environment, context);
-              if (isCoordinateMatrixSubscript(target, index)) {
-                if (target.type === "pairlist") {
-                  throw unsupported("coordinate-matrix pairlist replacement", node.span);
-                }
-                updated = replaceCoordinateMatrix(target, index, replacement, context);
-              } else {
-                updated = replaceVectorSubset(
-                  target,
-                  index,
-                  replacement,
-                  context,
-                  node.operator !== "<<-" &&
-                    node.operator !== "->>" &&
-                    this.#ownsMutableVector(target, targetEnvironment, name),
-                );
-              }
-            } else {
-              if (argument === undefined || missing) {
-                throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-              }
-              const index = await this.#evaluateValue(argument, environment, context);
-              updated = replaceVectorElement(
-                target,
-                index,
-                replacement,
-                context,
-                node.operator !== "<<-" &&
-                  node.operator !== "->>" &&
-                  this.#ownsMutableVector(target, targetEnvironment, name),
-              );
-            }
+            updated = await this.#applyPreparedSubsetReplacement(
+              operation,
+              replacement,
+              environment,
+              context,
+              node.value,
+              node.operator !== "<<-" &&
+                node.operator !== "->>" &&
+                this.#ownsMutableVector(target, targetEnvironment, name),
+            );
+            if (target.type === "environment") return { value: replacement, visible: false };
           }
           await this.#assignBinding(
             targetEnvironment,
@@ -2262,192 +2026,24 @@ export class Evaluator {
             );
             if (dispatched !== undefined) return dispatched;
           }
-          if (target.type === "environment") {
-            if (node.operator !== "[[") {
-              throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
-            }
-            const positional = node.arguments.filter((argument) => argument.name === undefined);
-            if (positional.length !== 1 || positional[0]?.value === undefined) {
-              throw new REvaluationError(
-                "NRE2204",
-                "Environment [[ extraction requires one subscript.",
-              );
-            }
-            const index = await this.#evaluateValue(positional[0].value, environment, context);
-            const binding = target.bindings.get(environmentSubscriptName(index));
-            return {
-              value: binding === undefined ? R_NULL : await this.#force(binding, context),
-              visible: true,
-            };
-          }
-          if (target.type === "null") {
-            let supplied = false;
-            for (const argument of node.arguments) {
-              const missing =
-                argument.value?.kind === "UnsupportedExpression" &&
-                argument.value.feature === "missing argument";
-              if (argument.value === undefined || missing) continue;
-              supplied = true;
-              await this.#evaluateValue(argument.value, environment, context);
-            }
-            if (node.operator === "[[" && !supplied) {
-              throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.", {
-                span: node.span,
-              });
-            }
-            return { value: R_NULL, visible: true };
-          }
           if (
-            target.type === "language" ||
-            target.type === "formula" ||
-            target.type === "expression"
-          ) {
-            const positional = node.arguments.filter((argument) => argument.name === undefined);
-            if (positional.length > 1 || (node.operator === "[[" && positional.length !== 1)) {
-              throw new REvaluationError(
-                "NRE2204",
-                target.type === "expression"
-                  ? "Expression extraction accepts at most one subscript."
-                  : "Language extraction accepts at most one subscript.",
-              );
-            }
-            const named = node.arguments.filter((entry) => entry.name !== undefined);
-            if (
-              named.some((entry) => entry.name !== (node.operator === "[" ? "drop" : "exact")) ||
-              named.length > 1
-            ) {
-              throw new REvaluationError("NRE2102", "Invalid named language subscript control.");
-            }
-            const argument = positional[0]?.value;
-            const missing =
-              argument?.kind === "UnsupportedExpression" && argument.feature === "missing argument";
-            if (node.operator === "[[" && (argument === undefined || missing)) {
-              throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-            }
-            const index =
-              argument === undefined || missing
-                ? undefined
-                : await this.#evaluateValue(argument, environment, context);
-            const dropArgument = node.arguments.find((entry) => entry.name === "drop");
-            if (dropArgument !== undefined) {
-              await this.#evaluateValue(dropArgument.value, environment, context);
-            }
-            const exactArgument = node.arguments.find((entry) => entry.name === "exact");
-            const exact =
-              exactArgument === undefined
-                ? true
-                : exactMatchState(
-                    await this.#evaluateValue(exactArgument.value, environment, context),
-                    exactArgument.span,
-                  );
-            if (target.type === "expression") {
-              return {
-                value:
-                  node.operator === "["
-                    ? subsetExpression(target, index, context)
-                    : extractExpressionElement(target, index as RValue, context, exact),
-                visible: true,
-              };
-            }
-            const language = formulaAsLanguage(target);
-            const rebuilt =
-              node.operator === "["
-                ? subsetLanguage(language, index, context)
-                : extractLanguageElement(language, index as RValue, context, exact);
-            return {
-              value:
-                target.type === "formula" && rebuilt.type === "language"
-                  ? restoreFormulaAfterLanguageReplacement(target, rebuilt)
-                  : rebuilt,
-              visible: true,
-            };
-          }
-          if (!isVector(target) && target.type !== "pairlist") {
-            throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target), {
-              details: { type: target.type },
-            });
-          }
-          const positional = node.arguments.filter((argument) => argument.name === undefined);
-          const namedDrop = node.arguments.find((argument) => argument.name === "drop");
-          const positionalDrop =
-            isDataFrame(target) && node.operator === "[" && positional.length === 3
-              ? positional.pop()
-              : undefined;
-          if (namedDrop !== undefined && positionalDrop !== undefined) {
-            throw new REvaluationError("NRE2102", "Argument 'drop' matched more than once.");
-          }
-          const dropArgument = namedDrop ?? positionalDrop;
-          const exactArguments = node.arguments.filter((argument) => argument.name === "exact");
-          if (exactArguments.length > 1) {
-            throw new REvaluationError("NRE2102", "Argument 'exact' matched more than once.");
-          }
-          const exactArgument = exactArguments[0];
-          const unknownNamed = node.arguments.find(
-            (argument) =>
-              argument.name !== undefined &&
-              argument.name !== (node.operator === "[" ? "drop" : "exact"),
+            target.type !== "null" &&
+            target.type !== "environment" &&
+            target.type !== "language" &&
+            target.type !== "formula" &&
+            target.type !== "expression" &&
+            !isVector(target) &&
+            target.type !== "pairlist"
+          )
+            throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
+          const operation = await this.#prepareSubsetOperation(
+            target,
+            node,
+            environment,
+            context,
+            false,
           );
-          if (unknownNamed !== undefined) {
-            throw unsupported(`named subscript '${unknownNamed.name ?? ""}'`, unknownNamed.span);
-          }
-          const targetDimensions = vectorDimensions(target);
-          const dimensional =
-            positional.length >= 2 || (targetDimensions?.length === 1 && positional.length === 1);
-          if (dimensional) {
-            const indices: (RValue | undefined)[] = [];
-            for (const argument of positional) {
-              indices.push(
-                await this.#evaluateOptionalSubscript(argument.value, environment, context),
-              );
-            }
-            const drop = await this.#evaluateDrop(dropArgument, environment, context);
-            const selected =
-              node.operator === "[" &&
-              indices.length === 1 &&
-              isCoordinateMatrixSubscript(target, indices[0])
-                ? subsetCoordinateMatrix(target, indices[0], context)
-                : subsetDimensions(target, indices, drop, context);
-            if (node.operator === "[") return { value: selected, visible: true };
-            if (selected.length !== 1) {
-              throw new REvaluationError("NRE2204", "[[ requires exactly one selected element.");
-            }
-            return {
-              value:
-                selected.type === "expression"
-                  ? extractExpressionElement(selected, integerVector([1]), context)
-                  : extractVectorElement(selected, integerVector([1]), context),
-              visible: true,
-            };
-          }
-          const argument = positional[0]?.value;
-          const missing =
-            argument?.kind === "UnsupportedExpression" && argument.feature === "missing argument";
-          if (node.operator === "[") {
-            const index =
-              argument === undefined || missing
-                ? undefined
-                : await this.#evaluateValue(argument, environment, context);
-            return {
-              value: isCoordinateMatrixSubscript(target, index)
-                ? subsetCoordinateMatrix(target, index, context)
-                : subsetVector(target, index, context),
-              visible: true,
-            };
-          }
-          if (argument === undefined || missing) {
-            throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.", {
-              span: node.span,
-            });
-          }
-          const index = await this.#evaluateValue(argument, environment, context);
-          const exact =
-            exactArgument === undefined
-              ? true
-              : exactMatchState(
-                  await this.#evaluateValue(exactArgument.value, environment, context),
-                  exactArgument.span,
-                );
-          return { value: extractVectorElement(target, index, context, exact), visible: true };
+          return { value: await this.#extractPreparedSubset(operation, context), visible: true };
         }
         case "NamespaceExpression": {
           const namespace = staticName(node.namespace, "namespace");
@@ -2676,17 +2272,6 @@ export class Evaluator {
       : this.#evaluateValue(node, environment, context);
   }
 
-  async #evaluateDrop(
-    argument: CallArgument | undefined,
-    environment: REnvironment,
-    context: EvaluationContext,
-  ): Promise<boolean> {
-    if (argument === undefined) return true;
-    // An empty drop slot requests the default, including a data frame's third position.
-    const value = await this.#evaluateOptionalSubscript(argument.value, environment, context);
-    return value === undefined || conditionState(value, argument.span);
-  }
-
   async #evaluateNestedSubsetReplacement(
     target: SubsetExpressionNode,
     replacementNode: AstNode,
@@ -2727,11 +2312,12 @@ export class Evaluator {
       earlyReplacement ?? (await this.#evaluateValue(replacementNode, environment, context));
     const operations: PreparedSubsetOperation[] = [];
     for (let offset = 0; offset < path.length; offset += 1) {
-      const operation = await this.#prepareNestedSubsetOperation(
+      const operation = await this.#prepareSubsetOperation(
         current,
         path[offset] as SubsetExpressionNode,
         environment,
         context,
+        offset === path.length - 1,
       );
       operations.push(operation);
       if (offset < path.length - 1) {
@@ -2742,11 +2328,12 @@ export class Evaluator {
     for (let offset = operations.length - 1; offset >= 0; offset -= 1) {
       const operation =
         offset < operations.length - 1
-          ? await this.#prepareNestedSubsetOperation(
+          ? await this.#prepareSubsetOperation(
               (operations[offset] as PreparedSubsetOperation).target,
               path[offset] as SubsetExpressionNode,
               environment,
               context,
+              true,
             )
           : (operations[offset] as PreparedSubsetOperation);
       updated = await this.#applyPreparedSubsetReplacement(
@@ -2765,11 +2352,12 @@ export class Evaluator {
     return replacement;
   }
 
-  async #prepareNestedSubsetOperation(
+  async #prepareSubsetOperation(
     target: RValue,
     node: SubsetExpressionNode,
     environment: REnvironment,
     context: EvaluationContext,
+    replacement: boolean,
   ): Promise<PreparedSubsetOperation> {
     if (node.operator === "@") {
       const member = node.arguments[0]?.value;
@@ -2785,103 +2373,86 @@ export class Evaluator {
       }
       return { operator: "$", target, member: staticName(member, "member") };
     }
-    let positional = node.arguments.filter((argument) => argument.name === undefined);
-    const dropArgument = node.arguments.find((argument) => argument.name === "drop");
-    const positionalDropArgument =
-      isDataFrame(target) && node.operator === "[" && positional.length === 3
-        ? positional[2]
-        : undefined;
-    if (positionalDropArgument !== undefined) {
-      if (dropArgument !== undefined) {
-        throw new REvaluationError("NRE2102", "Argument 'drop' matched more than once.");
-      }
-      positional = positional.slice(0, 2);
-    }
-    const exactArguments = node.arguments.filter((entry) => entry.name === "exact");
-    if (exactArguments.length > 1) {
-      throw new REvaluationError("NRE2102", "Argument 'exact' matched more than once.");
-    }
-    const unknownNamed = node.arguments.find(
-      (argument) =>
-        argument.name !== undefined && argument.name !== (node.operator === "[" ? "drop" : "exact"),
-    );
-    if (unknownNamed !== undefined) {
-      throw unsupported(`named subscript '${unknownNamed.name ?? ""}'`, unknownNamed.span);
-    }
-    const dimensions = isVector(target) ? vectorDimensions(target) : undefined;
-    const dimensional =
-      positional.length >= 2 || (dimensions?.length === 1 && positional.length === 1);
-    if (dimensional) {
-      if (!isVector(target)) {
-        throw new RTypeMismatchError(
-          "NRT3306",
-          "Nested multidimensional replacement requires an atomic vector or list.",
-          { details: { type: target.type } },
+    const single = node.operator === "[[";
+    const frame = isDataFrame(target);
+    const indices: (RValue | undefined)[] = [];
+    let exact: boolean | null = true;
+    let drop = true;
+    // Keep the ordinary positional path allocation-light. Tags, dots and data-frame
+    // formals require matching, but forcing still follows the supplied argument order.
+    if (
+      !(frame && node.arguments.length > 2) &&
+      node.arguments.every(
+        (arg) =>
+          arg.name === undefined &&
+          !(arg.value.kind === "UnsupportedExpression" && arg.value.feature === "dots") &&
+          !(arg.value.kind === "Identifier" && arg.value.name === "..."),
+      )
+    ) {
+      for (const arg of node.arguments)
+        indices.push(await this.#evaluateOptionalSubscript(arg.value, environment, context));
+    } else {
+      const args = this.#prepareArguments(node.arguments, environment);
+      const matched = matchSubscripts(args, single, replacement, frame, () => context.checkpoint());
+      for (const message of matched.warnings) {
+        const condition = withClasses(
+          listValue([characterVector([message]), languageValue(node)], ["message", "call"]),
+          [...SIMPLE_WARNING_CLASSES],
         );
+        await this.#signalWarning(condition, { code: "NRW3305", message }, context);
       }
-      const indices: (RValue | undefined)[] = [];
-      for (const entry of positional) {
-        indices.push(await this.#evaluateOptionalSubscript(entry.value, environment, context));
-      }
-      const drop = await this.#evaluateDrop(
-        dropArgument ?? positionalDropArgument,
-        environment,
-        context,
-      );
-      return {
-        operator: "dimensions",
-        target,
-        indices,
-        drop,
-        elementReplacement: node.operator === "[[",
-      };
+      if (matched.error !== undefined) throw matched.error;
+      const values = new Map<BuiltinCallArgument, RValue>();
+      for (const arg of args)
+        if (!arg.promise.missing) values.set(arg, await this.#force(arg.promise, context));
+      for (const arg of matched.indices) indices.push(values.get(arg));
+      const dropValue = matched.drop && values.get(matched.drop);
+      if (
+        dropValue !== undefined &&
+        !single &&
+        (indices.length >= 2 || (isVector(target) && vectorDimensions(target)?.length === 1))
+      )
+        drop = conditionState(dropValue, matched.drop?.span);
+      const exactValue = matched.exact && values.get(matched.exact);
+      if (exactValue !== undefined)
+        exact = exactMatchState(exactValue, matched.exact?.span ?? node.span);
     }
-    if (positional.length !== 1) {
+    if (target.type === "null" && !replacement) {
+      if (single && indices.every((value) => value === undefined))
+        throw new REvaluationError("NRE2204", "no index specified");
+      return { operator: "[", target, index: undefined };
+    }
+    if (target.type === "environment" && !single)
+      throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
+    if (isVector(target) || target.type === "pairlist") {
+      const index = indices[0];
+      if (
+        !single &&
+        indices.length === 1 &&
+        !(replacement && target.type === "pairlist") &&
+        isCoordinateMatrixSubscript(target, index)
+      )
+        return { operator: "coordinates", target, index };
+      if (
+        indices.length >= 2 ||
+        (indices.length === 1 &&
+          target.type !== "pairlist" &&
+          vectorDimensions(target)?.length === 1)
+      )
+        return { operator: "dimensions", target, indices, drop, elementReplacement: single };
+    } else if (indices.length > 1) {
       throw new REvaluationError(
         "NRE2204",
-        `${node.operator} nested replacement requires one or one-per-dimension subscript.`,
+        single ? "incorrect number of subscripts" : "incorrect number of dimensions",
       );
     }
-    const argument = positional[0]?.value;
-    const missing =
-      argument?.kind === "UnsupportedExpression" && argument.feature === "missing argument";
-    if (node.operator === "[") {
-      const index =
-        argument === undefined || missing
-          ? undefined
-          : await this.#evaluateValue(argument, environment, context);
-      if (isVector(target) && isCoordinateMatrixSubscript(target, index)) {
-        return { operator: "coordinates", target, index };
-      }
-      return {
-        operator: "[",
-        target,
-        index,
-      };
-    }
-    if (argument === undefined || missing) {
-      throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-    }
-    if (exactArguments.length > 0) {
-      throw new REvaluationError(
-        "NRE2202",
-        "[[ replacement does not accept named subscript arguments.",
-      );
-    }
-    const exactArgument = exactArguments[0];
-    return {
-      operator: "[[",
-      target,
-      index: await this.#evaluateValue(argument, environment, context),
-      exact:
-        exactArgument === undefined
-          ? true
-          : exactMatchState(
-              await this.#evaluateValue(exactArgument.value, environment, context),
-              exactArgument.span,
-            ),
-    };
+    const index = indices[0];
+    if (!single) return { operator: "[", target, index };
+    if (index === undefined)
+      throw new REvaluationError("NRE2204", "no index specified", { span: node.span });
+    return { operator: "[[", target, index, exact };
   }
+
   async #extractPreparedSubset(
     operation: PreparedSubsetOperation,
     context: EvaluationContext,
@@ -2899,6 +2470,12 @@ export class Evaluator {
       return extractListMember(operation.target, operation.member, context);
     }
     if (operation.operator === "dimensions") {
+      if (
+        operation.elementReplacement &&
+        operation.indices.length > 1 &&
+        !isDataFrame(operation.target)
+      )
+        return extractArrayCell(operation.target, operation.indices, context);
       const selected = subsetDimensions(
         operation.target,
         operation.indices,
@@ -3064,6 +2641,7 @@ export class Evaluator {
     environment: REnvironment,
     context: EvaluationContext,
     sourceExpression?: AstNode,
+    mutateOwned = false,
   ): Promise<RValue> {
     if (operation.operator === "@") {
       return replaceS4Slot(
@@ -3088,16 +2666,14 @@ export class Evaluator {
       return replaceDimensions(
         operation.target,
         operation.indices,
-        operation.elementReplacement &&
-          operation.target.type === "list" &&
-          !isDataFrame(operation.target)
-          ? listValue([replacement])
-          : replacement,
+        replacement,
         context,
         operation.elementReplacement,
       );
     }
     if (operation.operator === "coordinates") {
+      if (operation.target.type === "pairlist")
+        return replaceVectorSubset(operation.target, operation.index, replacement, context);
       return replaceCoordinateMatrix(operation.target, operation.index, replacement, context);
     }
     if (operation.target.type === "environment") {
@@ -3158,8 +2734,8 @@ export class Evaluator {
       );
     }
     return operation.operator === "["
-      ? replaceVectorSubset(operation.target, operation.index, replacement, context)
-      : replaceVectorElement(operation.target, operation.index, replacement, context);
+      ? replaceVectorSubset(operation.target, operation.index, replacement, context, mutateOwned)
+      : replaceVectorElement(operation.target, operation.index, replacement, context, mutateOwned);
   }
 
   async #evaluateCallReplacement(
@@ -3324,11 +2900,12 @@ export class Evaluator {
     }
     const operations: PreparedSubsetOperation[] = [];
     for (const node of path) {
-      const operation = await this.#prepareNestedSubsetOperation(
+      const operation = await this.#prepareSubsetOperation(
         current,
         node,
         environment,
         context,
+        false,
       );
       operations.push(operation);
       current = await this.#extractPreparedSubset(operation, context);
@@ -3344,11 +2921,12 @@ export class Evaluator {
       sourceExpression,
     );
     for (let offset = operations.length - 1; offset >= 0; offset -= 1) {
-      const operation = await this.#prepareNestedSubsetOperation(
+      const operation = await this.#prepareSubsetOperation(
         (operations[offset] as PreparedSubsetOperation).target,
         path[offset] as SubsetExpressionNode,
         environment,
         context,
+        true,
       );
       updated = await this.#applyPreparedSubsetReplacement(
         operation,
@@ -8717,23 +8295,6 @@ function runtimeClassNames(value: RValue): readonly string[] {
   if (dimensions !== undefined) return dimensions.length === 2 ? ["matrix", "array"] : ["array"];
   if (value.type === "pairlist") return ["pairlist"];
   return [value.type === "double" ? "numeric" : value.type];
-}
-
-function isCoordinateMatrixSubscript(target: RValue, index: RValue | undefined): index is RValue {
-  if (
-    index === undefined ||
-    (target.type !== "pairlist" && !isVector(target)) ||
-    (index.type !== "integer" && index.type !== "double" && index.type !== "character")
-  ) {
-    return false;
-  }
-  const targetDimensions = isDataFrame(target) ? [0, 0] : vectorDimensions(target);
-  const indexDimensions = vectorDimensions(index);
-  return (
-    targetDimensions !== undefined &&
-    indexDimensions?.length === 2 &&
-    indexDimensions[1] === targetDimensions.length
-  );
 }
 
 function validateBindingName(name: string): void {

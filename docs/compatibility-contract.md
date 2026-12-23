@@ -9,6 +9,23 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Subscripts and array cells in profile 0.547.0
+
+Default bracket operators use positional indices even when tagged. Extraction reserves the first
+`drop` and double brackets also reserve the first `exact`. Replacement treats those tags as indices.
+Direct replacement calls take the target first and the replacement last. The data-frame paths
+recognize method arguments and warn about named subscripts in the tested cases.
+
+Rectangular double brackets resolve one position per axis in column-major order. List arrays can
+store a complete vector or list in a cell. Pairlist arrays with dimension names can also store NULL
+there. Single-bracket replacement converts pairlists to lists, drops shape and rejects rectangular
+indexing. One double-bracket subscript on a one-dimensional array or table replaces a single element
+and keeps the shape unless the length or storage kind changes. A lone tagged double-bracket
+subscript on a data frame accepts only `i`. GNU R 4.6.1 probes cover nested assignment, direct
+calls, alias preservation, evaluation order, warnings and selected errors. Partial matching,
+malformed dimensions, unusual data-frame argument combinations and class-specific dispatch still
+need wider coverage.
+
 ## Native pipe substitution in profile 0.546.0
 
 The parser expands `|>` into an ordinary call before evaluation, quotation or substitution. It
@@ -1702,13 +1719,13 @@ preserves that expression column and recycles a singleton expression when requir
 distinguishes `[[<-` list-column replacement from one-dimensional `[<-` column distribution. Simple
 one-dimensional `$`, `[`, and `[[` replacement chains rebuild their containing lists or data-frame
 columns, support non-local rebinding and missing `$` intermediates, and preserve GNU R's repeated
-evaluation of intermediate subscripts. Global partial-match warning options, multidimensional
-intermediate replacement targets, nested replacement-function calls, and rectangular pairlist
-replacement remain outside the current contract. Direct or nested list and data-frame-column
-replacement with NULL deletes the selected component. One-dimensional data-frame replacement appends
-consecutively positioned or named columns, recycles scalar columns, distributes atomic replacements
-column-major, and rejects numeric gaps. Rectangular data-frame replacement treats zero-row or
-zero-column selections as no-ops, including empty atomic/list replacements, and extends numeric or
+evaluation of intermediate subscripts. Global partial-match warning options and nested
+replacement-function calls remain outside the current contract. Profile 0.547.0 covers selected
+rectangular pairlist operations. Direct or nested list and data-frame-column replacement with NULL
+deletes the selected component. One-dimensional data-frame replacement appends consecutively
+positioned or named columns, recycles scalar columns, distributes atomic replacements column-major,
+and rejects numeric gaps. Rectangular data-frame replacement treats zero-row or zero-column
+selections as no-ops, including empty atomic/list replacements, and extends numeric or
 character-named rows, fills intervening cells with each column's missing representation, updates row
 names, and can create a row and column together. Logical row overrun and every missing row subscript
 retain GNU R's rejection behavior. As in GNU R, extending an extracted column through
@@ -3710,10 +3727,10 @@ attributes, classes, dimensions, and dimension names. `parse(text=)` creates own
 vectors from atomic text, honors bounded `n` parsing, and drives the same normalized evaluator;
 parser-backed public symbol/language/expression records are accepted as inputs. File/connection
 parsing and source-reference preservation, `bquote`, inherited substitution lookup, alternate
-`match.call(definition=, call=, envir=)` inputs, pairlist rectangular replacement and out-of-range
-extension corner cases, generic pairlist attributes across the public snapshot, GNU R
-primitive-binding failures under an `emptyenv()`-terminated evaluation chain, full language
-attributes/indexing, and numeric call-frame evaluation selectors remain outside this increment.
+`match.call(definition=, call=, envir=)` inputs, pairlist out-of-range extension corner cases,
+generic pairlist attributes across the public snapshot, GNU R primitive-binding failures under an
+`emptyenv()`-terminated evaluation chain, full language attributes/indexing, and numeric call-frame
+evaluation selectors remain outside this increment.
 
 The apply/map surface comprises `apply`, `lapply`, `sapply`, `vapply`, `mapply`, `Map`, `Reduce`,
 `Filter`, `Find`, `Position`, `by`, `aggregate`, `ave`, and `tapply`. Current implementations target

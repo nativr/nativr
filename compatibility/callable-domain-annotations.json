@@ -1937,6 +1937,18 @@
       "domains": ["value-types"],
       "remainingGaps": [
         "Existing exact causal observations cover bounded cases; the complete behavioral matrix has not been audited or established."
+      ],
+      "matrix": [
+        {
+          "dimension": "attributes",
+          "evidence": [
+            { "suite": "oracle-v2", "caseId": "pairlist-array-replacement-graph" },
+            { "suite": "foundation", "caseId": "pairlist-array-flat-replacement" }
+          ],
+          "remainingGaps": [
+            "Malformed dimensions and attribute restoration after length changes need further probes."
+          ]
+        }
       ]
     },
     {
@@ -6943,6 +6955,18 @@
       "remainingGaps": [
         "Index/replacement/coercion, structural attributes, empty and malformed objects, dispatch and identity behavior remain incompletely evidenced.",
         "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+      ],
+      "matrix": [
+        {
+          "dimension": "side-effects",
+          "evidence": [
+            { "suite": "foundation", "caseId": "named-subscript-force-order" },
+            { "suite": "foundation", "caseId": "named-subscript-frame" }
+          ],
+          "remainingGaps": [
+            "Forcing and warning order for class methods and forwarded arguments need further probes."
+          ]
+        }
       ]
     },
     {
@@ -6983,6 +7007,18 @@
       "remainingGaps": [
         "Index/replacement/coercion, structural attributes, empty and malformed objects, dispatch and identity behavior remain incompletely evidenced.",
         "The complete ordinary, boundary, error, attribute, visibility, side-effect and identity matrix remains unfinished; this purpose assignment adds no behavioral evidence."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "foundation", "caseId": "named-subscript-controls" },
+            { "suite": "foundation", "caseId": "named-subscript-language" }
+          ],
+          "remainingGaps": [
+            "Partial matching with duplicate and missing names needs further probes."
+          ]
+        }
       ]
     },
     {
@@ -14079,6 +14115,42 @@
           "evidence": [{ "suite": "oracle-v2", "caseId": "source-accessor-alias-table-graph" }],
           "remainingGaps": [
             "Complete alias and function-source mutation interactions remain unfinished."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "base::[<-",
+      "domains": ["vector-semantics"],
+      "remainingGaps": [
+        "Class dispatch, recycling and malformed shapes remain incompletely tested."
+      ],
+      "matrix": [
+        {
+          "dimension": "ordinary",
+          "evidence": [
+            { "suite": "foundation", "caseId": "named-subscript-order" },
+            { "suite": "foundation", "caseId": "named-subscript-direct-frame" }
+          ],
+          "remainingGaps": [
+            "Class dispatch, recycling and malformed shapes remain incompletely tested."
+          ]
+        }
+      ]
+    },
+    {
+      "binding": "base::[[<-",
+      "domains": ["vector-semantics"],
+      "remainingGaps": ["Deletion, stale dimensions and classed cell values need wider coverage."],
+      "matrix": [
+        {
+          "dimension": "attributes",
+          "evidence": [
+            { "suite": "foundation", "caseId": "pairlist-array-whole-cell" },
+            { "suite": "foundation", "caseId": "array-element-cell-assignment" }
+          ],
+          "remainingGaps": [
+            "Deletion, stale dimensions and classed cell values need wider coverage."
           ]
         }
       ]
