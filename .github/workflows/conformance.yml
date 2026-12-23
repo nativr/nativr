@@ -11,6 +11,9 @@ on:
       - "packages/package-tools/**"
       - "packages/parser/**"
       - "packages/runtime/**"
+      - "scripts/collect-r-surface.mjs"
+      - "scripts/r-surface-oracle.R"
+      - "scripts/lib/reference-audit.mjs"
       - "scripts/run-conformance.mjs"
       - "scripts/run-r-conformance.mjs"
       - "scripts/run-r-conformance-v2.mjs"
@@ -44,6 +47,7 @@ jobs:
       # Digest-pinned CORE-MATH sources and wasi-sdk 29.0 for elementary.wasm (RFC-0007).
       - run: node scripts/build-elementary-wasm.mjs --fetch
       - run: pnpm build
+      - run: LC_ALL=C node scripts/collect-r-surface.mjs --check-linux
       - run: pnpm conformance
       - run: pnpm conformance:r
       - run: pnpm conformance:r:v2

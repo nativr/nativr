@@ -4,10 +4,27 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 21 December 2026. The source reports semantic profile **0.539.0** and targets
+Linux snapshot of 21 December 2026. The source reports semantic profile **0.540.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.540.0
+
+The [Linux audit](compatibility/gnu-r/linux-audit.json) compares the seven public namespaces with
+the Windows snapshot. Run `LC_ALL=C node scripts/collect-r-surface.mjs --check-linux` with the
+pinned Rscript. The completion inventory preserves Windows obligations and adds nine Linux
+callables. It tracks all 108 dataset objects separately. Only 43 are declared. Verify each loading
+topic, object and redistribution record before claiming completion.
+
+The catalog test loads each topic in a fresh evaluation. All 35 topics yielded the same 43 object
+names as GNU R in batches of four. A single `vapply` over the full catalog hit the default
+evaluation step limit (NRL4001). Preserve the guard and measure that workload separately. The
+[provenance ledger](docs/core-data-provenance.md) flags three missing source reviews.
+
+Grouped loading and index labels now cover the `stackloss` and `state` families. The public catalog
+and namespace audit still need reviewed M0 evidence. Continue with the preview steps below,
+beginning with row names and nested display.
 
 ## Profile 0.539.0 on 21 December 2026
 

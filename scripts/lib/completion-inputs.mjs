@@ -1,3 +1,5 @@
+import { datasetDeclarations } from "./dataset-declarations.mjs";
+import { readReferenceAudit } from "./reference-audit.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { buildCallableDomainInventory } from "./callable-domain-inventory.mjs";
@@ -64,7 +66,11 @@ async function fingerprint(root, inputs) {
 export async function loadCompletion(root) {
   const json = async (name) =>
     JSON.parse(await readFile(path.join(root, "compatibility", name + ".json"), "utf8"));
-  const sources = await readCallableDomainSources(root);
+  const { surface, datasets, syntax, auditDigest } = await readReferenceAudit(root);
+  const declarations = datasetDeclarations(
+    await readFile(path.join(root, "packages/base/src/core-packages.ts"), "utf8"),
+  );
+  const sources = await readCallableDomainSources(root, surface);
   const inventory = buildCallableDomainInventory(sources);
   const scope = await json("completion-scope"),
     corpus = await json("package-corpus"),
@@ -77,6 +83,7 @@ export async function loadCompletion(root) {
     throw new Error("Invalid completion evidence");
   const { candidate, limits } = await fingerprint(root, [
     inventory.sourceDigests,
+    auditDigest,
     scope,
     corpus.packages.map((p) => [p.package, p.partition, p.artifactSha256]),
   ]);
@@ -120,7 +127,7 @@ export async function loadCompletion(root) {
       });
   }
   const tasks = evaluate(
-    requirements({ inventory, corpus, scope, limits, surface: JSON.parse(sources.surface) }),
+    requirements({ inventory, corpus, scope, limits, surface, datasets, syntax, declarations }),
     context,
     records,
     evidence.active,

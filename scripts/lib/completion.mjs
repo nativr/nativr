@@ -20,12 +20,34 @@ export const milestones = [
   "Sign off the candidate",
 ];
 
-export function requirements({ inventory, corpus, surface, scope, limits = new Map() }) {
+export function requirements({
+  inventory,
+  corpus,
+  surface,
+  datasets,
+  syntax,
+  declarations,
+  scope,
+  limits = new Map(),
+}) {
   const tasks = [];
   function add(id, acceptance, needs = [], details = {}) {
     tasks.push({ id, acceptance, needs, ...details });
   }
-  for (const [id, acceptance, needs] of scope.tasks) add(id, acceptance, needs);
+  for (const [id, acceptance, needs] of scope.tasks) {
+    if (id === "M0/reference")
+      add(id, acceptance, needs, {
+        requiredCases: [
+          ...surface.packages.map((x) => "namespace/" + x.name),
+          ...syntax.map((x) => "syntax/" + x.expression),
+        ],
+      });
+    else if (id === "M0/data")
+      add(id, acceptance, needs, { requiredCases: datasets.map((x) => "datasets::" + x.name) });
+    else if (id === "M4/data")
+      add(id, acceptance, [...needs, ...datasets.map((x) => "M5/data/" + x.name)]);
+    else add(id, acceptance, needs);
+  }
   for (const [code, locations] of limits) {
     add(
       "M0/limit/" + code,
@@ -111,6 +133,22 @@ export function requirements({ inventory, corpus, surface, scope, limits = new M
           "Verify " + p.name + "::" + x.name + " value, shape and availability",
           ["M1/tracker"],
         );
+  for (const { name, topic } of datasets)
+    add(
+      "M5/data/" + name,
+      "Verify datasets::" +
+        name +
+        " values, attributes, loading via data(" +
+        topic +
+        ") and redistribution provenance",
+      ["M0/data", "M1/tracker"],
+      {
+        dataset: name,
+        topic,
+        registered: declarations.objects.has(name),
+        topicDeclared: declarations.topics.has(topic),
+      },
+    );
   for (const [i, title] of milestones.entries()) {
     const id = "M" + i;
     const children = tasks.filter((t) => t.id.startsWith(id + "/")).map((t) => t.id);
@@ -148,21 +186,33 @@ export function verifyRun(task, run, context) {
     !task.locations.every((x) => run.cases.includes(x) && run.mapping?.[x]?.length)
   )
     invalid("missing limitation mapping");
+  if (task.requiredCases && !task.requiredCases.every((id) => run.cases.includes(id)))
+    invalid("incomplete reference coverage");
   if (task.hold) invalid("sealed holdout");
   if (
     task.domain ||
+    task.dataset ||
     task.binding ||
     task.id === "M7/oracle" ||
     task.id === "M2/live" ||
     task.id === "M7/math" ||
     task.id === "M0/reference" ||
+    task.id === "M0/data" ||
     task.package ||
     task.id.startsWith("M5/export/")
   ) {
     if (run.oracle !== "4.6.1" || run.platform !== "x86_64-linux-gnu" || !run.glibc?.trim())
       invalid("normative oracle required");
   }
-  if (task.binding || task.domain || task.id.startsWith("M5/export/")) {
+  if (
+    task.dataset &&
+    (!task.topicDeclared ||
+      !run.provenance?.trim() ||
+      run.exception !== undefined ||
+      !run.cases.every((id) => run.probes?.[id] === task.id))
+  )
+    invalid("missing dataset provenance or probes");
+  if (task.dataset || task.binding || task.domain || task.id.startsWith("M5/export/")) {
     if (run.exception !== undefined) {
       if (
         task.domain ||
@@ -282,7 +332,8 @@ export function evaluate(tasks, context, records = [], active = []) {
         ? "Requires separate holdout authorization and corpus revision"
         : (missing[0] ?? t.blocker),
       evidence: run?.report,
-      implementation: t.binding ? (t.registered ? "registered" : "absent") : t.package?.tier,
+      implementation:
+        t.binding || t.dataset ? (t.registered ? "registered" : "absent") : t.package?.tier,
       verification: run
         ? run.exception
           ? "verified exception"

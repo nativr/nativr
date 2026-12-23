@@ -6,6 +6,23 @@ intermediate preview. M4 and M5 cover the domains and inventoried surface, M4/fi
 the clean-room corpus, M7 and M8 cover platforms, and M9 requires independent sign-off and agreement
 across the release candidate. Publishing and future R targets are separate decisions.
 
+## Linux reference and datasets
+
+Run `LC_ALL=C node scripts/collect-r-surface.mjs --check-linux` with GNU R 4.6.1 on x86-64 Linux.
+The collector honors `NATIVR_RSCRIPT`. Use `--linux` to regenerate the
+[delta](../compatibility/gnu-r/linux-audit.json) after investigating drift. It records public
+interface differences, parsed call heads and the object-to-topic catalog exposed by `data()`. The
+Windows snapshot stays intact. The callable inventory uses Linux signatures for shared names and
+retains both platforms' unique exports. Its surface digest covers this combined input. The separate
+name coverage report continues to describe the Windows snapshot.
+
+For M0/reference and M0/data, include every ID in the task's `requiredCases` and record the
+normative oracle details. The data catalog is separate because `getNamespaceExports("datasets")` is
+empty. Each M5/data task shows the declared object and autoload topic. Review redistribution rights
+and record a source reference in `provenance`. Map each recursive case ID to the task ID in
+`probes`. Verify loading, values, attributes and identity before review. Registration alone supplies
+no behavioral credit. M4/data depends on all these checks.
+
 ## Maintaining the backlog
 
 Edit [scope](../compatibility/completion-scope.json) to add a stable task ID, acceptance criterion

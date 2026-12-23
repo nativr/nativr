@@ -11181,5 +11181,11 @@
     "id": "recursive-merge-format-c-width",
     "policy": "exact",
     "code": "f <- formatC(c(-12.345, -0, 0, 1.2, 123.456, NA, NaN, Inf, -Inf), format = \"f\", digits = 2)\ne <- formatC(c(-12.345, 0, 12345), format = \"e\", digits = 3)\nmarked <- formatC(1234567.1234567, format = \"f\", digits = 7, big.mark = \"_\", big.interval = 2, small.mark = \"'\", small.interval = 3)\nzero <- formatC(c(-0, 0, 0.01, 1), format = \"f\", digits = 2, zero.print = \".\")\ntrailing <- formatC(c(1, 1.2, 1.23), format = \"f\", digits = 3, drop0trailing = TRUE)\nc(f, e, marked, zero, trailing, names(formals(formatC)))"
+  },
+  {
+    "id": "recursive-datasets-grouped-stackloss-loading",
+    "policy": "exact",
+    "bindings": ["utils::data", "base::withVisible", "base::new.env", "base::ls"],
+    "code": "local({ e <- new.env(); result <- withVisible(data(stackloss, package = 'datasets', envir = e)); list(result = result, objects = ls(e), frame = e$stackloss, predictors = e$stack.x, response = e$stack.loss) })"
   }
 ]

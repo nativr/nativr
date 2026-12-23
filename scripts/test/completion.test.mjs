@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { loadCompletion } from "../lib/completion-inputs.mjs";
-import { evaluate, projectInventory, hash } from "../lib/completion.mjs";
+import { evaluate, projectInventory, hash, verifyRun } from "../lib/completion.mjs";
 import { STAGES } from "../lib/package-evidence.mjs";
 import { BEHAVIORAL_DIMENSIONS } from "../lib/callable-domain-inventory.mjs";
 
@@ -42,6 +42,49 @@ test("coverage of the actual frozen scope", async () => {
   assert.equal(tasks.filter((t) => /^M7\/[^/]+\//.test(t.id)).length, 9);
   assert.equal(tasks.filter((t) => t.id.startsWith("M5/export/")).length, 210);
   assert.equal(tasks.filter((t) => t.group).length, 10);
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const data = tasks.filter((t) => t.dataset);
+  assert.equal(data.length, 108);
+  assert.ok(data.every((t) => byId.get("M4/data").needs.includes(t.id)));
+  assert.equal(byId.get("M5/data/state.abb").topic, "state");
+  assert.equal(byId.get("M5/data/stack.x").topic, "stackloss");
+  assert.equal(byId.get("M5/data/iris").registered, true);
+  assert.equal(byId.get("M5/data/iris").topicDeclared, true);
+  assert.equal(byId.get("M5/data/iris").state, "Pending");
+  for (const id of ["M0/reference", "M0/data"]) {
+    const target = byId.get(id);
+    assert.equal(target.requiredCases.length, id === "M0/data" ? 108 : 12);
+    assert.throws(
+      () => verifyRun(target, { ...run, id, cases: target.requiredCases.slice(1) }, context),
+      /incomplete reference/,
+    );
+    assert.doesNotThrow(() =>
+      verifyRun(target, { ...run, id, cases: target.requiredCases }, context),
+    );
+  }
+  for (const name of ["grDevices::X11Font", "utils::nsl", "base::shell", "base::[<-"]) {
+    assert.ok(byId.has("M5/" + name + "/identity"));
+  }
+  assert.deepEqual(
+    inventory.callables.find((x) => x.binding === "grDevices::savePlot").reference.formals,
+    ["filename", "type", "device"],
+  );
+});
+test("dataset evidence requires registration, topic, provenance and recursive probes", () => {
+  const id = "M5/data/iris";
+  const row = { ...task, id, dataset: "iris", topicDeclared: true, registered: true };
+  const proof = { ...run, id, provenance: "reviewed source record", probes: { case: id } };
+  assert.doesNotThrow(() => verifyRun(row, proof, context));
+  for (const patch of [
+    { provenance: "" },
+    { probes: { case: "M5/data/iris3" } },
+    { controls: "failed" },
+    { exception: "file" },
+    { platform: "windows" },
+  ])
+    assert.throws(() => verifyRun(row, { ...proof, ...patch }, context));
+  for (const patch of [{ registered: false }, { topicDeclared: false }])
+    assert.throws(() => verifyRun({ ...row, ...patch }, proof, context));
 });
 test("dependencies, cycles, duplicates and unrecognized claims", () => {
   const dependent = { ...task, id: "M4/second", needs: [task.id] };

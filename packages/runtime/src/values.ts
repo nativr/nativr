@@ -527,6 +527,9 @@ export interface BuiltinInvocation {
     path: string,
     libraryPaths?: readonly string[],
   ): string | undefined;
+  packageDatasetMappings(
+    name: string,
+  ): readonly { readonly name: string; readonly resource: string }[];
   packageResourcePaths(name: string, prefix: string): readonly string[] | undefined;
   packageFile(path: string):
     | {

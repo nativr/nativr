@@ -3,17 +3,17 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.539.0",
+  "semanticProfileVersion": "0.540.0",
   "reference": {
-    "version": "R version 4.6.1 (2026-06-24 ucrt)",
-    "platform": "x86_64-w64-mingw32"
+    "version": "R version 4.6.1 (2026-06-24)",
+    "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "9bc5da8a4ac44b34005114f6c44a113110b056b04e755d492a6ceba8c011ec96",
-    "surface": "3a2af094ee0274c49ca7bb2c90ce12a2e179ea986b01ee9c69b2c60e89ef7c8e",
-    "foundation": "7b30c2fcf48b22cad30df4e8f2ee4a92489873f8ad4211bd1c6798636a0f03ee",
-    "oracleV2": "7f5de139ff7da1046dc9e265abb566adcd2a588e57081cc6db9664c9f3f627cd",
+    "capabilities": "497e96349ab7ec232aeee8d60ea38629677e5c06f61a6621215d460727e572a6",
+    "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
+    "foundation": "7948d58798c75805f9692c910a0dab5659e09e1427c7423fa0cc6b7ec4d1a125",
+    "oracleV2": "860f2e7ff9220999297141572cdd3898378753d5e5070a6a268f77e939709cd5",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "c41ef6cabef30a8b3784599e365e29903e5f685394bcaa376ac6a72192c1080a"
   },
@@ -44,17 +44,17 @@
     "Completion is projected from reviewed candidate reports. Adaptation prose alone cannot exclude browser-meaningful behavior."
   ],
   "totals": {
-    "callableBindings": 2667,
-    "referenceCallableBindings": 2525,
-    "referenceCallableNames": 2522,
+    "callableBindings": 2676,
+    "referenceCallableBindings": 2534,
+    "referenceCallableNames": 2531,
     "registeredBindings": 1421,
     "qualifiedOverlaps": 1279,
     "registeredOutsideExportSnapshot": 142,
     "classifiedBindings": 1358,
-    "classificationPendingBindings": 1309,
+    "classificationPendingBindings": 1318,
     "recursiveLinkedBindings": 179,
     "bindingsWithDeclaredMatrixEvidence": 38,
-    "incompleteBindings": 2667,
+    "incompleteBindings": 2676,
     "incompleteDomains": 13
   },
   "domains": [
@@ -27100,6 +27100,42 @@
       ]
     },
     {
+      "binding": "grDevices::X11.options",
+      "reference": {
+        "type": "closure",
+        "formals": ["...", "reset"]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "grDevices::X11Font",
+      "reference": {
+        "type": "closure",
+        "formals": ["font"]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "grDevices::X11Fonts",
+      "reference": {
+        "type": "closure",
+        "formals": ["..."]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
       "binding": "grDevices::adjustcolor",
       "reference": {
         "type": "closure",
@@ -27311,11 +27347,9 @@
           "pointsize",
           "bg",
           "res",
-          "family",
-          "restoreConsole",
+          "...",
           "type",
-          "antialias",
-          "symbolfamily"
+          "antialias"
         ]
       },
       "runtime": null,
@@ -28606,11 +28640,9 @@
           "quality",
           "bg",
           "res",
-          "family",
-          "restoreConsole",
+          "...",
           "type",
-          "antialias",
-          "symbolfamily"
+          "antialias"
         ]
       },
       "runtime": {
@@ -28896,11 +28928,9 @@
           "pointsize",
           "bg",
           "res",
-          "family",
-          "restoreConsole",
+          "...",
           "type",
-          "antialias",
-          "symbolfamily"
+          "antialias"
         ]
       },
       "runtime": {
@@ -28988,6 +29018,78 @@
         "No runtime registration is recorded for this binding; implementation and the complete behavioral matrix remain unfinished.",
         "Option validation and persistence, return visibility, device defaults and layout selection need complete evidence across valid and invalid states."
       ]
+    },
+    {
+      "binding": "grDevices::quartz",
+      "reference": {
+        "type": "closure",
+        "formals": [
+          "title",
+          "width",
+          "height",
+          "pointsize",
+          "family",
+          "antialias",
+          "type",
+          "file",
+          "bg",
+          "canvas",
+          "dpi"
+        ]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "grDevices::quartz.options",
+      "reference": {
+        "type": "closure",
+        "formals": ["...", "reset"]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "grDevices::quartz.save",
+      "reference": {
+        "type": "closure",
+        "formals": ["file", "type", "device", "dpi", "..."]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "grDevices::quartzFont",
+      "reference": {
+        "type": "closure",
+        "formals": ["family"]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "grDevices::quartzFonts",
+      "reference": {
+        "type": "closure",
+        "formals": ["..."]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
     },
     {
       "binding": "grDevices::rainbow",
@@ -29105,7 +29207,7 @@
       "binding": "grDevices::savePlot",
       "reference": {
         "type": "closure",
-        "formals": ["filename", "type", "device", "restoreConsole"]
+        "formals": ["filename", "type", "device"]
       },
       "runtime": null,
       "classification": {
@@ -29247,11 +29349,9 @@
           "compression",
           "bg",
           "res",
-          "family",
-          "restoreConsole",
+          "...",
           "type",
-          "antialias",
-          "symbolfamily"
+          "antialias"
         ]
       },
       "runtime": {
@@ -46401,6 +46501,18 @@
       "reference": {
         "type": "closure",
         "formals": ["query", "package", "lib.loc", "format", "reader", "db"]
+      },
+      "runtime": null,
+      "classification": {
+        "status": "pending"
+      },
+      "completion": "incomplete"
+    },
+    {
+      "binding": "utils::nsl",
+      "reference": {
+        "type": "closure",
+        "formals": ["hostname"]
       },
       "runtime": null,
       "classification": {

@@ -1,3 +1,4 @@
+import { readReferenceAudit } from "./lib/reference-audit.mjs";
 import { execFile, spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -50,9 +51,7 @@ if (bootstrap && !cases.length) throw new Error("Missing base closure cases.");
 const capabilities = JSON.parse(
   await readFile(path.join(root, "docs", "compatibility-manifest.json"), "utf8"),
 );
-const surface = JSON.parse(
-  await readFile(path.join(root, "compatibility/gnu-r/surface.json"), "utf8"),
-);
+const { surface } = await readReferenceAudit(root);
 collectOracleV2BindingEvidence(cases, capabilities, surface);
 const caseIds = new Set();
 const evidenceBindings = new Set(
