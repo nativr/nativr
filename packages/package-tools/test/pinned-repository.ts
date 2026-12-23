@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { installPackagesFromRepository } from "../src/index.js";
@@ -52,7 +52,10 @@ export async function pinnedArchive(filename: string) {
   }
   if (downloaded) {
     await mkdir(cache, { recursive: true });
-    await writeFile(file, bytes);
+    // Test files share this cache and run in parallel, so never expose a partial archive.
+    const partial = new URL(`${filename}.${randomUUID()}.partial`, cache);
+    await writeFile(partial, bytes);
+    await rename(partial, file);
   }
   return bytes;
 }

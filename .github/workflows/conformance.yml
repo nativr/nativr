@@ -30,6 +30,11 @@ permissions:
 
 jobs:
   oracle:
+    name: oracle (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [flat, recursive, packages]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -48,11 +53,16 @@ jobs:
       - run: node scripts/build-elementary-wasm.mjs --fetch
       - run: pnpm build
       - name: Verify Linux exports, syntax and isolated dataset loading
+        if: matrix.suite == 'flat'
         run: LC_ALL=C node scripts/collect-r-surface.mjs --capture-linux
       - run: pnpm conformance
+        if: matrix.suite == 'flat'
       - run: pnpm conformance:r
+        if: matrix.suite == 'flat'
       - run: pnpm conformance:r:v2
+        if: matrix.suite == 'recursive'
       - name: Verify native package-oracle capture against GNU R 4.6.1
+        if: matrix.suite == 'packages'
         run: >-
           pnpm exec vitest run packages/package-tools/test/package-oracle.test.ts
           packages/package-tools/test/condition-observer.test.ts
@@ -66,6 +76,7 @@ jobs:
           LC_CTYPE: C
           LANG: C
       - name: Run pinned unchanged-package development and regression corpus
+        if: matrix.suite == 'packages'
         run: >-
           pnpm exec vitest run packages/package-tools/test/external-package.test.ts
           packages/package-tools/test/abind-p5.test.ts packages/package-tools/test/abind-p6.test.ts
@@ -76,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
-          name: conformance-assets
+          name: conformance-assets-${{ matrix.suite }}
           path: |
             conformance/cases/
             packages/parser/assets/manifest.json

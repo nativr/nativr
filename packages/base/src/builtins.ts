@@ -55924,6 +55924,14 @@ function replaceMatchedText(
   return output.join("");
 }
 
+function codePointCount(text: string, start: number, end: number): number {
+  let count = 0;
+  for (let index = start; index < end; count += 1) {
+    index += (text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
+  }
+  return count;
+}
+
 function browserMatchSpans(
   invocation: BuiltinInvocation,
   pattern: string,
@@ -55966,7 +55974,17 @@ function browserMatchSpans(
     }
   }
   const selectedMatches = global ? matches : matches.slice(0, 1);
+  // Matches are ordered, so count only the text between them. Recounting each prefix is quadratic.
+  let countedIndex = 0;
+  let countedPoints = 0;
   return selectedMatches.map((minimalMatch, matchIndex) => {
+    countedPoints += codePointCount(text, countedIndex, minimalMatch.index);
+    countedIndex = minimalMatch.index;
+    // Lookaround captures may start before or after the match.
+    const pointsBefore = (index: number): number =>
+      index >= countedIndex
+        ? countedPoints + codePointCount(text, countedIndex, index)
+        : countedPoints - codePointCount(text, index, countedIndex);
     const boundary = matches[matchIndex + 1]?.index ?? text.length;
     const match = refinePosixLazy
       ? refinePosixLazyMatch(pattern, text, minimalMatch, boundary, ignoreCase, includeCaptures)
@@ -55979,16 +55997,15 @@ function browserMatchSpans(
       }
     ).indices;
     return {
-      start: Array.from(text.slice(0, minimalMatch.index)).length + 1,
-      length: Array.from(matched).length,
+      start: countedPoints + 1,
+      length: codePointCount(matched, 0, matched.length),
       captures: includeCaptures
         ? Array.from({ length: Math.max(0, match.length - 1) }, (_, capture) => {
             const bounds = indices?.[capture + 1];
             if (bounds === undefined) return { start: 0, length: 0, captures: [] };
             return {
-              start: Array.from(text.slice(0, bounds[0] + matchOffset)).length + 1,
-              length: Array.from(text.slice(bounds[0] + matchOffset, bounds[1] + matchOffset))
-                .length,
+              start: pointsBefore(bounds[0] + matchOffset) + 1,
+              length: codePointCount(text, bounds[0] + matchOffset, bounds[1] + matchOffset),
             };
           })
         : [],

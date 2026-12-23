@@ -64,3 +64,19 @@ it("reports native-observed ASCII index metadata and omits it for Unicode input"
   ]);
   expect(await r.eval('names(attributes(gregexpr("a",NA_character_)[[1]]))')).toBe("match.length");
 });
+
+it("counts match and capture positions in characters beyond the basic plane", async () => {
+  const x = "\u{1F600}a\u{1F600}b";
+  const starts = async (call: string, attribute?: string) => {
+    const value = `gregexpr(${call})[[1]]`;
+    return r.eval(`as.integer(${attribute ? `attr(${value},"${attribute}")` : value})`);
+  };
+  expect(await starts(`"[ab]","${x}",perl=TRUE`)).toEqual([2, 4]);
+  expect(await starts(`"\u{1F600}","${x}",fixed=TRUE`)).toEqual([1, 3]);
+  expect(await starts(`"\u{1F600}","${x}",fixed=TRUE`, "match.length")).toEqual([1, 1]);
+  // Lookaround captures lie before and after the match.
+  expect(await starts(`"(?<=(.))[ab]","${x}",perl=TRUE`, "capture.start")).toEqual([1, 3]);
+  expect(await starts(`"(?<=(.))[ab]","${x}",perl=TRUE`, "capture.length")).toEqual([1, 1]);
+  expect(await starts(`"[ab](?=(.))","${x}\u{1F600}",perl=TRUE`, "capture.start")).toEqual([3, 5]);
+  expect(await r.eval(`nchar(strsplit("${x},\u{1F600}",",")[[1]])`)).toEqual([4, 1]);
+});

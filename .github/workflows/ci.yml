@@ -25,8 +25,24 @@ jobs:
       - run: node scripts/build-elementary-wasm.mjs --fetch
       # Keep this gate identical to local development, including inventories and evidence tooling.
       - run: pnpm check
-      - run: pnpm test:coverage
       - run: pnpm pack:smoke -- --skip-build
+
+  # Instrumented run with the coverage thresholds, alongside the plain run in `full`.
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/build-elementary-wasm.mjs --fetch
+      - run: pnpm build
+      - run: pnpm test:coverage
 
   cross-platform:
     strategy:
