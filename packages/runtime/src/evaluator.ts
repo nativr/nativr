@@ -180,6 +180,7 @@ import type {
   RDataViewEvent,
   REnvironment,
   RFormula,
+  OperatorContext,
   RGraphicsEvent,
   RLanguage,
   RList,
@@ -1717,93 +1718,23 @@ export class Evaluator {
             });
           }
           const target = await this.#force(binding, context);
-          let updated: RValue;
-          if (node.target.operator === "@") {
-            const member = node.target.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The @ operator requires a slot name.");
-            }
-            updated = replaceS4Slot(
-              target,
-              staticName(member, "slot"),
-              replacement,
-              context,
-              this.#builtinState,
-            );
-          } else if (node.target.operator === "$") {
-            const member = node.target.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The $ operator requires a member name.");
-            }
-            const memberName = staticName(member, "member");
-            updated = await this.#replaceMemberValue(
-              target,
-              memberName,
-              replacement,
-              environment,
-              context,
-              node.value,
-            );
-          } else {
-            if (objectClasses(target) !== undefined) {
-              const replacementArguments: ClosureCallFrame["arguments"] = [
-                {
-                  promise: createForcedPromise(target, environment, {
-                    kind: "Identifier",
-                    name: "*tmp*",
-                    span: node.target.target.span,
-                  }),
-                  span: node.target.target.span,
-                },
-                ...this.#prepareArguments(node.target.arguments, environment),
-                {
-                  name: "value",
-                  promise: createForcedPromise(replacement, environment, node.value),
-                  span: node.value.span,
-                },
-              ];
-              const dispatched = await this.#invokeS3MethodIfPresentResult(
-                `${node.target.operator}<-`,
-                this.#baseEnvironment,
-                runtimeClassNames(target),
-                0,
-                replacementArguments,
-                context,
-                false,
-                undefined,
-                environment,
-              );
-              if (dispatched !== undefined) {
-                await this.#assignBinding(targetEnvironment, name, dispatched.value, context);
-                return { value: replacement, visible: false };
-              }
-            }
-            const operation = await this.#prepareSubsetOperation(
-              target,
-              node.target,
-              environment,
-              context,
-              true,
-            );
-            updated = await this.#applyPreparedSubsetReplacement(
-              operation,
-              replacement,
-              environment,
-              context,
-              node.value,
-              node.operator !== "<<-" &&
-                node.operator !== "->>" &&
-                this.#ownsMutableVector(target, targetEnvironment, name),
-            );
-            if (target.type === "environment") return { value: replacement, visible: false };
-          }
-          await this.#assignBinding(
-            targetEnvironment,
-            name,
-            updated,
+          const local = node.operator !== "<<-" && node.operator !== "->>";
+          const updated = await this.#replaceSubsetValue(
+            target,
+            node.target,
+            replacement,
+            environment,
             context,
-            node.operator !== "<<-" && node.operator !== "->>",
+            node.value,
+            () => local && this.#ownsMutableVector(target, targetEnvironment, name),
           );
+          if (
+            target.type === "environment" &&
+            updated === target &&
+            (node.target.operator === "[" || node.target.operator === "[[")
+          )
+            return { value: replacement, visible: false };
+          await this.#assignBinding(targetEnvironment, name, updated, context, local);
           return { value: replacement, visible: false };
         }
         case "CallExpression": {
@@ -1896,157 +1827,13 @@ export class Evaluator {
             context,
           );
         }
-        case "SubsetExpression": {
-          const target = await this.#evaluateValue(node.target, environment, context);
-          if (node.operator === "@") {
-            const member = node.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The @ operator requires a slot name.", {
-                span: node.span,
-              });
-            }
-            return {
-              value: extractS4Slot(target, staticName(member, "slot"), context),
-              visible: true,
-            };
-          }
-          if (node.operator === "$") {
-            const member = node.arguments[0]?.value;
-            if (member === undefined) {
-              throw new REvaluationError("NRE2206", "The $ operator requires a member name.", {
-                span: node.span,
-              });
-            }
-            if (member.kind !== "Identifier" && member.kind !== "StringLiteral") {
-              throw new RTypeMismatchError("NRT3305", "The $ member name must be an identifier.");
-            }
-            const name = member.kind === "Identifier" ? member.name : member.value;
-            if (isVector(target) && target.s4 === true) {
-              const binding = this.#baseEnvironment.bindings.get("$");
-              if (binding !== undefined) {
-                const callable = await this.#force(binding, context);
-                if (isCallableValue(callable)) {
-                  return this.#invokeCallableResult(
-                    callable,
-                    [
-                      {
-                        promise: createForcedPromise(target, environment, node.target),
-                        span: node.target.span,
-                      },
-                      {
-                        promise: createForcedPromise(characterVector([name]), environment, member),
-                        span: member.span,
-                      },
-                    ],
-                    context,
-                    undefined,
-                    environment,
-                  );
-                }
-              }
-            }
-            if (objectClasses(target) !== undefined) {
-              const dispatched = await this.#invokeS3MethodIfPresentResult(
-                "$",
-                this.#baseEnvironment,
-                runtimeClassNames(target),
-                0,
-                [
-                  {
-                    promise: createForcedPromise(target, environment, node.target),
-                    span: node.target.span,
-                  },
-                  {
-                    promise: createForcedPromise(characterVector([name]), environment),
-                    span: member.span,
-                  },
-                ],
-                context,
-                false,
-                undefined,
-                environment,
-              );
-              if (dispatched !== undefined) return dispatched;
-            }
-            if (target.type === "environment") {
-              const binding = target.bindings.get(name);
-              return {
-                value: binding === undefined ? R_NULL : await this.#force(binding, context),
-                visible: true,
-              };
-            }
-            if (target.type === "null") return { value: R_NULL, visible: true };
-            if (target.type === "language") {
-              return { value: extractLanguageMember(target, name, context), visible: true };
-            }
-            if (target.type === "expression") {
-              return { value: extractExpressionMember(target, name, context), visible: true };
-            }
-            return {
-              value: extractListMember(target, name, context),
-              visible: true,
-            };
-          }
-          if (isVector(target) && target.s4 === true) {
-            const binding = lookupBinding(this.#baseEnvironment, node.operator);
-            if (binding !== undefined) {
-              const callable = await this.#force(binding, context);
-              if (isCallableValue(callable)) {
-                return this.#invokeCallableResult(
-                  callable,
-                  [
-                    {
-                      promise: createForcedPromise(target, environment, node.target),
-                      span: node.target.span,
-                    },
-                    ...this.#prepareArguments(node.arguments, environment),
-                  ],
-                  context,
-                  undefined,
-                  environment,
-                );
-              }
-            }
-          }
-          if (objectClasses(target) !== undefined) {
-            const dispatched = await this.#invokeS3MethodIfPresentResult(
-              node.operator,
-              this.#baseEnvironment,
-              runtimeClassNames(target),
-              0,
-              [
-                {
-                  promise: createForcedPromise(target, environment, node.target),
-                  span: node.target.span,
-                },
-                ...this.#prepareArguments(node.arguments, environment),
-              ],
-              context,
-              true,
-              undefined,
-              environment,
-            );
-            if (dispatched !== undefined) return dispatched;
-          }
-          if (
-            target.type !== "null" &&
-            target.type !== "environment" &&
-            target.type !== "language" &&
-            target.type !== "formula" &&
-            target.type !== "expression" &&
-            !isVector(target) &&
-            target.type !== "pairlist"
-          )
-            throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
-          const operation = await this.#prepareSubsetOperation(
-            target,
+        case "SubsetExpression":
+          return await this.#evaluateSubsetValue(
+            await this.#evaluateValue(node.target, environment, context),
             node,
             environment,
             context,
-            false,
           );
-          return { value: await this.#extractPreparedSubset(operation, context), visible: true };
-        }
         case "NamespaceExpression": {
           const namespace = staticName(node.namespace, "namespace");
           const member = staticName(node.member, "namespace member");
@@ -2273,6 +2060,224 @@ export class Evaluator {
       : this.#evaluateValue(node, environment, context);
   }
 
+  /** Extract from an evaluated target, dispatching on its class before the internal default. */
+  async #evaluateSubsetValue(
+    target: RValue,
+    node: SubsetExpressionNode,
+    environment: REnvironment,
+    context: EvaluationContext,
+  ): Promise<EvaluationResult> {
+    if (node.operator === "@") {
+      const member = node.arguments[0]?.value;
+      if (member === undefined) {
+        throw new REvaluationError("NRE2206", "The @ operator requires a slot name.", {
+          span: node.span,
+        });
+      }
+      return {
+        value: extractS4Slot(target, staticName(member, "slot"), context),
+        visible: true,
+      };
+    }
+    if (node.operator === "$") {
+      const member = node.arguments[0]?.value;
+      if (member === undefined) {
+        throw new REvaluationError("NRE2206", "The $ operator requires a member name.", {
+          span: node.span,
+        });
+      }
+      if (member.kind !== "Identifier" && member.kind !== "StringLiteral") {
+        throw new RTypeMismatchError("NRT3305", "The $ member name must be an identifier.");
+      }
+      const name = member.kind === "Identifier" ? member.name : member.value;
+      if (isVector(target) && target.s4 === true) {
+        const binding = this.#baseEnvironment.bindings.get("$");
+        if (binding !== undefined) {
+          const callable = await this.#force(binding, context);
+          if (isCallableValue(callable)) {
+            return this.#invokeCallableResult(
+              callable,
+              [
+                {
+                  promise: createForcedPromise(target, environment, node.target),
+                  span: node.target.span,
+                },
+                {
+                  promise: createForcedPromise(characterVector([name]), environment, member),
+                  span: member.span,
+                },
+              ],
+              context,
+              undefined,
+              environment,
+            );
+          }
+        }
+      }
+      if (objectClasses(target) !== undefined) {
+        const dispatched = await this.#invokeS3MethodIfPresentResult(
+          "$",
+          this.#baseEnvironment,
+          runtimeClassNames(target),
+          0,
+          [
+            {
+              promise: createForcedPromise(target, environment, node.target),
+              span: node.target.span,
+            },
+            {
+              promise: createForcedPromise(characterVector([name]), environment),
+              span: member.span,
+            },
+          ],
+          context,
+          false,
+          undefined,
+          environment,
+        );
+        if (dispatched !== undefined) return dispatched;
+      }
+      if (target.type === "environment") {
+        const binding = target.bindings.get(name);
+        return {
+          value: binding === undefined ? R_NULL : await this.#force(binding, context),
+          visible: true,
+        };
+      }
+      if (target.type === "null") return { value: R_NULL, visible: true };
+      if (target.type === "language") {
+        return { value: extractLanguageMember(target, name, context), visible: true };
+      }
+      if (target.type === "expression") {
+        return { value: extractExpressionMember(target, name, context), visible: true };
+      }
+      return {
+        value: extractListMember(target, name, context),
+        visible: true,
+      };
+    }
+    if (isVector(target) && target.s4 === true) {
+      const binding = lookupBinding(this.#baseEnvironment, node.operator);
+      if (binding !== undefined) {
+        const callable = await this.#force(binding, context);
+        if (isCallableValue(callable)) {
+          return this.#invokeCallableResult(
+            callable,
+            [
+              {
+                promise: createForcedPromise(target, environment, node.target),
+                span: node.target.span,
+              },
+              ...this.#prepareArguments(node.arguments, environment),
+            ],
+            context,
+            undefined,
+            environment,
+          );
+        }
+      }
+    }
+    if (objectClasses(target) !== undefined) {
+      const dispatched = await this.#invokeS3MethodIfPresentResult(
+        node.operator,
+        this.#baseEnvironment,
+        runtimeClassNames(target),
+        0,
+        [
+          {
+            promise: createForcedPromise(target, environment, node.target),
+            span: node.target.span,
+          },
+          ...this.#prepareArguments(node.arguments, environment),
+        ],
+        context,
+        true,
+        undefined,
+        environment,
+      );
+      if (dispatched !== undefined) return dispatched;
+    }
+    if (
+      target.type !== "null" &&
+      target.type !== "environment" &&
+      target.type !== "language" &&
+      target.type !== "formula" &&
+      target.type !== "expression" &&
+      !isVector(target) &&
+      target.type !== "pairlist"
+    )
+      throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
+    const operation = await this.#prepareSubsetOperation(target, node, environment, context, false);
+    return { value: await this.#extractPreparedSubset(operation, context), visible: true };
+  }
+
+  /**
+   * Replace part of an evaluated target. Every assignment level goes through here, so a class
+   * method applies equally to a variable and to an object reached through a nested target.
+   */
+  async #replaceSubsetValue(
+    target: RValue,
+    node: SubsetExpressionNode,
+    replacement: RValue,
+    environment: REnvironment,
+    context: EvaluationContext,
+    sourceExpression?: AstNode,
+    // Asked after the subscripts run, since evaluating one can alias the target.
+    ownsTarget?: () => boolean,
+  ): Promise<RValue> {
+    if ((node.operator === "[" || node.operator === "[[") && objectClasses(target) !== undefined) {
+      const span = node.target.span;
+      const arguments_: ClosureCallFrame["arguments"] = [
+        {
+          promise: createForcedPromise(target, environment, {
+            kind: "Identifier",
+            name: "*tmp*",
+            span,
+          }),
+          span,
+        },
+        ...this.#prepareArguments(node.arguments, environment),
+        {
+          name: "value",
+          promise: createForcedPromise(
+            replacement,
+            environment,
+            sourceExpression ?? embeddedValueAst(replacement, () => context.checkpoint()),
+          ),
+          span: sourceExpression?.span ?? node.span,
+        },
+      ];
+      if (isVector(target) && target.s4 === true) {
+        // The primitive owns formal method selection and falls back to S3 and default storage.
+        const binding = this.#baseEnvironment.bindings.get(`${node.operator}<-`);
+        const callable = binding === undefined ? undefined : await this.#force(binding, context);
+        if (callable !== undefined && isCallableValue(callable))
+          return this.#invokeCallable(callable, arguments_, context, undefined, environment);
+      }
+      const dispatched = await this.#invokeS3MethodIfPresentResult(
+        `${node.operator}<-`,
+        this.#baseEnvironment,
+        runtimeClassNames(target),
+        0,
+        arguments_,
+        context,
+        false,
+        undefined,
+        environment,
+      );
+      if (dispatched !== undefined) return dispatched.value;
+    }
+    const operation = await this.#prepareSubsetOperation(target, node, environment, context, true);
+    return this.#applyPreparedSubsetReplacement(
+      operation,
+      replacement,
+      environment,
+      context,
+      sourceExpression,
+      ownsTarget?.(),
+    );
+  }
+
   async #evaluateNestedSubsetReplacement(
     target: SubsetExpressionNode,
     replacementNode: AstNode,
@@ -2311,40 +2316,22 @@ export class Evaluator {
     }
     const replacement =
       earlyReplacement ?? (await this.#evaluateValue(replacementNode, environment, context));
-    const operations: PreparedSubsetOperation[] = [];
-    for (let offset = 0; offset < path.length; offset += 1) {
-      const operation = await this.#prepareSubsetOperation(
-        current,
-        path[offset] as SubsetExpressionNode,
-        environment,
-        context,
-        offset === path.length - 1,
-      );
-      operations.push(operation);
-      if (offset < path.length - 1) {
-        current = await this.#extractPreparedSubset(operation, context);
-      }
+    const last = path.length - 1;
+    const targets: RValue[] = [current];
+    for (const node of path.slice(0, last)) {
+      current = (await this.#evaluateSubsetValue(current, node, environment, context)).value;
+      targets.push(current);
     }
     let updated = replacement;
-    for (let offset = operations.length - 1; offset >= 0; offset -= 1) {
-      const operation =
-        offset < operations.length - 1
-          ? await this.#prepareSubsetOperation(
-              (operations[offset] as PreparedSubsetOperation).target,
-              path[offset] as SubsetExpressionNode,
-              environment,
-              context,
-              true,
-            )
-          : (operations[offset] as PreparedSubsetOperation);
-      updated = await this.#applyPreparedSubsetReplacement(
-        operation,
+    for (let offset = last; offset >= 0; offset -= 1)
+      updated = await this.#replaceSubsetValue(
+        targets[offset] as RValue,
+        path[offset] as SubsetExpressionNode,
         updated,
         environment,
         context,
-        offset === operations.length - 1 ? replacementNode : undefined,
+        offset === last ? replacementNode : undefined,
       );
-    }
     if (root.kind === "Identifier") {
       await this.#assignBinding(targetEnvironment as REnvironment, root.name, updated, context);
     } else {
@@ -2445,7 +2432,13 @@ export class Evaluator {
     } else if (indices.length > 1) {
       throw new REvaluationError(
         "NRE2204",
-        single ? "incorrect number of subscripts" : "incorrect number of dimensions",
+        replacement
+          ? single
+            ? "[[ ]] improper number of subscripts"
+            : "incorrect number of subscripts on matrix"
+          : single
+            ? "incorrect number of subscripts"
+            : "incorrect number of dimensions",
       );
     }
     const index = indices[0];
@@ -2511,14 +2504,9 @@ export class Evaluator {
         : extractExpressionElement(operation.target, operation.index, context, operation.exact);
     }
     if (operation.target.type === "language" || operation.target.type === "formula") {
-      const language = formulaAsLanguage(operation.target);
-      if (operation.operator !== "[") {
-        return extractLanguageElement(language, operation.index, context, operation.exact);
-      }
-      const rebuilt = subsetLanguage(language, operation.index, context);
-      return operation.target.type === "formula" && rebuilt.type === "language"
-        ? restoreFormulaAfterLanguageReplacement(operation.target, rebuilt)
-        : rebuilt;
+      return operation.operator === "["
+        ? extractLanguageValue(operation.target, "[", operation.index, context)
+        : extractLanguageValue(operation.target, "[[", operation.index, context, operation.exact);
     }
     if (!isVector(operation.target) && operation.target.type !== "pairlist") {
       throw new RTypeMismatchError(
@@ -2711,31 +2699,18 @@ export class Evaluator {
         : replaceExpressionElement(operation.target, operation.index, replacement, context);
     }
     if (operation.target.type === "language" || operation.target.type === "formula") {
-      const language = formulaAsLanguage(operation.target);
-      if (
-        operation.operator === "[[" &&
-        replacement.type === "null" &&
-        isFirstLanguageEntry(operation.index)
-      ) {
-        return languageTailPairlist(
-          operation.target,
-          replaceVectorElement(languageEntries(language), operation.index, replacement, context),
-        );
-      }
-      const rebuilt =
-        operation.operator === "["
-          ? replaceLanguageSubset(language, operation.index, replacement, context)
-          : replaceLanguageElement(language, operation.index, replacement, context);
-      return operation.target.type === "formula" && rebuilt.type === "language"
-        ? restoreFormulaAfterLanguageReplacement(operation.target, rebuilt)
-        : rebuilt;
+      return replaceLanguageValue(
+        operation.target,
+        operation.operator,
+        operation.index,
+        replacement,
+        context,
+      );
     }
     if (!isVector(operation.target) && operation.target.type !== "pairlist") {
-      throw new RTypeMismatchError(
-        "NRT3306",
-        "Nested replacement requires an atomic vector, list, or pairlist.",
-        { details: { type: operation.target.type } },
-      );
+      throw new RTypeMismatchError("NRT3306", notSubsettableMessage(operation.target), {
+        details: { type: operation.target.type },
+      });
     }
     return operation.operator === "["
       ? replaceVectorSubset(operation.target, operation.index, replacement, context, mutateOwned)
@@ -2902,17 +2877,10 @@ export class Evaluator {
     } else {
       current = await this.#evaluateValue(root, environment, context);
     }
-    const operations: PreparedSubsetOperation[] = [];
+    const targets: RValue[] = [];
     for (const node of path) {
-      const operation = await this.#prepareSubsetOperation(
-        current,
-        node,
-        environment,
-        context,
-        false,
-      );
-      operations.push(operation);
-      current = await this.#extractPreparedSubset(operation, context);
+      targets.push(current);
+      current = (await this.#evaluateSubsetValue(current, node, environment, context)).value;
     }
     let updated = await this.#invokeReplacementFunction(
       target,
@@ -2924,21 +2892,14 @@ export class Evaluator {
       span,
       sourceExpression,
     );
-    for (let offset = operations.length - 1; offset >= 0; offset -= 1) {
-      const operation = await this.#prepareSubsetOperation(
-        (operations[offset] as PreparedSubsetOperation).target,
+    for (let offset = path.length - 1; offset >= 0; offset -= 1)
+      updated = await this.#replaceSubsetValue(
+        targets[offset] as RValue,
         path[offset] as SubsetExpressionNode,
-        environment,
-        context,
-        true,
-      );
-      updated = await this.#applyPreparedSubsetReplacement(
-        operation,
         updated,
         environment,
         context,
       );
-    }
     if (root.kind === "Identifier") {
       await this.#assignBinding(targetEnvironment as REnvironment, root.name, updated, context);
     } else {
@@ -8594,6 +8555,54 @@ function lazyEmbeddedValue(value: RValue): AstNode {
       return display.kind === "ConstantExpression" ? display.display : display;
     },
   };
+}
+
+/** Apply `[` or `[[` to a call or formula; a formula selection keeps its formula shape. */
+export function extractLanguageValue(
+  target: RLanguage | RFormula,
+  operator: "[" | "[[",
+  index: RValue | undefined,
+  context: OperatorContext,
+  exact: boolean | null = true,
+): RValue {
+  const language = formulaAsLanguage(target);
+  if (operator === "[[") {
+    if (index === undefined) throw new REvaluationError("NRE2204", "missing subscript");
+    return extractLanguageElement(language, index, context, exact);
+  }
+  return restoreLanguageShape(target, subsetLanguage(language, index, context));
+}
+
+/** Apply `[<-` or `[[<-` to a call or formula, shared by assignment syntax and direct calls. */
+export function replaceLanguageValue(
+  target: RLanguage | RFormula,
+  operator: "[" | "[[",
+  index: RValue | undefined,
+  replacement: RValue,
+  context: OperatorContext,
+): RValue {
+  const language = formulaAsLanguage(target);
+  if (operator === "[")
+    return restoreLanguageShape(
+      target,
+      replaceLanguageSubset(language, index, replacement, context),
+    );
+  if (index === undefined) throw new REvaluationError("NRE2204", "missing subscript");
+  if (replacement.type === "null" && isFirstLanguageEntry(index))
+    return languageTailPairlist(
+      target,
+      replaceVectorElement(languageEntries(language), index, replacement, context),
+    );
+  return restoreLanguageShape(
+    target,
+    replaceLanguageElement(language, index, replacement, context),
+  );
+}
+
+function restoreLanguageShape(original: RLanguage | RFormula, rebuilt: RValue): RValue {
+  return original.type === "formula" && rebuilt.type === "language"
+    ? restoreFormulaAfterLanguageReplacement(original, rebuilt)
+    : rebuilt;
 }
 
 function isFirstLanguageEntry(index: RValue | undefined): boolean {

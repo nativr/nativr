@@ -55,6 +55,7 @@ import {
   estimateRObjectSize,
   expressionValue,
   extractExpressionElement,
+  extractLanguageValue,
   extractListMember,
   extractVectorElement,
   factorLabelAt,
@@ -110,12 +111,14 @@ import {
   removeBinding,
   extractArrayCell,
   isCoordinateMatrixSubscript,
+  notSubsettableMessage,
   matchSubscripts,
   subsetCoordinateMatrix,
   replaceCoordinateMatrix,
   replaceDimensions,
   replaceExpressionElement,
   replaceExpressionSubset,
+  replaceLanguageValue,
   replaceLanguageNames,
   replaceListMember,
   replaceVectorElement,
@@ -31112,7 +31115,12 @@ async function builtinInternalSubset(
   const drop = single || dropValue === undefined || logicalFlag(dropValue, true, "drop");
   const exact = exactValue === undefined || logicalFlag(exactValue, true, "exact");
 
-  if (callName !== undefined && isVector(target) && target.s4 === true) {
+  if (
+    callName !== undefined &&
+    isVector(target) &&
+    target.s4 === true &&
+    !resumesS4Primitive(call, target, invocation)
+  ) {
     const arguments_: { name: string; value: RValue }[] = [{ name: "x", value: target }];
     for (const [index, value] of indices.entries()) {
       if (value === undefined) continue;
@@ -31131,7 +31139,8 @@ async function builtinInternalSubset(
   }
 
   if (target.type === "environment") {
-    if (!single || indices.length !== 1 || indices[0] === undefined) {
+    if (!single) throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
+    if (indices.length !== 1 || indices[0] === undefined) {
       throw new RTypeMismatchError("NRT3306", `${call}() environment extraction needs one name.`);
     }
     const index = indices[0];
@@ -31163,12 +31172,16 @@ async function builtinInternalSubset(
       throw new REvaluationError("NRE2204", `${call}() requires one non-missing subscript.`);
     return extractExpressionElement(target, indices[0], invocation.context, exact);
   }
-  if (!isVector(target) && target.type !== "pairlist") {
-    throw new RTypeMismatchError(
-      "NRT3306",
-      `${call}() requires a vector, list, pairlist, or environment.`,
-    );
+  if (target.type === "language" || target.type === "formula") {
+    if (indices.length > 1)
+      throw new REvaluationError(
+        "NRE2204",
+        single ? "incorrect number of subscripts" : "incorrect number of dimensions",
+      );
+    return extractLanguageValue(target, single ? "[[" : "[", indices[0], invocation.context, exact);
   }
+  if (!isVector(target) && target.type !== "pairlist")
+    throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
 
   if (single && indices.length > 1 && !isDataFrame(target))
     return extractArrayCell(target, indices, invocation.context);
@@ -98738,34 +98751,70 @@ async function builtinSubsetReplacementCall(
   if (!replacementArgument || replacementArgument.promise.missing)
     throw new REvaluationError("NRE2103", `Argument 'value' is missing in ${call}().`);
   const input = await invocation.force(inputArgument.promise);
-  const forcedArguments: { readonly name?: string; readonly value: RValue }[] = [
+  // Formal methods select on i and j by position, so an omitted i must not shift j.
+  const signature: { readonly name?: string; readonly value: RValue }[] = [
     { name: "x", value: input },
   ];
   const values = new Map<BuiltinCallArgument, RValue>();
-  for (const arg of dots) {
+  for (const [position, arg] of dots.entries()) {
     if (isMissingSubscriptArgument(arg.promise, invocation.currentEnvironment())) continue;
     const value = await invocation.force(arg.promise);
     values.set(arg, value);
-    forcedArguments.push(arg.name === undefined ? { value } : { name: arg.name, value });
+    const name = arg.name ?? ["i", "j"][position];
+    signature.push(name === undefined ? { value } : { name, value });
   }
   const replacement = await invocation.force(replacementArgument.promise);
-  forcedArguments.push({ name: "value", value: replacement });
-  const s4 = await dispatchRegisteredS4GenericIfPresent(call, forcedArguments, invocation);
+  signature.push({ name: "value", value: replacement });
+  const s4 = resumesS4Primitive(call, input, invocation)
+    ? undefined
+    : await dispatchRegisteredS4GenericIfPresent(call, signature, invocation, [
+        inputArgument,
+        ...dots,
+        { ...replacementArgument, name: "value" },
+      ]);
   if (s4 !== undefined) return s4;
   const s3 = await invocation.dispatchS3IfPresent(call, input, invocation.arguments, false);
   if (s3 !== undefined) return s3;
+  // Slots are not elements. Only a class with a list data part has any to replace.
+  if (
+    input.type === "list" &&
+    input.s4 === true &&
+    !methodsDispatchClasses(input, invocation).includes("list")
+  )
+    throw new RTypeMismatchError(
+      "NRT3306",
+      single
+        ? `[[<- defined for objects of type "S4" only for subclasses of environment`
+        : "object of type 'S4' is not subsettable",
+    );
   const matched = matchSubscripts(dots, single, true, isDataFrame(input), () =>
     invocation.context.checkpoint(),
   );
   for (const message of matched.warnings) invocation.context.warn({ code: "NRW3305", message });
   if (matched.error !== undefined) throw matched.error;
   const indices = matched.indices.map((arg) => values.get(arg));
+  if (input.type === "language" || input.type === "formula") {
+    if (indices.length > 1)
+      throw new REvaluationError(
+        "NRE2204",
+        single ? "[[ ]] improper number of subscripts" : "incorrect number of subscripts on matrix",
+      );
+    return replaceLanguageValue(
+      input,
+      single ? "[[" : "[",
+      indices[0],
+      replacement,
+      invocation.context,
+    );
+  }
   if (!single) {
     if (indices.length > 1) {
       if (!isVector(input) && input.type !== "pairlist") {
         throw new RTypeMismatchError(
           "NRT3306",
-          "[<-() requires a vector-like array or data frame.",
+          input.type === "null" || input.type === "expression"
+            ? "incorrect number of subscripts on matrix"
+            : notSubsettableMessage(input),
         );
       }
       return replaceDimensions(input, indices, replacement, invocation.context);
@@ -98787,10 +98836,7 @@ async function builtinSubsetReplacementCall(
       return replaceExpressionSubset(input, index, replacement, invocation.context);
     }
     if (!isVector(input) && input.type !== "pairlist") {
-      throw new RTypeMismatchError(
-        "NRT3306",
-        "[<-() requires an atomic vector, list, or pairlist.",
-      );
+      throw new RTypeMismatchError("NRT3306", notSubsettableMessage(input));
     }
     return replaceVectorSubset(input, index, replacement, invocation.context);
   }
@@ -98824,18 +98870,6 @@ async function builtinSubsetReplacementCall(
       ? R_NULL
       : replaceVectorElement(listValue([]), indices[0] as RValue, replacement, invocation.context);
   }
-  if (input.type === "language") {
-    if (indices.length !== 1) {
-      throw new REvaluationError("NRE2204", "[[ language replacement requires one subscript.");
-    }
-    const replaced = replaceVectorElement(
-      languageEntries(input),
-      indices[0] as RValue,
-      replacement,
-      invocation.context,
-    );
-    return languageFromEntries(replaced);
-  }
   if (input.type === "expression") {
     if (indices.length !== 1) {
       throw new REvaluationError("NRE2204", "[[ expression replacement requires one subscript.");
@@ -98843,10 +98877,7 @@ async function builtinSubsetReplacementCall(
     return replaceExpressionElement(input, indices[0] as RValue, replacement, invocation.context);
   }
   if (!isVector(input) && input.type !== "pairlist") {
-    throw new RTypeMismatchError(
-      "NRT3306",
-      "[[<-() requires an atomic vector, list, pairlist, environment, or language.",
-    );
+    throw new RTypeMismatchError("NRT3306", notSubsettableMessage(input));
   }
   if (indices.length > 1 || (input.type !== "pairlist" && vectorDimensions(input)?.length === 1)) {
     return replaceDimensions(input, indices, replacement, invocation.context, true);
@@ -102000,8 +102031,10 @@ async function dispatchRegisteredS4GenericIfPresent(
   name: string,
   arguments_: readonly { readonly name?: string; readonly value: RValue }[],
   invocation: BuiltinInvocation,
+  // Supplied when the method must see omitted arguments and the caller's expressions.
+  lazyArguments?: readonly BuiltinCallArgument[],
 ): Promise<RValue | undefined> {
-  const method = selectS4Method(name, arguments_, invocation);
+  const method = selectS4Method(name, arguments_, invocation, lazyArguments !== undefined);
   if (method === undefined) return undefined;
   const definition = stateMap<string, S4GenericDefinition>(invocation, S4_GENERICS_STATE_KEY).get(
     name,
@@ -102011,7 +102044,9 @@ async function dispatchRegisteredS4GenericIfPresent(
   try {
     return validateS4GenericValue(
       name,
-      await invocation.invoke(method, arguments_, invocation.currentEnvironment()),
+      lazyArguments === undefined
+        ? await invocation.invoke(method, arguments_, invocation.currentEnvironment())
+        : await invocation.invokeLazy(method, lazyArguments),
       definition,
       invocation,
     );
@@ -102076,7 +102111,14 @@ async function builtinCallNextMethod(invocation: BuiltinInvocation): Promise<RVa
     frame.generic,
   )?.fallback;
   if (fallback !== undefined && fallback !== frame.method) {
-    return invocation.invoke(fallback, arguments_, invocation.currentEnvironment());
+    // A frame without a method tells a primitive that formal selection is already exhausted.
+    const stack = s4DispatchStack(invocation);
+    stack.push({ generic: frame.generic, arguments: arguments_ });
+    try {
+      return await invocation.invoke(fallback, arguments_, invocation.currentEnvironment());
+    } finally {
+      stack.pop();
+    }
   }
   throw new REvaluationError(
     "NRE2125",
@@ -102147,6 +102189,20 @@ function s4DispatchStack(invocation: BuiltinInvocation): S4DispatchFrame[] {
   const created: S4DispatchFrame[] = [];
   invocation.state.set(S4_DISPATCH_STACK_STATE_KEY, created);
   return created;
+}
+
+function resumesS4Primitive(
+  generic: string,
+  object: RValue,
+  invocation: BuiltinInvocation,
+): boolean {
+  const frame = s4DispatchStack(invocation).at(-1);
+  return (
+    frame !== undefined &&
+    frame.generic === generic &&
+    frame.method === undefined &&
+    frame.arguments?.[0]?.value === object
+  );
 }
 
 function validateS4GenericValue(
@@ -102270,9 +102326,9 @@ async function ensureS4GenericFallback(
     ...(formals === undefined
       ? {}
       : {
-          dispatchSignature: formals
-            .map((parameter) => parameter.name)
-            .filter((name) => name !== "..."),
+          dispatchSignature:
+            S4_PRIMITIVE_FORMAL_NAMES.get(generic) ??
+            formals.map((parameter) => parameter.name).filter((name) => name !== "..."),
         }),
     ...(genericPackageName === undefined ? {} : { packageName: genericPackageName }),
   });

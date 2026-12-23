@@ -9,6 +9,22 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Omitted subscripts and class-aware replacement in profile 0.548.0
+
+A bracket subscript is empty when it names an omitted argument of the current call, including one
+forwarded through other calls. This covers extraction, replacement and direct bracket calls. Names
+from an enclosing function and arguments expanded from `...` still raise an error. A
+missing-argument error inside a builtin's argument now reaches the caller.
+
+Each level of a nested assignment dispatches S3 and S4 `[<-` and `[[<-` methods. Direct bracket
+calls on calls and formulas share the assignment rules. Rectangular replacement requires a value
+that fills the selection exactly. A length-one value skips missing subscripts and longer values
+reject them. Raw and other atomic types do not mix in replacement.
+
+GNU R 4.6.1 cases cover the behavior above. Splicing calls through `[<-`, recursive `[[<-` on calls,
+expression values, list data parts of S4 classes, and S4 ranking with omitted arguments need more
+work.
+
 ## Subscripts and array cells in profile 0.547.0
 
 Default bracket operators use positional indices even when tagged. Extraction reserves the first

@@ -4,10 +4,27 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 22 December 2026. The source reports semantic profile **0.547.0** and targets
+Linux snapshot of 23 December 2026. The source reports semantic profile **0.548.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
+
+## Profile 0.548.0
+
+[Omitted subscripts](docs/compatibility-contract.md#omitted-subscripts-and-class-aware-replacement-in-profile-05480)
+select everything, as in `f <- function(x, i) x[i]`. Assignment dispatches class methods at every
+level through one evaluator path. Unit test files run in parallel, and session startup no longer
+recounts text for each regular-expression match.
+
+Continue with these gaps:
+
+- `f[2] <- quote(h(1))` should splice into a call, and `f[1] <- quote(h)` should fail.
+- `[[c(2,2)]]` replacement on calls, and expression values stored in vectors and lists.
+- A recycling warning caught by `tryCatch` still assigns. GNU R leaves the target unchanged.
+- S4 classes containing `list` lack `.Data`, and method ranking ignores omitted arguments.
+- `x$d[2] <- "2021-01-01"` on a Date and `[[<-` on `numeric_version` fail.
+- Data-frame subscripts tagged `x`, and `deparse()` of one-dimensional dimnames.
+- `nargs()` for `x[]` in a method is one too low.
 
 ## Profile 0.547.0
 
@@ -17,12 +34,8 @@ frame. Check `[[<-` with whole vectors in list and pairlist arrays, including ne
 Continue with data-frame missing arguments, partial matching and shape after pairlist deletion.
 Track a failed write through a partial match. With `x <- list(alpha=list(answer=1))`,
 `x[["al",exact=FALSE]]$answer <- 5` raises an improper subscript count. GNU R leaves the inner
-answer at 5 when unshared and at 1 when aliased with `y <- x`. NativR retains 1 in both cases. A
-review against GNU R also found these gaps: missing formals used as subscripts
-(`f <- function(x,i) x[i]; f(1:3)`), S4 `[<-` and `[[<-` methods ignored by assignment syntax,
-direct bracket calls on language objects, matrix replacement with a wrong-length or NULL value,
-data-frame subscripts tagged `x`, and `deparse()` omitting one-dimensional dimnames. Regenerate the
-candidate audit captures for independent review. Keep the Formula holdout sealed.
+answer at 5 when unshared and at 1 when aliased with `y <- x`. NativR retains 1 in both cases.
+Regenerate the candidate audit captures for independent review. Keep the Formula holdout sealed.
 
 ## Profile 0.546.0
 

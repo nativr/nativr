@@ -3,16 +3,16 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.547.0",
+  "semanticProfileVersion": "0.548.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "756341da3530d40b3521e9f756c8574d37497c2aadb957990f905012f54cca97",
+    "capabilities": "0438a14c4c3e0e1a8b55dd3a19ef9b8ad72623ba20e005ac7063dca10e8157e0",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "4c76c9a29523e8da015f83c7dcc2774ee1c4df548d4b0bdcc9dd5ba2db90afa3",
+    "foundation": "fdeaa753a51c6f333bea104103e874a11035057ad2c667118561517294614136",
     "oracleV2": "9ee30e2067a6309a9d9800b07ea00d191aebfc4630a4bfeb71aa3fb1d5a2799c",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "3a56414a1b848d4974f5fc4463ccf0394beaac7b1e5e9dee20ecafa4adf3fbaf"

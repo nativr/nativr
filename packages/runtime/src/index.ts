@@ -58,7 +58,12 @@ export {
   RUnsupportedFeatureError,
 } from "./errors.js";
 export type { NativRErrorOptions } from "./errors.js";
-export { coreBuiltinPackageName, Evaluator } from "./evaluator.js";
+export {
+  coreBuiltinPackageName,
+  Evaluator,
+  extractLanguageValue,
+  replaceLanguageValue,
+} from "./evaluator.js";
 export { runtimePackageDependencySatisfied } from "./package-version.js";
 export type {
   DetailedEvaluationResult,
@@ -191,6 +196,7 @@ export {
   extractVectorElement,
   extractArrayCell,
   isCoordinateMatrixSubscript,
+  notSubsettableMessage,
   replaceDimensions,
   replaceCoordinateMatrix,
   replaceListMember,

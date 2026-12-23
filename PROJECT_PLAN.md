@@ -1,6 +1,6 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.547.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.548.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
