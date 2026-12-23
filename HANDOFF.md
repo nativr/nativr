@@ -16,15 +16,22 @@ select everything, as in `f <- function(x, i) x[i]`. Assignment dispatches class
 level through one evaluator path. Unit test files run in parallel, and session startup no longer
 recounts text for each regular-expression match.
 
-Continue with these gaps:
+Continue with these gaps, starting with wrong results in ordinary code:
 
+- Matrix subscripts on data frames: `d[is.na(d)] <- 0` fails and `d[d > 2] <- 0` adds columns.
+- Rows assigned to a new data-frame column store a short column, and new columns do not recycle.
+- Numbers promoted to character by an assignment can get the wrong text.
+- `do.call()` drops empty arguments, so later subscripts shift.
+- Data-frame cells recycle wrong-length values, and frames with a list column reject replacement.
+- Date, POSIXct, difftime and `numeric_version` replacement does not convert values to the class.
+- An S3 `[` method on an S4 class is never called, and default `[` drops the S4 mark.
 - `f[2] <- quote(h(1))` should splice into a call, and `f[1] <- quote(h)` should fail.
 - `[[c(2,2)]]` replacement on calls, and expression values stored in vectors and lists.
 - A recycling warning caught by `tryCatch` still assigns. GNU R leaves the target unchanged.
-- S4 classes containing `list` lack `.Data`, and method ranking ignores omitted arguments.
-- `x$d[2] <- "2021-01-01"` on a Date and `[[<-` on `numeric_version` fail.
+- S4 classes containing `list` lack `.Data`. `callNextMethod()` in an ordinary generic drops
+  arguments outside its signature.
+- Some in-place loops still copy, which makes them quadratic.
 - Data-frame subscripts tagged `x`, and `deparse()` of one-dimensional dimnames.
-- `nargs()` for `x[]` in a method is one too low.
 
 ## Profile 0.547.0
 

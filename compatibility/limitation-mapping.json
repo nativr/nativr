@@ -38,6 +38,7 @@
       ["base/builtins", "substituteIdentifier", "NRU6222", 1],
       ["base/builtins", "promiseAst", "expression", 1],
       ["runtime/evaluator", "promiseCallAst", "expression", 1],
+      ["runtime/evaluator", "subscriptArguments", "expression", 1],
       ["runtime/evaluator", "promiseCallAst", "NRU6130", 1],
       ["base/callback-frames", "APPLY_SLICE_EXPRESSION", "expression", 1],
       ["runtime/arguments", "unusedArgumentsMessage", "expression", 1]
@@ -557,9 +558,7 @@
     "review": "Check evaluator dispatch, nested replacement roots, pairlist coordinates, named indices and replacement functions.",
     "sites": [
       ["runtime/evaluator", "#evaluateNode", "helper", 1],
-      ["runtime/evaluator", "#evaluateNestedSubsetReplacement", "helper", 1],
-      ["runtime/evaluator", "#applyCallReplacement", "helper", 2],
-      ["runtime/evaluator", "#applyCallReplacementToSubset", "helper", 1],
+      ["runtime/evaluator", "#replaceNestedTarget", "helper", 2],
       ["runtime/evaluator", "#invokeReplacementFunction", "helper", 1]
     ]
   },

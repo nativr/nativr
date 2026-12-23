@@ -676,6 +676,14 @@ export function replaceVectorSubset(
   return restoreReplacementMissingNames(output, selection);
 }
 
+function hasDateTimeClass(value: RValue): boolean {
+  const classes = "attributes" in value ? value.attributes.get("class") : undefined;
+  return (
+    classes?.type === "character" &&
+    classes.values.some((name) => name === "Date" || name === "POSIXct")
+  );
+}
+
 function replaceVectorSubsetResolved(
   target: IndexableValue,
   replacement: RValue,
@@ -715,8 +723,14 @@ function replaceVectorSubsetResolved(
     )
       throw incompatibleReplacement(target, replacement);
     if (selection.resultLength === target.length) {
-      if (isAtomic(target) && !isFactor(target) && replacement.type === "list") {
-        // The storage type changes even when no element does.
+      if (
+        isAtomic(target) &&
+        !isFactor(target) &&
+        replacement.type === "list" &&
+        (replacement.length > 0 || (target.length > 0 && !hasDateTimeClass(target)))
+      ) {
+        // The storage type changes even when no element does. A zero-length value changes nothing
+        // in an empty vector, and the date-time methods convert it to their own type first.
         context.allocate(target.length);
         return withReplacementNames(
           listValue(

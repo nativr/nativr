@@ -89,7 +89,7 @@ dependency, gap and evidence reference.
 
 ## Explicit runtime limits
 
-The source scan found 469 sites for limitation review. The
+The source scan found 468 sites for limitation review. The
 [mapping](compatibility/limitation-mapping.json) assigns review questions and destination tasks.
 Review each group with `pnpm completion:report --json` for file locations. This scan supplements the
 contract audit.
@@ -105,7 +105,7 @@ contract audit.
 | M0/limit/NRU6101    | 2     | Ready |
 | M0/limit/NRU6193    | 1     | Ready |
 | M0/limit/NRU6222    | 2     | Ready |
-| M0/limit/expression | 17    | Ready |
+| M0/limit/expression | 18    | Ready |
 | M0/limit/NRU6218    | 2     | Ready |
 | M0/limit/diagnostic | 33    | Ready |
 | M0/limit/NRU6208    | 4     | Ready |
@@ -135,7 +135,7 @@ contract audit.
 | M0/limit/NRU6137    | 3     | Ready |
 | M0/limit/NRU6133    | 3     | Ready |
 | M0/limit/NRU6134    | 4     | Ready |
-| M0/limit/helper     | 19    | Ready |
+| M0/limit/helper     | 17    | Ready |
 | M0/limit/NRU6150    | 2     | Ready |
 | M0/limit/NRU6260    | 1     | Ready |
 | M0/limit/NRU6204    | 7     | Ready |

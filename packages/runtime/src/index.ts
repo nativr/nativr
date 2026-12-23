@@ -31,8 +31,12 @@ export {
 export { isCanonicalBase64 } from "./base64.js";
 export {
   createEnvironment,
+  environmentOf,
   createForcedPromise,
   createMissingPromise,
+  acceptsForwardedMissingSubscript,
+  omittedFrameSubscript,
+  omittedFrameSubscriptError,
   isMissingSubscriptArgument,
   createPromise,
   forcePromise,

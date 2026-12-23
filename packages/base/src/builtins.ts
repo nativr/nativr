@@ -22,8 +22,12 @@ import {
   compressGzipBytes,
   coreBuiltinPackageName,
   createEnvironment,
+  environmentOf,
   createForcedPromise,
   createMissingPromise,
+  acceptsForwardedMissingSubscript,
+  omittedFrameSubscript,
+  omittedFrameSubscriptError,
   isMissingSubscriptArgument,
   createPromise,
   dataFrameRowCount,
@@ -3896,7 +3900,10 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     { name: "x" },
     { name: "..." },
   ]),
-  defineBuiltin("$", ["x", "name"], "behavioral", builtinDollar, "special"),
+  {
+    ...defineBuiltin("$", ["x", "name"], "behavioral", builtinDollar, "special"),
+    s3DefaultImplementation: (invocation) => builtinDollar(invocation, false),
+  },
   defineBuiltin(".subset", ["x", "..."], "behavioral", (invocation) =>
     builtinInternalSubset(invocation, false),
   ),
@@ -4172,7 +4179,11 @@ const builtinDefinitions: readonly BuiltinDefinition[] = [
     [{ name: "x" }],
   ),
   defineBuiltin("is.environment", ["x"], "behavioral", (invocation) =>
-    builtinTypePredicate(invocation, "is.environment", (value) => value.type === "environment"),
+    builtinTypePredicate(
+      invocation,
+      "is.environment",
+      (value) => environmentOf(value) !== undefined,
+    ),
   ),
   defineBuiltin("environment", ["fun"], "behavioral", builtinEnvironment),
   defineBuiltin("environment<-", ["fun", "value"], "behavioral", builtinEnvironmentReplacement),
@@ -12435,7 +12446,13 @@ interface S4RegisteredMethod {
 interface S4DispatchFrame {
   readonly generic: string;
   readonly arguments?: readonly { readonly name?: string; readonly value: RValue }[];
+  /** The arguments as passed, where an omitted one must keep its position for the next method. */
+  readonly supplied?: readonly BuiltinCallArgument[];
   readonly method?: RValue;
+  /** The arguments that selected the first method, which also order the ones after it. */
+  readonly selection?: readonly { readonly name?: string; readonly value: RValue }[];
+  /** The running method's own environment, once it has called callNextMethod(). */
+  environment?: REnvironment;
 }
 
 interface ReferenceClassDefinition {
@@ -15325,29 +15342,37 @@ async function builtinSymbolicNumber(invocation: BuiltinInvocation): Promise<RVa
     );
   }
 
-  const eps = numericScalar(matched.get("eps") ?? doubleVector([1e-5]), "eps");
-  const showMaximum = matched.has("show.max")
-    ? matched.get("show.max")
-    : correlation
-      ? characterVector(["1"])
-      : R_NULL;
-  const showMinimum = matched.get("show.min") ?? R_NULL;
+  // Options are read only where they apply: these three to numbers.
+  const eps = numericX ? numericScalar(matched.get("eps") ?? doubleVector([1e-5]), "eps") : 0;
+  const showMaximum = !numericX
+    ? R_NULL
+    : matched.has("show.max")
+      ? matched.get("show.max")
+      : correlation
+        ? characterVector(["1"])
+        : R_NULL;
+  const showMinimum = (numericX ? matched.get("show.min") : undefined) ?? R_NULL;
   const dimensions = vectorDimensions(input);
   const matrix = dimensions !== undefined && dimensions.length === 2;
   const columnNames = symbolicNumberColumnNames(input);
   const hasColumnNames = columnNames !== undefined;
-  const abbreviateColumns = matched.get("abbr.colnames");
+  const abbreviateColumns = dimensions === undefined ? undefined : matched.get("abbr.colnames");
   const lowerTriangular = logicalFlag(
     matched.get("lower.triangular"),
     correlation && inputIsNumeric && matrix,
     "lower.triangular",
   );
-  const diagonalLowerTriangular = logicalFlag(
-    matched.get("diag.lower.tri"),
-    correlation && showMaximum?.type !== "null",
-    "diag.lower.tri",
+  const diagonalLowerTriangular =
+    lowerTriangular &&
+    logicalFlag(
+      matched.get("diag.lower.tri"),
+      correlation && showMaximum?.type !== "null",
+      "diag.lower.tri",
+    );
+  const hasMissing = Array.from({ length: input.length }, (_, index) => index).some((index) =>
+    sortMissing(input, index),
   );
-  const naValue = matched.get("na") ?? characterVector(["?"]);
+  const naValue = (hasMissing ? matched.get("na") : undefined) ?? characterVector(["?"]);
   if (naValue.type !== "character" && naValue.type !== "logical") {
     throw new RTypeMismatchError("NRT3491", "'na' must be character or logical");
   }
@@ -26448,8 +26473,6 @@ async function builtinPackageDescription(invocation: BuiltinInvocation): Promise
     }
     requestedFields = fieldsValue.values;
   }
-  const drop = packageDescriptionDrop(matched.get("drop"));
-  packageDescriptionEncoding(matched.get("encoding"));
   const description = invocation.installedPackageDescription(packageName, libraryPaths);
   if (description === undefined || requestedFields?.length === 0) {
     invocation.context.warn({
@@ -26461,6 +26484,8 @@ async function builtinPackageDescription(invocation: BuiltinInvocation): Promise
     });
     return characterVector([""], [1]);
   }
+  const drop = packageDescriptionDrop(matched.get("drop"));
+  packageDescriptionEncoding(matched.get("encoding"));
   const available = new Map(description.fields.map((field) => [field.name, field.value]));
   const names = requestedFields ?? description.fields.map((field) => field.name);
   const values = names.map((name) => {
@@ -30934,7 +30959,8 @@ async function builtinDollarReplacement(
     name = dollarReplacementName(await invocation.force(nameArgument!.promise));
   else name = dollarReplacementName(quoteAst(expression));
   const target = await invocation.force(targetArgument!.promise);
-  if (dispatch && isVector(target) && target.s4 === true && name !== undefined) {
+  const resumed = resumesS4Primitive("$<-", target, invocation);
+  if (dispatch && !resumed && isVector(target) && target.s4 === true && name !== undefined) {
     const method = await dispatchRegisteredS4GenericIfPresent(
       "$<-",
       [
@@ -30946,7 +30972,7 @@ async function builtinDollarReplacement(
     );
     if (method !== undefined) return method;
   }
-  if (dispatch && objectClasses(target) !== undefined) {
+  if (dispatch && !resumed && objectClasses(target) !== undefined) {
     const member = characterVector([name ?? ""]);
     const arguments_ = [
       targetArgument!,
@@ -30988,7 +31014,14 @@ function dollarReplacementName(value: RValue): string | undefined {
   throw new RTypeMismatchError("NRT3305", `invalid subscript type '${type}'`);
 }
 
-async function builtinDollar(invocation: BuiltinInvocation): Promise<RValue> {
+function dollarMemberName(value: RValue): string {
+  if (value.type === "symbol") return value.name;
+  if (value.type === "character" && value.length === 1)
+    return isMissing(value, 0) ? "NA" : (value.values[0] ?? "");
+  throw new RTypeMismatchError("NRT3305", "invalid subscript type");
+}
+
+async function builtinDollar(invocation: BuiltinInvocation, dispatch = true): Promise<RValue> {
   if (invocation.arguments.length !== 2)
     throw new REvaluationError("NRE2102", "$ requires two arguments");
   const targetArgument = invocation.arguments[0];
@@ -30997,18 +31030,18 @@ async function builtinDollar(invocation: BuiltinInvocation): Promise<RValue> {
     throw new REvaluationError("NRE2103", "$ requires x and name");
   const expression = nameArgument.promise.expression;
   let name: string;
-  if (expression?.kind === "Identifier") name = expression.name;
+  // The next method takes the member's value, which the calling method may have changed.
+  if (!dispatch) name = dollarMemberName(await invocation.force(nameArgument.promise));
+  else if (expression?.kind === "Identifier") name = expression.name;
   else if (expression?.kind === "UnsupportedExpression" && expression.feature === "dots")
     name = "...";
   else if (expression?.kind === "StringLiteral") name = expression.value;
-  else if (expression === null || expression.kind === "ConstantExpression") {
-    const value = await invocation.force(nameArgument.promise);
-    if (value.type === "symbol") name = value.name;
-    else if (value.type === "character" && value.length === 1)
-      name = isMissing(value, 0) ? "NA" : (value.values[0] ?? "");
-    else throw new RTypeMismatchError("NRT3305", "invalid subscript type");
-  } else throw new RTypeMismatchError("NRT3305", "invalid subscript type");
+  else if (expression === null || expression.kind === "ConstantExpression")
+    name = dollarMemberName(await invocation.force(nameArgument.promise));
+  else throw new RTypeMismatchError("NRT3305", "invalid subscript type");
   const target = await invocation.force(targetArgument.promise);
+  if (!dispatch || resumesS4Primitive("$", target, invocation))
+    return invocation.extractMember(target, name);
   if (isVector(target) && target.s4 === true) {
     const method = await dispatchRegisteredS4GenericIfPresent(
       "$",
@@ -31018,28 +31051,29 @@ async function builtinDollar(invocation: BuiltinInvocation): Promise<RValue> {
       ],
       invocation,
     );
-    return method ?? extractListMember(target, name, invocation.context);
+    if (method !== undefined) return method;
   }
-  return invocation.evaluate(
-    languageValue({
-      kind: "SubsetExpression",
-      operator: "$",
-      span: SYNTHETIC_SPAN,
-      target: {
-        kind: "ConstantExpression",
-        value: target,
-        display: embeddedValueAst(target),
-        span: SYNTHETIC_SPAN,
-      },
-      arguments: [
+  if (objectClasses(target) !== undefined) {
+    const result = await invocation.dispatchS3IfPresent(
+      "$",
+      target,
+      [
+        targetArgument,
         {
-          value: { kind: "StringLiteral", value: name, span: SYNTHETIC_SPAN },
-          span: SYNTHETIC_SPAN,
+          ...nameArgument,
+          promise: {
+            ...createForcedPromise(characterVector([name]), nameArgument.promise.environment),
+            expression: expression ?? embeddedValueAst(characterVector([name])),
+            sourceExpression: { kind: "StringLiteral", value: name, span: SYNTHETIC_SPAN },
+          },
         },
       ],
-    }),
-    invocation.currentEnvironment(),
-  );
+      false,
+      -1,
+    );
+    if (result !== undefined) return result;
+  }
+  return invocation.extractMember(target, name);
 }
 
 async function builtinExtractDispatched(invocation: BuiltinInvocation): Promise<RValue> {
@@ -31066,6 +31100,13 @@ async function builtinFactorExtract(invocation: BuiltinInvocation): Promise<RVal
     "class",
     input.attributes.get("class") ?? characterVector(["factor"]),
   );
+}
+
+/** The same argument marked omitted, so that a method's missing() and its next method see it. */
+function omittedArgument(argument: BuiltinCallArgument): BuiltinCallArgument {
+  return argument.promise.missing
+    ? argument
+    : { ...argument, promise: createMissingPromise(argument.promise.environment) };
 }
 
 async function builtinInternalSubset(
@@ -31101,45 +31142,81 @@ async function builtinInternalSubset(
   for (const message of matched.warnings) invocation.context.warn({ code: "NRW3305", message });
   if (matched.error !== undefined) throw matched.error;
   const values = new Map<BuiltinCallArgument, RValue>();
-  for (const arg of args)
-    if (
-      callName === undefined
-        ? !arg.promise.missing
-        : !isMissingSubscriptArgument(arg.promise, invocation.currentEnvironment())
-    )
-      values.set(arg, await invocation.force(arg.promise));
+  const frame = callName !== undefined && isDataFrame(target);
+  const forwarded = callName !== undefined && acceptsForwardedMissingSubscript(target, callName);
+  const s4 =
+    callName !== undefined &&
+    isVector(target) &&
+    target.s4 === true &&
+    !resumesS4Primitive(call, target, invocation);
+  const selecting = s4 ? s4SelectingSubscripts(call, invocation) : 0;
+  const supplied: BuiltinCallArgument[] = [targetArgument];
+  for (const arg of args) {
+    const position = matched.indices.indexOf(arg);
+    const missing = isMissingSubscriptArgument(
+      arg.promise,
+      invocation.currentEnvironment(),
+      forwarded &&
+        !(frame && arg === matched.drop) &&
+        (position < 0 ? S4_SUBSCRIPT_FORMALS.length : position) >= selecting,
+    );
+    supplied.push(missing ? omittedArgument(arg) : arg);
+    if (!missing) values.set(arg, await invocation.force(arg.promise));
+  }
   const indexArguments = matched.indices;
   const indices = indexArguments.map((arg) => values.get(arg));
   const dropValue = matched.drop && values.get(matched.drop);
   const exactValue = matched.exact && values.get(matched.exact);
   const drop = single || dropValue === undefined || logicalFlag(dropValue, true, "drop");
-  const exact = exactValue === undefined || logicalFlag(exactValue, true, "exact");
+  // An omitted or missing `exact` matches partially, with a warning.
+  const exact =
+    matched.exact === undefined
+      ? true
+      : exactValue === undefined ||
+          (exactValue.type === "logical" && exactValue.length === 1 && isMissing(exactValue, 0))
+        ? null
+        : logicalFlag(exactValue, true, "exact");
 
-  if (
-    callName !== undefined &&
-    isVector(target) &&
-    target.s4 === true &&
-    !resumesS4Primitive(call, target, invocation)
-  ) {
-    const arguments_: { name: string; value: RValue }[] = [{ name: "x", value: target }];
-    for (const [index, value] of indices.entries()) {
-      if (value === undefined) continue;
-      arguments_.push({ name: indexArguments[index]?.name ?? (index === 0 ? "i" : "j"), value });
-    }
+  if (s4) {
+    const arguments_ = s4SubscriptSignature(
+      call,
+      target,
+      indexArguments.map((argument, index) => ({ tag: argument.name, value: indices[index] })),
+      invocation,
+    );
     const method = selectS4Method(call, arguments_, invocation, true);
     if (method !== undefined) {
       const stack = s4DispatchStack(invocation);
-      stack.push({ generic: call, arguments: arguments_, method });
+      stack.push({ generic: call, arguments: arguments_, supplied, method });
       try {
-        return await invocation.invokeLazy(method, invocation.arguments);
+        return await invocation.invokeLazy(method, supplied);
       } finally {
         stack.pop();
       }
     }
   }
 
-  if (target.type === "environment") {
-    if (!single) throw new RTypeMismatchError("NRT3306", notSubsettableMessage(target));
+  if (single && callName !== undefined && args.length === 0 && !frame)
+    throw new REvaluationError("NRE2204", "no index specified");
+  if (single && frame) {
+    const position = omittedFrameSubscript(indices);
+    if (position !== undefined) {
+      const omitted = indexArguments[position]?.promise;
+      if (omitted !== undefined && !omitted.missing) await invocation.force(omitted);
+      throw omittedFrameSubscriptError(indices.length, position);
+    }
+  }
+  const container = environmentOf(target);
+  if (container !== undefined) {
+    if (!single)
+      throw new RTypeMismatchError(
+        "NRT3306",
+        target.type === "environment"
+          ? notSubsettableMessage(target)
+          : "object of type 'S4' is not subsettable",
+      );
+    if (callName !== undefined && indices.length === 1 && indices[0] === undefined)
+      throw new RTypeMismatchError("NRT3306", "wrong arguments for subsetting an environment");
     if (indices.length !== 1 || indices[0] === undefined) {
       throw new RTypeMismatchError("NRT3306", `${call}() environment extraction needs one name.`);
     }
@@ -31147,7 +31224,7 @@ async function builtinInternalSubset(
     if (index.type !== "character" || index.length !== 1 || index.missing !== undefined) {
       throw new RTypeMismatchError("NRT3306", `${call}() environment subscript must be a name.`);
     }
-    const binding = target.bindings.get(index.values[0] ?? "");
+    const binding = container.bindings.get(index.values[0] ?? "");
     if (binding === undefined) return R_NULL;
     if (binding.type === "dots") {
       throw new REvaluationError("NRE2204", `${call}() cannot extract the internal dots binding.`);
@@ -31156,7 +31233,12 @@ async function builtinInternalSubset(
   }
   if (target.type === "null") {
     if (single && (indices.length === 0 || indices.some((index) => index === undefined))) {
-      throw new REvaluationError("NRE2204", `${call}() requires one non-missing subscript.`);
+      throw new REvaluationError(
+        "NRE2204",
+        callName === undefined
+          ? `${call}() requires one non-missing subscript.`
+          : "missing subscript",
+      );
     }
     return R_NULL;
   }
@@ -31169,7 +31251,12 @@ async function builtinInternalSubset(
     }
     if (!single) return subsetExpression(target, indices[0], invocation.context);
     if (indices.length !== 1 || indices[0] === undefined)
-      throw new REvaluationError("NRE2204", `${call}() requires one non-missing subscript.`);
+      throw new REvaluationError(
+        "NRE2204",
+        callName === undefined
+          ? `${call}() requires one non-missing subscript.`
+          : "missing subscript",
+      );
     return extractExpressionElement(target, indices[0], invocation.context, exact);
   }
   if (target.type === "language" || target.type === "formula") {
@@ -31188,7 +31275,9 @@ async function builtinInternalSubset(
   if (!single && indices.length === 1 && isCoordinateMatrixSubscript(target, indices[0]))
     return subsetCoordinateMatrix(target, indices[0], invocation.context);
   const dimensions = vectorDimensions(target);
-  const dimensional = indices.length >= 2 || (dimensions?.length === 1 && indices.length === 1);
+  const dimensional =
+    indices.length >= 2 ||
+    (dimensions?.length === 1 && indices.length === 1 && !(single && indices[0] === undefined));
   if (dimensional) {
     const selected = subsetDimensions(target, indices, drop, invocation.context);
     if (!single) return selected;
@@ -31201,7 +31290,12 @@ async function builtinInternalSubset(
   }
   if (!single) return subsetVector(target, indices[0], invocation.context);
   if (indices.length !== 1 || indices[0] === undefined) {
-    throw new REvaluationError("NRE2204", `${call}() requires one non-missing subscript.`);
+    throw new REvaluationError(
+      "NRE2204",
+      callName === undefined
+        ? `${call}() requires one non-missing subscript.`
+        : "missing subscript",
+    );
   }
   return extractVectorElement(target, indices[0], invocation.context, exact);
 }
@@ -31760,7 +31854,8 @@ function subsetColumnNames(input: RVector | RPairlist): readonly string[] {
 }
 
 function withEnvironment(data: RValue, caller: REnvironment): REnvironment {
-  if (data.type === "environment") return data;
+  const container = environmentOf(data);
+  if (container !== undefined) return container;
   if (data.type !== "list" && data.type !== "pairlist") return caller;
   const environment = createEnvironment(caller);
   const names = vectorNames(data);
@@ -32718,15 +32813,16 @@ function evalEnvironment(
   call: "eval" | "evalq",
 ): REnvironment {
   let parent: REnvironment;
-  if (enclosure === undefined) parent = fallback;
-  else if (enclosure.type === "null") parent = invocation.baseEnvironment();
-  else if (enclosure.type === "environment") parent = enclosure;
+  const enclosing = enclosure === undefined ? fallback : environmentOf(enclosure);
+  if (enclosing !== undefined) parent = enclosing;
+  else if (enclosure?.type === "null") parent = invocation.baseEnvironment();
   else {
     throw new RTypeMismatchError("NRT3205", `${call}(enclos=) requires NULL or an environment.`);
   }
 
   if (value === undefined || value.type === "null") return fallback;
-  if (value.type === "environment") return value;
+  const environment = environmentOf(value);
+  if (environment !== undefined) return environment;
   if (value.type === "integer" || value.type === "double") {
     if (value.length !== 1)
       throw new RTypeMismatchError("NRT3205", "numeric 'envir' arg not of length one");
@@ -33934,7 +34030,13 @@ async function builtinLength(invocation: BuiltinInvocation): Promise<RValue> {
     const dispatched = await invocation.dispatchS3IfPresent("length", value, invocation.arguments);
     if (dispatched !== undefined) return dispatched;
   }
-  const length = isPosixLt(value) ? posixLtLength(value, invocation) : valueLength(value);
+  // An S4 object that extends "environment" is one object, however many bindings it holds.
+  const length =
+    value.type !== "environment" && environmentOf(value) !== undefined
+      ? 1
+      : isPosixLt(value)
+        ? posixLtLength(value, invocation)
+        : valueLength(value);
   invocation.context.allocate(1);
   return integerVector([length]);
 }
@@ -34491,11 +34593,12 @@ async function builtinEnvironment(invocation: BuiltinInvocation): Promise<RValue
 async function builtinEnvironmentReplacement(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["fun", "value"]);
   const fun = required(matched, "fun", "environment<-");
-  const value = required(matched, "value", "environment<-");
-  if (value.type === "null") {
+  const supplied = required(matched, "value", "environment<-");
+  if (supplied.type === "null") {
     throw new RTypeMismatchError("NRT3227", "use of NULL environment is defunct");
   }
-  if (value.type !== "environment") {
+  const value = environmentOf(supplied);
+  if (value === undefined) {
     throw new RTypeMismatchError("NRT3227", "replacement object is not an environment");
   }
   if (fun.type === "closure") return { ...fun, environment: value };
@@ -34544,10 +34647,11 @@ async function builtinNewEnvironment(invocation: BuiltinInvocation): Promise<REn
   if (matched.has("size")) {
     nonNegativeInteger(matched.get("size"), "size");
   }
-  const parent = matched.get("parent") ?? invocation.currentEnvironment();
-  if (parent.type !== "environment") {
+  const suppliedParent = matched.get("parent") ?? invocation.currentEnvironment();
+  const parent = environmentOf(suppliedParent);
+  if (parent === undefined) {
     throw new RTypeMismatchError("NRT3211", "new.env(parent=) requires an environment.", {
-      details: { type: parent.type },
+      details: { type: suppliedParent.type },
     });
   }
   return createEnvironment(parent, hashed);
@@ -34559,14 +34663,14 @@ async function bindingOperationArguments(
 ): Promise<{ readonly name: string; readonly environment: REnvironment }> {
   const matched = await matchExact(invocation, ["sym", "env"]);
   const symbol = required(matched, "sym", call);
-  const environment = required(matched, "env", call);
+  const environment = environmentOf(required(matched, "env", call));
   const name =
     symbol.type === "symbol"
       ? symbol.name
       : symbol.type === "character" && symbol.length === 1 && symbol.missing === undefined
         ? (symbol.values[0] ?? "")
         : undefined;
-  if (name === undefined || name.length === 0 || environment.type !== "environment") {
+  if (name === undefined || name.length === 0 || environment === undefined) {
     throw new RTypeMismatchError(
       "NRT3211",
       `${call}() requires one binding name and an environment.`,
@@ -34580,8 +34684,8 @@ async function bindingOperationArguments(
 
 async function builtinLockEnvironment(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["env", "bindings"]);
-  const environment = required(matched, "env", "lockEnvironment");
-  if (environment.type !== "environment") {
+  const environment = environmentOf(required(matched, "env", "lockEnvironment"));
+  if (environment === undefined) {
     throw new RTypeMismatchError("NRT3211", "lockEnvironment() requires an environment.");
   }
   const bindings = logicalFlag(matched.get("bindings"), false, "bindings");
@@ -34594,8 +34698,8 @@ async function builtinLockEnvironment(invocation: BuiltinInvocation): Promise<RV
 
 async function builtinEnvironmentIsLocked(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["env"]);
-  const environment = required(matched, "env", "environmentIsLocked");
-  if (environment.type !== "environment") {
+  const environment = environmentOf(required(matched, "env", "environmentIsLocked"));
+  if (environment === undefined) {
     throw new RTypeMismatchError("NRT3211", "environmentIsLocked() requires an environment.");
   }
   invocation.context.allocate(1);
@@ -34622,12 +34726,12 @@ async function builtinMakeActiveBinding(invocation: BuiltinInvocation): Promise<
   const matched = await matchExact(invocation, ["sym", "fun", "env"]);
   const symbol = required(matched, "sym", "makeActiveBinding");
   const callable = required(matched, "fun", "makeActiveBinding");
-  const environment = required(matched, "env", "makeActiveBinding");
+  const environment = environmentOf(required(matched, "env", "makeActiveBinding"));
   const name = bindingName(symbol, "makeActiveBinding");
   if (callable.type !== "closure" && callable.type !== "builtin") {
     throw new RTypeMismatchError("NRT3211", "makeActiveBinding(fun=) requires a function.");
   }
-  if (environment.type !== "environment") {
+  if (environment === undefined) {
     throw new RTypeMismatchError("NRT3211", "makeActiveBinding(env=) requires an environment.");
   }
   setActiveBinding(environment, name, callable);
@@ -34658,9 +34762,9 @@ async function activeBindingArguments(
 }> {
   const matched = await matchExact(invocation, ["sym", "env"]);
   const symbol = required(matched, "sym", call);
-  const environment = required(matched, "env", call);
+  const environment = environmentOf(required(matched, "env", call));
   const name = bindingName(symbol, call);
-  if (environment.type !== "environment") {
+  if (environment === undefined) {
     throw new RTypeMismatchError("NRT3211", `${call}(env=) requires an environment.`);
   }
   const binding = environment.bindings.get(name);
@@ -34683,10 +34787,11 @@ function bindingName(value: RValue, call: string): string {
 
 async function builtinParentEnvironment(invocation: BuiltinInvocation): Promise<REnvironment> {
   const matched = await matchExact(invocation, ["env"]);
-  const environment = required(matched, "env", "parent.env");
-  if (environment.type !== "environment") {
+  const value = required(matched, "env", "parent.env");
+  const environment = environmentOf(value);
+  if (environment === undefined) {
     throw new RTypeMismatchError("NRT3211", "parent.env() requires an environment.", {
-      details: { type: environment.type },
+      details: { type: value.type },
     });
   }
   const attachedParent = invocation.attachedSearchParent(environment);
@@ -34697,20 +34802,19 @@ async function builtinParentEnvironment(invocation: BuiltinInvocation): Promise<
   return environment.parent;
 }
 
-async function builtinParentEnvironmentReplacement(
-  invocation: BuiltinInvocation,
-): Promise<REnvironment> {
+async function builtinParentEnvironmentReplacement(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["env", "value"]);
-  const environment = required(matched, "env", "parent.env<-");
-  const parent = required(matched, "value", "parent.env<-");
-  if (environment.type !== "environment" || environment.parent === null) {
+  const target = required(matched, "env", "parent.env<-");
+  const environment = environmentOf(target);
+  const parent = environmentOf(required(matched, "value", "parent.env<-"));
+  if (environment === undefined || environment.parent === null) {
     throw new RTypeMismatchError("NRT3211", "invalid (NULL) left side of assignment");
   }
-  if (parent.type !== "environment") {
+  if (parent === undefined) {
     throw new RTypeMismatchError("NRT3211", "'parent' is not an environment");
   }
   setParentEnvironment(environment, parent);
-  return environment;
+  return target;
 }
 
 async function builtinParentFrame(invocation: BuiltinInvocation): Promise<REnvironment> {
@@ -34724,8 +34828,8 @@ async function builtinParentFrame(invocation: BuiltinInvocation): Promise<REnvir
 
 async function builtinTopEnvironment(invocation: BuiltinInvocation): Promise<REnvironment> {
   const matched = await matchExact(invocation, ["envir", "matchThisEnv"]);
-  const supplied = matched.get("envir") ?? invocation.parentFrame(1);
-  if (supplied.type !== "environment") return invocation.baseEnvironment();
+  const supplied = environmentOf(matched.get("envir") ?? invocation.parentFrame(1));
+  if (supplied === undefined) return invocation.baseEnvironment();
 
   const configuredMatch =
     matched.get("matchThisEnv") ?? optionsState(invocation).get("topLevelEnvironment");
@@ -35616,7 +35720,6 @@ async function builtinApropos(invocation: BuiltinInvocation): Promise<RCharacter
   if (what.length === 0) {
     throw new RTypeMismatchError("NRT3255", "invalid 'pattern' argument");
   }
-  const includeWhere = logicalFlag(matched.get("where"), false, "where");
   const ignoreCase = logicalFlag(matched.get("ignore.case"), true, "ignore.case");
   logicalFlag(matched.get("dot_internals"), false, "dot_internals");
   const mode = aproposMode(matched.get("mode"));
@@ -35657,6 +35760,7 @@ async function builtinApropos(invocation: BuiltinInvocation): Promise<RCharacter
   matches.sort((left, right) =>
     left.name < right.name ? -1 : left.name > right.name ? 1 : left.position - right.position,
   );
+  const includeWhere = matches.length > 0 && logicalFlag(matched.get("where"), false, "where");
   invocation.context.allocate(matches.length * (includeWhere ? 2 : 1));
   const result = characterVector(matches.map((match) => match.name));
   return includeWhere
@@ -35895,15 +35999,16 @@ async function builtinRemove(invocation: BuiltinInvocation): Promise<RValue> {
   const positionArgument = controls.get("pos");
   let environment = invocation.currentEnvironment();
   if (environmentArgument !== undefined) {
-    const value = await invocation.force(environmentArgument.promise);
-    if (value.type !== "environment") {
+    const target = environmentOf(await invocation.force(environmentArgument.promise));
+    if (target === undefined) {
       throw new RTypeMismatchError("NRT3227", "rm(envir=) requires an environment.");
     }
-    environment = value;
+    environment = target;
   } else if (positionArgument !== undefined) {
     const value = await invocation.force(positionArgument.promise);
-    if (value.type === "environment") {
-      environment = value;
+    const target = environmentOf(value);
+    if (target !== undefined) {
+      environment = target;
     } else if (value.type === "character") {
       const name = characterScalar(value, "pos");
       const selected = invocation.searchEnvironment(name);
@@ -36014,8 +36119,8 @@ async function builtinAsEnvironment(invocation: BuiltinInvocation): Promise<REnv
 
 async function builtinEnvironmentName(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["env"]);
-  const value = required(matched, "env", "environmentName");
-  if (value.type !== "environment") {
+  const value = environmentOf(required(matched, "env", "environmentName"));
+  if (value === undefined) {
     throw new RTypeMismatchError("NRT3215", "environmentName() requires an environment.");
   }
   const name = invocation.environmentName(value) ?? "";
@@ -36078,11 +36183,11 @@ async function listObjectsEnvironment(
 ): Promise<REnvironment> {
   const envirArgument = matched.get("envir");
   if (envirArgument !== undefined) {
-    const value = await invocation.force(envirArgument.promise);
-    if (value.type !== "environment") {
+    const environment = environmentOf(await invocation.force(envirArgument.promise));
+    if (environment === undefined) {
       throw new RTypeMismatchError("NRT3215", "Invalid 'envir' argument in ls().");
     }
-    return value;
+    return environment;
   }
 
   const nameArgument = matched.get("name");
@@ -36154,7 +36259,8 @@ function asEnvironmentValue(
   invocation: BuiltinInvocation,
   argument: string,
 ): REnvironment {
-  if (value.type === "environment") return value;
+  const container = environmentOf(value);
+  if (container !== undefined) return container;
   if (value.type === "list") {
     const names = vectorNames(value);
     if (value.length > 0 && (names === undefined || names.some((name) => name.length === 0))) {
@@ -38119,7 +38225,9 @@ async function builtinTimeSubset(
       throw new REvaluationError("NRE2204", "wrong value for .Method");
   }
   const drop = matched.get("drop");
-  if (single && drop !== undefined) await invocation.force(drop.promise);
+  // The method evaluates what it passes on, so naming an omitted argument is an error.
+  for (const { promise } of [...dots, ...(drop === undefined ? [] : [drop])])
+    if (!promise.missing) await invocation.force(promise);
   const result = await builtinInternalSubset(
     {
       ...invocation,
@@ -41263,6 +41371,12 @@ async function asListDefault(value: RValue, invocation: BuiltinInvocation): Prom
     invocation.context.allocate(1);
     return listValue([value]);
   }
+  const environment = environmentOf(value);
+  if (environment !== undefined)
+    return builtinAsListEnvironment({
+      ...invocation,
+      arguments: [{ promise: createForcedPromise(environment, invocation.globalEnvironment()) }],
+    });
   if (value.type === "list")
     return isDataFrame(value) ? withoutAttribute(withoutClasses(value), "row.names") : value;
   if (value.type === "pairlist") {
@@ -41300,11 +41414,6 @@ async function asListDefault(value: RValue, invocation: BuiltinInvocation): Prom
     });
     return { ...listValue(values), attributes: new Map(value.attributes) };
   }
-  if (value.type === "environment")
-    return builtinAsListEnvironment({
-      ...invocation,
-      arguments: [{ promise: createForcedPromise(value, invocation.globalEnvironment()) }],
-    });
   if (!isAtomic(value)) {
     throw new RTypeMismatchError(
       "NRT3150",
@@ -41326,8 +41435,8 @@ async function builtinAsListEnvironment(invocation: BuiltinInvocation): Promise<
   if (inputArgument === undefined || inputArgument.promise.missing) {
     throw new REvaluationError("NRE2103", "Argument 'x' is missing in as.list.environment().");
   }
-  const environment = await invocation.force(inputArgument.promise);
-  if (environment.type !== "environment") {
+  const environment = environmentOf(await invocation.force(inputArgument.promise));
+  if (environment === undefined) {
     throw new RTypeMismatchError("NRT3150", "as.list.environment() requires an environment.");
   }
   const allNames = await environmentListFlag(invocation, lazy.matched.get("all.names"));
@@ -42191,9 +42300,10 @@ async function builtinNames(invocation: BuiltinInvocation, dispatch = true): Pro
   }
   invocation.setResultVisibility("visible");
   if (value.type === "null") return R_NULL;
-  if (value.type === "environment") {
-    const names = [...value.bindings.keys()];
-    if (!value.hashed) names.reverse();
+  const environment = environmentOf(value);
+  if (environment !== undefined) {
+    const names = [...environment.bindings.keys()];
+    if (!environment.hashed) names.reverse();
     invocation.context.allocate(names.length);
     return characterVector(names);
   }
@@ -82948,12 +83058,12 @@ async function builtinFiveNumber(invocation: BuiltinInvocation): Promise<RValue>
   if (!isAtomic(input)) {
     throw new RTypeMismatchError("NRT3102", "fivenum() requires an atomic vector.");
   }
-  const removeMissing = logicalFlag(matched.get("na.rm"), true, "na.rm");
+  // Only missing values make the function read na.rm.
   if (
-    !removeMissing &&
     Array.from({ length: input.length }, (_, index) => index).some((index) =>
       sortMissing(input, index),
-    )
+    ) &&
+    !logicalFlag(matched.get("na.rm"), true, "na.rm")
   ) {
     return logicalVector(new Int8Array(5), new Uint8Array(5).fill(1));
   }
@@ -88102,21 +88212,17 @@ async function builtinMerge(invocation: BuiltinInvocation): Promise<RValue> {
   const leftColumns = mergeAtomicColumns(left);
   const rightColumns = mergeAtomicColumns(right);
   const commonNames = leftNames.filter((name) => rightNames.includes(name));
-  const commonLeft = commonNames.map((name) => leftNames.indexOf(name));
-  const commonRight = commonNames.map((name) => rightNames.indexOf(name));
-  const sharedBy = matched.get("by");
-  const baseLeftBy =
-    sharedBy === undefined ? commonLeft : resolveMergeBy(sharedBy, leftNames, "by");
-  const baseRightBy =
-    sharedBy === undefined ? commonRight : resolveMergeBy(sharedBy, rightNames, "by");
-  const leftBy =
-    matched.get("by.x") === undefined
-      ? baseLeftBy
-      : resolveMergeBy(matched.get("by.x") as RValue, leftNames, "by.x");
-  const rightBy =
-    matched.get("by.y") === undefined
-      ? baseRightBy
-      : resolveMergeBy(matched.get("by.y") as RValue, rightNames, "by.y");
+  // `by` is only the default of the two sides, so it is not read when both are given.
+  const keyColumns = (name: "by.x" | "by.y", names: readonly string[]): readonly number[] => {
+    const own = matched.get(name);
+    if (own !== undefined) return resolveMergeBy(own, names, name);
+    const shared = matched.get("by");
+    return shared === undefined
+      ? commonNames.map((common) => names.indexOf(common))
+      : resolveMergeBy(shared, names, "by");
+  };
+  const leftBy = keyColumns("by.x", leftNames);
+  const rightBy = keyColumns("by.y", rightNames);
   if (leftBy.length !== rightBy.length) {
     throw new RTypeMismatchError(
       "NRT3234",
@@ -88124,24 +88230,20 @@ async function builtinMerge(invocation: BuiltinInvocation): Promise<RValue> {
     );
   }
 
-  const all = logicalFlag(matched.get("all"), false, "all");
-  const allLeft = logicalFlag(matched.get("all.x"), all, "all.x");
-  const allRight = logicalFlag(matched.get("all.y"), all, "all.y");
-  const sort = logicalFlag(matched.get("sort"), true, "sort");
-  const noDuplicates = logicalFlag(matched.get("no.dups"), true, "no.dups");
-  const suffixValue = matched.get("suffixes");
-  const suffixes =
-    suffixValue === undefined
-      ? [".x", ".y"]
-      : suffixValue.type === "character" &&
-          suffixValue.length === 2 &&
-          suffixValue.missing === undefined
-        ? suffixValue.values
-        : undefined;
-  if (suffixes === undefined) {
-    throw new RTypeMismatchError("NRT3234", "merge(suffixes=) requires two character values.");
-  }
-  const incomparables = matched.get("incomparables");
+  // Without key columns the result is a cross join and none of these options is read.
+  const keyed = leftBy.length > 0;
+  const side = (name: "all.x" | "all.y"): boolean => {
+    if (!keyed) return false;
+    const own = matched.get(name);
+    return own === undefined
+      ? logicalFlag(matched.get("all"), false, "all")
+      : logicalFlag(own, false, name);
+  };
+  const allLeft = side("all.x");
+  const allRight = side("all.y");
+  const sort = keyed && logicalFlag(matched.get("sort"), true, "sort");
+  const noDuplicates = keyed && logicalFlag(matched.get("no.dups"), true, "no.dups");
+  const incomparables = keyed ? matched.get("incomparables") : undefined;
   if (incomparables !== undefined && incomparables.type !== "null") {
     throw new RUnsupportedFeatureError(
       "NRU6140",
@@ -88182,13 +88284,18 @@ async function builtinMerge(invocation: BuiltinInvocation): Promise<RValue> {
       .filter((name) => rightRemaining.some((entry) => entry.name === name)),
   );
   const keyNames = leftBy.map((index) => leftNames[index] ?? "");
+  const matchesKey = (name: string): boolean => noDuplicates && keyNames.includes(name);
+  const suffixes =
+    duplicateNames.size > 0 || rightRemaining.some((entry) => matchesKey(entry.name))
+      ? mergeSuffixes(matched.get("suffixes"))
+      : [];
   const outputNames = [
     ...keyNames,
     ...leftRemaining.map((entry) =>
       duplicateNames.has(entry.name) ? `${entry.name}${suffixes[0] ?? ""}` : entry.name,
     ),
     ...rightRemaining.map((entry) =>
-      duplicateNames.has(entry.name) || (noDuplicates && keyNames.includes(entry.name))
+      duplicateNames.has(entry.name) || matchesKey(entry.name)
         ? `${entry.name}${suffixes[1] ?? ""}`
         : entry.name,
     ),
@@ -88209,6 +88316,13 @@ async function builtinMerge(invocation: BuiltinInvocation): Promise<RValue> {
   return withClassAfterRowNames(
     dataFrameValue(outputColumns, outputNames, automaticDataFrameRowNames(rows.length), true),
   );
+}
+
+function mergeSuffixes(value: RValue | undefined): readonly string[] {
+  if (value === undefined) return [".x", ".y"];
+  if (value.type !== "character" || value.length !== 2 || value.missing !== undefined)
+    throw new RTypeMismatchError("NRT3234", "merge(suffixes=) requires two character values.");
+  return value.values;
 }
 
 function mergeAtomicColumns(value: RList): readonly AtomicVector[] {
@@ -88295,14 +88409,8 @@ function mergeRows(
     rows.push(row);
   };
   if (leftBy.length === 0) {
-    if (leftCount > 0 && rightCount > 0) {
-      for (let right = 0; right < rightCount; right += 1) {
-        for (let left = 0; left < leftCount; left += 1) append({ left, right });
-      }
-    } else if (allLeft) {
-      for (let left = 0; left < leftCount; left += 1) append({ left });
-    } else if (allRight) {
-      for (let right = 0; right < rightCount; right += 1) append({ right });
+    for (let right = 0; right < rightCount; right += 1) {
+      for (let left = 0; left < leftCount; left += 1) append({ left, right });
     }
     return rows;
   }
@@ -90954,9 +91062,6 @@ function constructFactor(
       return labelAt(value, index);
     });
   };
-  const nmax = matched.get("nmax");
-  if (nmax !== undefined && !(isAtomic(nmax) && nmax.length === 1 && isMissing(nmax, 0)))
-    nonNegativeInteger(nmax, "nmax");
   invocation.context.allocate(input.length);
   const inputLabels = labelsOf(input, "x");
   const suppliedLevels = matched.get("levels");
@@ -90969,12 +91074,17 @@ function constructFactor(
         invocation.context.checkpoint();
         return used.has(level);
       });
-    } else if (input.type === "integer" || input.type === "double") {
-      sourceLevels = numericFactorLevels(input);
     } else {
-      sourceLevels = [
-        ...new Set(inputLabels.filter((value): value is string => value !== undefined)),
-      ].sort();
+      // `nmax` only sizes the search for distinct values, so it is not read elsewhere.
+      const nmax = matched.get("nmax");
+      if (nmax !== undefined && !(isAtomic(nmax) && nmax.length === 1 && isMissing(nmax, 0)))
+        nonNegativeInteger(nmax, "nmax");
+      sourceLevels =
+        input.type === "integer" || input.type === "double"
+          ? numericFactorLevels(input)
+          : [
+              ...new Set(inputLabels.filter((value): value is string => value !== undefined)),
+            ].sort();
     }
     if (inputLabels.includes(undefined) && !sourceLevels.includes(undefined))
       sourceLevels = [...sourceLevels, undefined];
@@ -92223,17 +92333,15 @@ async function builtinReduce(invocation: BuiltinInvocation): Promise<RValue> {
   if (!isVector(input)) {
     throw new RTypeMismatchError("NRT3180", "Reduce() requires a vector or list.");
   }
+  let accumulator = matched.get("init");
+  // Nothing to combine, so no option is read.
+  if (input.length === 0) return accumulator ?? R_NULL;
   const right = logicalFlag(matched.get("right"), false, "right");
   const accumulate = logicalFlag(matched.get("accumulate"), false, "accumulate");
   const positions = Array.from({ length: input.length }, (_, index) =>
     right ? input.length - index - 1 : index,
   );
-  let accumulator = matched.get("init");
-  if (accumulator === undefined) {
-    const first = positions.shift();
-    accumulator = first === undefined ? undefined : vectorItem(input, first, invocation);
-  }
-  if (accumulator === undefined) return R_NULL;
+  accumulator ??= vectorItem(input, positions.shift()!, invocation);
   const history: RValue[] = [accumulator];
   const frame = callbackFrame(invocation, [
     ["f", callable],
@@ -97343,6 +97451,21 @@ async function builtinSortList(invocation: BuiltinInvocation): Promise<RValue> {
   if (partial !== undefined && partial.type !== "null") {
     throw new REvaluationError("NRE2265", "argument 'partial != NULL' is not used (yet)");
   }
+  const naLast = sortListNaLast(matched.get("na.last"));
+  const decreasing = coercibleLogicalFlag(matched.get("decreasing"), false, "decreasing");
+  const ordered =
+    input.type === "integer" &&
+    !decreasing &&
+    input.values.every((value, i) => {
+      invocation.context.checkpoint();
+      return !isMissing(input, i) && (i === 0 || value >= input.values[i - 1]!);
+    });
+  const identity = (): RValue => {
+    invocation.context.allocate(input.length);
+    return integerVector(Int32Array.from({ length: input.length }, (_, i) => i + 1));
+  };
+  // Integers already in order are returned before the method is looked at.
+  if (ordered && input.length > 0 && !isFactor(input)) return identity();
   const methodValue = matched.get("method");
   let method = "auto";
   if (methodValue !== undefined) {
@@ -97358,20 +97481,8 @@ async function builtinSortList(invocation: BuiltinInvocation): Promise<RValue> {
     }
     method = methods[0]!;
   }
-  const naLast = sortListNaLast(matched.get("na.last"));
-  const decreasing = coercibleLogicalFlag(matched.get("decreasing"), false, "decreasing");
   if (method === "quick") {
-    if (
-      input.type === "integer" &&
-      !decreasing &&
-      input.values.every((value, i) => {
-        invocation.context.checkpoint();
-        return !isMissing(input, i) && (i === 0 || value >= input.values[i - 1]!);
-      })
-    ) {
-      invocation.context.allocate(input.length);
-      return integerVector(Int32Array.from(input.values, (_, i) => i + 1));
-    }
+    if (ordered) return identity();
     if (naLast !== undefined) {
       throw new RTypeMismatchError("NRT3470", "'index.return' only for 'na.last = NA'");
     }
@@ -98737,6 +98848,31 @@ function matchIncomparablesDisabled(value: RValue): boolean {
   );
 }
 
+/** Whether an S4 object stored as a list holds elements, rather than only its slots. */
+function s4ListHasElements(object: RList, single: boolean, invocation: BuiltinInvocation): boolean {
+  const definitions = stateMap<string, S4ClassDefinition>(invocation, S4_CLASSES_STATE_KEY);
+  const className = objectClasses(object)?.[0];
+  // asS4() marks an ordinary list. Its class needs no formal definition.
+  if (className === undefined || !definitions.has(className)) return true;
+  const lineage = methodsDispatchClasses(object, invocation);
+  if (lineage.includes("environment")) return single;
+  if (["list", "namedList", "data.frame"].some((name) => lineage.includes(name))) return true;
+  const slots = new Set(methodsClassSlots(className, definitions).map((slot) => slot.name));
+  return (
+    (vectorNames(object) ?? []).some((name) => !slots.has(name)) ||
+    // An S3 class contributes elements only through a prototype.
+    (lineage.includes("oldClass") &&
+      lineage.some((name) => {
+        const prototype = definitions.get(name)?.prototype;
+        return (
+          prototype !== undefined &&
+          (objectClasses(prototype)?.[0] !== "classPrototypeDef" ||
+            (isVector(prototype) && vectorNames(prototype)?.includes(".Data") === true))
+        );
+      }))
+  );
+}
+
 async function builtinSubsetReplacementCall(
   invocation: BuiltinInvocation,
   single: boolean,
@@ -98751,36 +98887,48 @@ async function builtinSubsetReplacementCall(
   if (!replacementArgument || replacementArgument.promise.missing)
     throw new REvaluationError("NRE2103", `Argument 'value' is missing in ${call}().`);
   const input = await invocation.force(inputArgument.promise);
-  // Formal methods select on i and j by position, so an omitted i must not shift j.
-  const signature: { readonly name?: string; readonly value: RValue }[] = [
-    { name: "x", value: input },
-  ];
   const values = new Map<BuiltinCallArgument, RValue>();
+  const supplied: BuiltinCallArgument[] = [inputArgument];
+  const forwarded = acceptsForwardedMissingSubscript(input, call);
+  const formal =
+    isVector(input) && input.s4 === true && !resumesS4Primitive(call, input, invocation);
+  const selecting = formal ? s4SelectingSubscripts(call, invocation) : 0;
   for (const [position, arg] of dots.entries()) {
-    if (isMissingSubscriptArgument(arg.promise, invocation.currentEnvironment())) continue;
+    if (
+      isMissingSubscriptArgument(
+        arg.promise,
+        invocation.currentEnvironment(),
+        forwarded && position >= selecting,
+      )
+    ) {
+      supplied.push(omittedArgument(arg));
+      continue;
+    }
+    supplied.push(arg);
     const value = await invocation.force(arg.promise);
     values.set(arg, value);
-    const name = arg.name ?? ["i", "j"][position];
-    signature.push(name === undefined ? { value } : { name, value });
   }
+  supplied.push({ ...replacementArgument, name: "value" });
   const replacement = await invocation.force(replacementArgument.promise);
-  signature.push({ name: "value", value: replacement });
   const s4 = resumesS4Primitive(call, input, invocation)
     ? undefined
-    : await dispatchRegisteredS4GenericIfPresent(call, signature, invocation, [
-        inputArgument,
-        ...dots,
-        { ...replacementArgument, name: "value" },
-      ]);
+    : await dispatchRegisteredS4GenericIfPresent(
+        call,
+        s4SubscriptSignature(
+          call,
+          input,
+          dots.map((argument) => ({ tag: argument.name, value: values.get(argument) })),
+          invocation,
+          replacement,
+        ),
+        invocation,
+        supplied,
+      );
   if (s4 !== undefined) return s4;
   const s3 = await invocation.dispatchS3IfPresent(call, input, invocation.arguments, false);
   if (s3 !== undefined) return s3;
-  // Slots are not elements. Only a class with a list data part has any to replace.
-  if (
-    input.type === "list" &&
-    input.s4 === true &&
-    !methodsDispatchClasses(input, invocation).includes("list")
-  )
+  // Slots are not elements. An object without a data part has none to replace.
+  if (input.type === "list" && input.s4 === true && !s4ListHasElements(input, single, invocation))
     throw new RTypeMismatchError(
       "NRT3306",
       single
@@ -98845,7 +98993,8 @@ async function builtinSubsetReplacementCall(
   if (indices.length === 0) {
     throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
   }
-  if (input.type === "environment") {
+  const container = environmentOf(input);
+  if (container !== undefined) {
     if (indices.length !== 1) {
       throw new REvaluationError("NRE2204", "Environment [[ replacement requires one subscript.");
     }
@@ -98856,7 +99005,7 @@ async function builtinSubsetReplacementCall(
         "An environment subscript must be one non-missing character name.",
       );
     }
-    await invocation.assignBinding(input, name, replacement);
+    await invocation.assignBinding(container, name, replacement);
     return input;
   }
   if (input.type === "null") {
@@ -98897,7 +99046,8 @@ async function builtinSubsetTs(invocation: BuiltinInvocation): Promise<RValue> {
   }
   const rowArgument = lazy.matched.get("i");
   const columnArgument = lazy.matched.get("j");
-  if (rowArgument === undefined && columnArgument === undefined) return input;
+  if ((rowArgument === undefined || rowArgument.promise.missing) && columnArgument === undefined)
+    return input;
 
   const selected = await builtinInternalSubset(invocation, false);
   const dimensions = vectorDimensions(input);
@@ -99452,7 +99602,6 @@ async function builtinWhich(invocation: BuiltinInvocation): Promise<RValue> {
     throw new RTypeMismatchError("NRT3143", "which() requires a logical vector.");
   }
   const arrayIndices = logicalFlag(matched.get("arr.ind"), false, "arr.ind");
-  const useNames = logicalFlag(matched.get("useNames"), true, "useNames");
   const indices: number[] = [];
   for (let index = 0; index < input.length; index += 1) {
     invocation.context.checkpoint();
@@ -99473,7 +99622,7 @@ async function builtinWhich(invocation: BuiltinInvocation): Promise<RValue> {
     }
     invocation.context.allocate(coordinates.length);
     let result = withDimensions(integerVector(coordinates), [indices.length, dimensions.length]);
-    if (!useNames) return result;
+    if (!logicalFlag(matched.get("useNames"), true, "useNames")) return result;
 
     const inputDimensionNames = input.attributes.get("dimnames");
     const rowNames = whichArrayRowNames(inputDimensionNames, indices, dimensions);
@@ -100393,17 +100542,21 @@ async function builtinMethodsAs(invocation: BuiltinInvocation): Promise<RValue> 
   const matched = await matchExact(invocation, ["object", "Class", "strict", "ext"]);
   const object = required(matched, "object", "as");
   const target = characterScalar(required(matched, "Class", "as"), "Class");
-  logicalFlag(matched.get("strict"), true, "strict");
+  const strict = logicalFlag(matched.get("strict"), true, "strict");
 
   const sourceClasses = methodsCoercionSourceClasses(object, invocation);
-  if (
-    sourceClasses.includes(target) ||
-    (target === "numeric" && (object.type === "integer" || object.type === "double"))
-  ) {
-    return object;
-  }
-
   const coercions = stateMap<string, RValue>(invocation, S4_COERCIONS_STATE_KEY);
+  if (isVector(object) && object.s4 === true) {
+    // A coercion set for this very class replaces the inherited one.
+    if (
+      methodsDispatchClasses(object, invocation).includes(target) &&
+      !coercions.has(`${sourceClasses[0]}:${target}`)
+    )
+      return strict && S4_DATA_CLASSES.has(target) && !holdsAnyVector(object, invocation)
+        ? methodsPlainDataPart(object, target)
+        : ((target === "environment" ? environmentOf(object) : undefined) ?? object);
+  } else if (sourceClasses.includes(target)) return object;
+
   const registered = [...sourceClasses, "ANY"]
     .map((source) => coercions.get(`${source}:${target}`))
     .find((candidate) => candidate !== undefined);
@@ -100486,8 +100639,8 @@ async function builtinMethodsIsGeneric(invocation: BuiltinInvocation): Promise<R
   const generic =
     BUILTIN_S4_GENERIC_NAMES.has(name) ||
     stateMap<string, S4GenericDefinition>(invocation, S4_GENERICS_STATE_KEY).has(name);
-  const getName = logicalFlag(matched.get("getName") ?? logicalVector([0]), false, "getName");
-  if (!generic || !getName) return logicalVector([generic ? 1 : 0]);
+  if (!generic || !logicalFlag(matched.get("getName"), false, "getName"))
+    return logicalVector([generic ? 1 : 0]);
   const packageName = BUILTIN_S4_GENERIC_NAMES.has(name)
     ? "methods"
     : ((where === undefined ? undefined : invocation.packageName(where)) ?? ".GlobalEnv");
@@ -100578,6 +100731,23 @@ async function builtinMethodsSlotReplacement(invocation: BuiltinInvocation): Pro
   values[index] = value;
   invocation.context.allocate(values.length);
   return Object.assign(target, { ...target, values: Object.freeze(values) });
+}
+
+/** Whether a class extends the virtual class "vector" itself, which has no plain data class. */
+function holdsAnyVector(object: RVector, invocation: BuiltinInvocation): boolean {
+  const definitions = stateMap<string, S4ClassDefinition>(invocation, S4_CLASSES_STATE_KEY);
+  return methodsS4DataClass(objectClasses(object)?.[0] ?? "", definitions) === "vector";
+}
+
+/** The data of an S4 object as a plain vector, as as() gives it for a basic superclass. */
+function methodsPlainDataPart(object: RVector, target: string): RVector {
+  const attributes = new Map<string, RValue>();
+  if (["array", "matrix", "structure"].includes(target))
+    for (const structural of ["dim", "dimnames"]) {
+      const value = object.attributes.get(structural);
+      if (value !== undefined) attributes.set(structural, value);
+    }
+  return { ...object, attributes, s4: false };
 }
 
 function methodsAtomicS4DataPart(object: Exclude<RVector, RList>): RVector {
@@ -100681,17 +100851,13 @@ async function builtinGetClass(invocation: BuiltinInvocation): Promise<RValue> {
 async function builtinIsClass(invocation: BuiltinInvocation): Promise<RValue> {
   const matched = await matchExact(invocation, ["Class", "formal", "where"]);
   const className = characterScalar(required(matched, "Class", "isClass"), "Class");
-  logicalFlag(matched.get("formal"), true, "formal");
+  if (IMPLICIT_S4_CLASS_NAMES.has(className)) return logicalVector([1]);
+  const whereValue = matched.get("where");
   const where =
-    matched.get("where") === undefined
+    whereValue === undefined
       ? invocation.currentEnvironment()
-      : asEnvironmentValue(matched.get("where") as RValue, invocation, "where");
-  return logicalVector([
-    IMPLICIT_S4_CLASS_NAMES.has(className) ||
-    lookupBinding(where, `.__C__${className}`) !== undefined
-      ? 1
-      : 0,
-  ]);
+      : asEnvironmentValue(whereValue, invocation, "where");
+  return logicalVector([lookupBinding(where, `.__C__${className}`) !== undefined ? 1 : 0]);
 }
 
 function implicitS4ClassRepresentation(className: string, invocation: BuiltinInvocation): RValue {
@@ -101615,14 +101781,18 @@ async function builtinMethodsExtends(invocation: BuiltinInvocation): Promise<RVa
       "'class1' must be the name of a class or a class definition",
     );
   }
-  logicalFlag(matched.get("maybe"), true, "maybe");
-  if (logicalFlag(matched.get("fullInfo"), false, "fullInfo")) {
+  const definitions = stateMap<string, S4ClassDefinition>(invocation, S4_CLASSES_STATE_KEY);
+  const class2Value = matched.get("class2");
+  // The options matter only for a known class, and not when it is compared with itself.
+  const defined = IMPLICIT_S4_CLASS_NAMES.has(class1) || definitions.has(class1);
+  const optional = class2Value === undefined ? !defined : methodsClassName(class2Value) === class1;
+  if (class2Value === undefined && defined) logicalFlag(matched.get("maybe"), true, "maybe");
+  if (!optional && logicalFlag(matched.get("fullInfo"), false, "fullInfo")) {
     throw new RUnsupportedFeatureError(
       "NRU6149",
       "extends(fullInfo = TRUE) requires complete SClassExtension metadata.",
     );
   }
-  const definitions = stateMap<string, S4ClassDefinition>(invocation, S4_CLASSES_STATE_KEY);
   const lineage = [class1, ...methodsClassExtends(class1, definitions)];
   if (class1 === "integer" || class1 === "double") lineage.push("numeric");
   if (
@@ -101633,7 +101803,6 @@ async function builtinMethodsExtends(invocation: BuiltinInvocation): Promise<RVa
     lineage.push("vector");
   }
   const uniqueLineage = [...new Set(lineage)];
-  const class2Value = matched.get("class2");
   if (class2Value === undefined) {
     invocation.context.allocate(uniqueLineage.length);
     return characterVector(uniqueLineage);
@@ -101660,7 +101829,12 @@ function methodsClassSlots(
   const own = methodsRepresentationEntries(definition.representation).slots;
   const inherited = definition.contains
     .filter((parent) => parent !== "VIRTUAL")
-    .flatMap((parent) => methodsClassSlots(parent, definitions, visited));
+    .flatMap((parent) =>
+      // The basic class has no slots, but an object extending it keeps its environment in one.
+      parent === "environment"
+        ? [{ name: ".xData", className: "environment" }]
+        : methodsClassSlots(parent, definitions, visited),
+    );
   const slots = new Map<string, S4SlotDeclaration>();
   for (const slot of [...own, ...inherited]) {
     if (!slots.has(slot.name)) slots.set(slot.name, slot);
@@ -102040,7 +102214,12 @@ async function dispatchRegisteredS4GenericIfPresent(
     name,
   );
   const stack = s4DispatchStack(invocation);
-  stack.push({ generic: name, arguments: arguments_, method });
+  stack.push({
+    generic: name,
+    arguments: arguments_,
+    ...(lazyArguments === undefined ? {} : { supplied: lazyArguments }),
+    method,
+  });
   try {
     return validateS4GenericValue(
       name,
@@ -102086,44 +102265,258 @@ async function builtinBinaryBindGeneric(
   );
 }
 
+const S4_SUBSCRIPT_GENERICS: ReadonlySet<string> = new Set(["[", "[[", "[<-", "[[<-"]);
+const S4_SUBSCRIPT_FORMALS: readonly string[] = ["i", "j"];
+
+/** How many leading subscripts GNU R evaluates to select a method. The longest signature registered
+ * for the generic decides, for any class, and trailing "ANY" entries do not count. */
+function s4SelectingSubscripts(generic: string, invocation: BuiltinInvocation): number {
+  const formals = S4_PRIMITIVE_FORMAL_NAMES.get(generic) ?? [];
+  let count = 0;
+  for (const { signature } of stateMap<string, S4RegisteredMethod[]>(
+    invocation,
+    S4_SIGNATURE_METHODS_STATE_KEY,
+  ).get(generic) ?? [])
+    for (const [index, { argumentName, className }] of signature.entries())
+      if (className !== "ANY")
+        count = Math.max(count, argumentName === undefined ? index : formals.indexOf(argumentName));
+  return count;
+}
+
+/** The values that select a method for a subscript primitive. An omitted i does not shift j, and
+ * later subscripts belong to the dots. A method for exactly these classes is found by position,
+ * whatever the tags; any other selection matches i and j by tag first. */
+function s4SubscriptSignature(
+  generic: string,
+  object: RValue,
+  subscripts: readonly { readonly tag: string | undefined; readonly value: RValue | undefined }[],
+  invocation: BuiltinInvocation,
+  replacement?: RValue,
+): readonly { readonly name: string; readonly value: RValue }[] {
+  const signature = (
+    ordered: readonly ({ readonly value: RValue | undefined } | undefined)[],
+  ): readonly { readonly name: string; readonly value: RValue }[] => [
+    { name: "x", value: object },
+    ...S4_SUBSCRIPT_FORMALS.flatMap((name, index) => {
+      const value = ordered[index]?.value;
+      return value === undefined ? [] : [{ name, value }];
+    }),
+    ...(replacement === undefined ? [] : [{ name: "value", value: replacement }]),
+  ];
+  const positional = signature(subscripts);
+  if (
+    subscripts.every(({ tag }) => tag === undefined) ||
+    matchingS4Methods(generic, positional, invocation, true)[0]?.score === 0
+  )
+    return positional;
+  const untagged = subscripts.filter(({ tag }) => tag === undefined);
+  return signature(
+    S4_SUBSCRIPT_FORMALS.map(
+      (name) => subscripts.find(({ tag }) => tag === name) ?? untagged.shift(),
+    ),
+  );
+}
+
+/** The value a method has assigned to one of its arguments. */
+function assignedArgument(name: string, environment: REnvironment): RValue | undefined {
+  const binding = environment.bindings.get(name);
+  return binding === undefined ||
+    binding.type === "promise" ||
+    binding.type === "dots" ||
+    binding.type === "active-binding" ||
+    (binding.type === "symbol" && binding.name === "")
+    ? undefined
+    : binding;
+}
+
+const S4_MEMBER_GENERICS: ReadonlySet<string> = new Set(["$", "$<-"]);
+
+/** The arguments callNextMethod() passes to `$` or `$<-`. Each is written as the method's own
+ * formal and evaluated only when the next method reads it. The primitive evaluates them at once, and
+ * reads its member as syntax, so it uses the member called "name". */
+async function nextMemberArguments(
+  arguments_: NonNullable<S4DispatchFrame["arguments"]>,
+  invocation: BuiltinInvocation,
+  primitive: boolean,
+): Promise<readonly BuiltinCallArgument[]> {
+  const environment = invocation.currentEnvironment();
+  const next: BuiltinCallArgument[] = [];
+  for (const { name, value } of arguments_) {
+    const expression: AstNode = { kind: "Identifier", name: name ?? "", span: SYNTHETIC_SPAN };
+    const bound = name !== undefined && environment.bindings.has(name);
+    const written = bound
+      ? createPromise(expression, environment)
+      : createForcedPromise(value, environment, expression);
+    next.push({
+      ...(name === "value" ? { name } : {}),
+      promise: primitive
+        ? createForcedPromise(await invocation.force(written), environment, expression)
+        : written,
+    });
+  }
+  return next;
+}
+
+/** The arguments of callNextMethod(i = i, x = x) for a method of a subscript primitive, recorded as
+ * the primitive orders them: the object first and the replacement value last. */
+function orderedSubscriptArguments(
+  generic: string,
+  supplied: readonly BuiltinCallArgument[],
+  method: RClosure,
+): readonly BuiltinCallArgument[] {
+  const { matched } = matchBuiltinCallArguments(
+    supplied,
+    method.parameters.map((parameter) => parameter.name),
+  );
+  const object = matched.get("x");
+  const value = generic.endsWith("<-") ? matched.get("value") : undefined;
+  if (object === undefined) return supplied;
+  return [
+    object,
+    ...supplied.filter((argument) => argument !== object && argument !== value),
+    ...(value === undefined ? [] : [value]),
+  ];
+}
+
+/** The arguments callNextMethod() passes to a subscript primitive. The first two subscripts are the
+ * method's own i and j, whatever the order they were written in, and an argument the method has
+ * assigned takes its new value. A position left empty in the call stays empty. */
+function nextSubscriptArguments(
+  frame: S4DispatchFrame,
+  supplied: readonly BuiltinCallArgument[],
+  environment: REnvironment,
+): readonly BuiltinCallArgument[] {
+  const replacement = frame.generic.endsWith("<-");
+  const option = replacement ? undefined : S4_PRIMITIVE_FORMAL_NAMES.get(frame.generic)?.[3];
+  const assigned = (name: string): BuiltinCallArgument["promise"] | undefined => {
+    const value = assignedArgument(name, environment);
+    return value === undefined ? undefined : createForcedPromise(value, environment);
+  };
+  const current = (argument: BuiltinCallArgument, name: string): BuiltinCallArgument => ({
+    ...argument,
+    promise: assigned(name) ?? argument.promise,
+  });
+  const [object, ...rest] = supplied as [BuiltinCallArgument, ...BuiltinCallArgument[]];
+  const value = replacement ? rest.pop() : undefined;
+  const subscripts = rest.filter((argument) => option === undefined || argument.name !== option);
+  const untagged = subscripts.filter((argument) => argument.name === undefined);
+  const matched = S4_SUBSCRIPT_FORMALS.map(
+    (name) => subscripts.find((argument) => argument.name === name) ?? untagged.shift(),
+  );
+  let position = 0;
+  const next = rest.map((argument): BuiltinCallArgument => {
+    if (option !== undefined && argument.name === option) return current(argument, option);
+    const name = S4_SUBSCRIPT_FORMALS[position];
+    const source = matched[position]?.promise;
+    position += 1;
+    const { name: tag, ...plain } = argument;
+    if (name === undefined)
+      return tag !== undefined && S4_SUBSCRIPT_FORMALS.includes(tag) ? plain : argument;
+    const promise = argument.promise.missing ? undefined : (assigned(name) ?? source);
+    return promise === undefined || promise.missing
+      ? omittedArgument(plain)
+      : { ...plain, promise };
+  });
+  return [current(object, "x"), ...next, ...(value === undefined ? [] : [current(value, "value")])];
+}
+
+/** The dispatch frame of the method that calls callNextMethod(). A method's environment is recorded
+ * with its frame because an argument passed on is evaluated only when a later method reads it. */
+function callingMethodFrame(invocation: BuiltinInvocation): S4DispatchFrame | undefined {
+  const environment = invocation.currentEnvironment();
+  const stack = s4DispatchStack(invocation);
+  for (let index = stack.length - 1; index >= 0; index -= 1)
+    if (stack[index]?.environment === environment) return stack[index];
+  const frame = stack.at(-1);
+  if (frame !== undefined) frame.environment ??= environment;
+  return frame;
+}
+
+/** The arguments of callNextMethod(x, i, ...) for a primitive, which reads values. One that names an
+ * omitted formal of the method stays omitted. */
+async function nextPrimitiveArguments(
+  invocation: BuiltinInvocation,
+): Promise<readonly BuiltinCallArgument[]> {
+  const environment = invocation.currentEnvironment();
+  const arguments_: BuiltinCallArgument[] = [];
+  for (const argument of invocation.arguments) {
+    if (isMissingSubscriptArgument(argument.promise, environment, true)) {
+      arguments_.push(omittedArgument(argument));
+      continue;
+    }
+    const value = await invocation.force(argument.promise);
+    arguments_.push({ ...argument, promise: createForcedPromise(value, environment) });
+  }
+  return arguments_;
+}
+
 async function builtinCallNextMethod(invocation: BuiltinInvocation): Promise<RValue> {
-  const frame = s4DispatchStack(invocation).at(-1);
+  const frame = callingMethodFrame(invocation);
   if (frame === undefined || frame.method === undefined || frame.arguments === undefined) {
     throw new REvaluationError("NRE2127", "callNextMethod() called outside an S4 method.");
   }
-  const arguments_ =
-    invocation.arguments.length === 0
-      ? frame.arguments
-      : await forceInvocationArguments(invocation);
-  const matches = matchingS4Methods(frame.generic, arguments_, invocation);
+  const environment = invocation.currentEnvironment();
+  const explicit = invocation.arguments.length > 0;
+  // The current method decides which one is next, whatever arguments are passed to it.
+  const selection = frame.selection ?? frame.arguments;
+  const matches = matchingS4Methods(frame.generic, selection, invocation);
   const currentIndex = matches.findIndex((candidate) => candidate.definition === frame.method);
-  const next = currentIndex < 0 ? undefined : matches[currentIndex + 1];
-  if (next !== undefined) {
-    const stack = s4DispatchStack(invocation);
-    stack.push({ generic: frame.generic, arguments: arguments_, method: next.definition });
-    try {
-      return await invocation.invoke(next.definition, arguments_, invocation.currentEnvironment());
-    } finally {
-      stack.pop();
-    }
-  }
+  const next = currentIndex < 0 ? undefined : matches[currentIndex + 1]?.definition;
   const fallback = stateMap<string, S4GenericDefinition>(invocation, S4_GENERICS_STATE_KEY).get(
     frame.generic,
   )?.fallback;
-  if (fallback !== undefined && fallback !== frame.method) {
-    // A frame without a method tells a primitive that formal selection is already exhausted.
-    const stack = s4DispatchStack(invocation);
-    stack.push({ generic: frame.generic, arguments: arguments_ });
-    try {
-      return await invocation.invoke(fallback, arguments_, invocation.currentEnvironment());
-    } finally {
-      stack.pop();
-    }
+  const target = next ?? (fallback === frame.method ? undefined : fallback);
+  if (target === undefined)
+    throw new REvaluationError(
+      "NRE2125",
+      `No next method is available for generic '${frame.generic}'.`,
+    );
+  const primitive = target.type === "builtin";
+  const subscript = S4_SUBSCRIPT_GENERICS.has(frame.generic);
+  const supplied = explicit
+    ? primitive
+      ? await nextPrimitiveArguments(invocation)
+      : invocation.arguments
+    : S4_MEMBER_GENERICS.has(frame.generic)
+      ? await nextMemberArguments(frame.arguments, invocation, primitive)
+      : frame.supplied !== undefined && subscript
+        ? nextSubscriptArguments(frame, frame.supplied, environment)
+        : frame.supplied;
+  // Only a primitive takes its first argument as the object. A method matches its arguments by name
+  // and evaluates each one when it is read.
+  const object = primitive ? supplied?.[0] : undefined;
+  const passed = {
+    selection,
+    arguments:
+      object === undefined || object.promise.missing
+        ? frame.arguments
+        : [
+            { name: "x", value: await invocation.force(object.promise) },
+            ...frame.arguments.slice(1),
+          ],
+    ...(supplied === undefined
+      ? {}
+      : {
+          supplied:
+            explicit && subscript && target.type === "closure"
+              ? orderedSubscriptArguments(frame.generic, supplied, target)
+              : supplied,
+        }),
+  };
+  const stack = s4DispatchStack(invocation);
+  // A frame without a method tells a primitive that formal selection is already exhausted.
+  stack.push({
+    generic: frame.generic,
+    ...passed,
+    ...(next === undefined ? {} : { method: next }),
+  });
+  try {
+    return await (supplied === undefined
+      ? invocation.invoke(target, frame.arguments, environment)
+      : invocation.invokeLazy(target, supplied));
+  } finally {
+    stack.pop();
   }
-  throw new REvaluationError(
-    "NRE2125",
-    `No next method is available for generic '${frame.generic}'.`,
-  );
 }
 
 async function builtinMethodsGetDataPart(invocation: BuiltinInvocation): Promise<RValue> {
@@ -102520,7 +102913,16 @@ async function builtinNew(invocation: BuiltinInvocation): Promise<RValue> {
   }
   const merged = s4PrototypeFields(className, definitions);
   for (const slot of methodsClassSlots(className, definitions)) {
-    if (!merged.has(slot.name)) merged.set(slot.name, emptyS4SlotValue(slot.className));
+    if (slot.name === ".xData") merged.set(slot.name, emptyS4Environment(invocation));
+    else if (!merged.has(slot.name)) merged.set(slot.name, emptyS4SlotValue(slot.className));
+  }
+  // The unnamed prototype of an S3 list class is the object's own elements, not a slot.
+  const data = merged.get(".Data");
+  const elementNames = data?.type === "list" ? vectorNames(data) : undefined;
+  if (data?.type === "list" && elementNames?.every((name) => name.length > 0) === true) {
+    merged.delete(".Data");
+    for (const [index, name] of elementNames.entries())
+      merged.set(name, data.values[index] ?? R_NULL);
   }
   const initialNames = [...merged.keys()];
   const initialValues = [...merged.values()];
@@ -102531,12 +102933,19 @@ async function builtinNew(invocation: BuiltinInvocation): Promise<RValue> {
   } satisfies RList;
   const initialized = await invokeS4Initializer(initial, fields, invocation);
   if (initialized !== undefined) return initialized;
+  const ignoresUnnamed =
+    merged.has(".xData") && fields.every((field) => field.suppliedName === undefined);
   for (const field of fields) {
     if (field.suppliedName !== undefined) {
       merged.set(field.name, field.value);
       continue;
     }
+    if (ignoresUnnamed) continue;
     const value = field.value;
+    if (value.type === "environment" && merged.has(".xData")) {
+      merged.set(".xData", value);
+      continue;
+    }
     const sourceClasses =
       isVector(value) && value.s4 === true ? methodsDispatchClasses(value, invocation) : [];
     const compatible =
@@ -102623,10 +103032,20 @@ async function builtinInitialize(invocation: BuiltinInvocation): Promise<RValue>
   }
   const targetClass = objectClasses(object)?.[0] ?? "S4";
   const definitions = stateMap<string, S4ClassDefinition>(invocation, S4_CLASSES_STATE_KEY);
+  // GNU R gives the object a new environment, and reads unnamed arguments only beside a named one.
+  const extendsEnvironment = environmentOf(object) !== undefined;
+  if (extendsEnvironment) object = withS4Environment(object, emptyS4Environment(invocation));
+  const ignoresUnnamed =
+    extendsEnvironment && dots.every((argument) => argument.name === undefined);
   for (const argument of dots) {
     if (argument.promise.missing) continue;
     const value = await invocation.force(argument.promise);
     if (argument.name === undefined) {
+      if (ignoresUnnamed) continue;
+      if (extendsEnvironment && value.type === "environment") {
+        object = withS4Environment(object, value);
+        continue;
+      }
       const sourceClasses =
         isVector(value) && value.s4 === true ? methodsDispatchClasses(value, invocation) : [];
       const targetParents = methodsClassExtends(targetClass, definitions);
@@ -102694,6 +103113,24 @@ async function builtinInitialize(invocation: BuiltinInvocation): Promise<RValue>
     object = { ...object, values: Object.freeze(values) };
   }
   return object;
+}
+
+function emptyS4Environment(invocation: BuiltinInvocation): REnvironment {
+  return createEnvironment(
+    invocation.namespaceEnvironment("methods") ?? invocation.baseEnvironment(),
+    true,
+  );
+}
+
+function withS4Environment(object: RVector, environment: REnvironment): RVector {
+  if (object.type !== "list") return object;
+  const index = vectorNames(object)?.indexOf(".xData") ?? -1;
+  return {
+    ...object,
+    values: Object.freeze(
+      object.values.map((value, position) => (position === index ? environment : value)),
+    ),
+  };
 }
 
 function s4PrototypeFields(
@@ -103365,25 +103802,59 @@ function integerSequence(invocation: BuiltinInvocation, length: number): RIntege
   );
 }
 
+/** Whether an argument is only a chain of names, through forwarding, defaults and dots, that ends
+ * at an omitted argument. Any other expression evaluates, and its errors are real ones. */
+function namesOmittedArgument(promise: BuiltinCallArgument["promise"]): boolean {
+  const visited = new Set<RBinding>();
+  let binding: RBinding | undefined = promise;
+  while (binding?.type === "promise" && binding.state !== "forced" && !visited.has(binding)) {
+    visited.add(binding);
+    const expression: AstNode | null = binding.expression;
+    if (expression === null) return binding.missing;
+    if (expression.kind !== "Identifier") return false;
+    const position: string | undefined = /^\.\.([1-9][0-9]*)$/u.exec(expression.name)?.[1];
+    binding = lookupBinding(binding.environment, position === undefined ? expression.name : "...");
+    if (position !== undefined && binding?.type === "dots")
+      binding = binding.arguments[Number(position) - 1]?.promise;
+  }
+  if (binding?.type === "promise") binding = binding.value;
+  return binding?.type === "symbol" && binding.name === "";
+}
+
+/** Matched values. An argument whose evaluation hit a missing one fails only when it is read, since
+ * GNU R never evaluates an argument that its function does not use. */
+class MatchedArguments extends Map<string, RValue> {
+  readonly #failures = new Map<string, REvaluationError>();
+
+  public defer(name: string, error: REvaluationError): void {
+    this.#failures.set(name, error);
+  }
+
+  public override get(name: string): RValue | undefined {
+    const failure = this.#failures.get(name);
+    if (failure !== undefined) throw failure;
+    return super.get(name);
+  }
+
+  public override has(name: string): boolean {
+    return super.has(name) || this.#failures.has(name);
+  }
+}
+
 async function matchExact(
   invocation: BuiltinInvocation,
   parameterNames: readonly string[],
 ): Promise<Map<string, RValue>> {
   const matchedArguments = await matchLazyArguments(invocation, parameterNames);
-  const matched = new Map<string, RValue>();
+  const matched = new MatchedArguments();
   for (const [name, argument] of matchedArguments) {
     if (argument.promise.missing) continue;
     try {
       matched.set(name, await invocation.force(argument.promise));
     } catch (error) {
-      // Skip an argument the caller forwarded unset. An error inside its evaluation propagates.
-      if (
-        error instanceof REvaluationError &&
-        error.code === "NRE2006" &&
-        isMissingArgumentBinding(argument.promise, new Set(), true)
-      )
-        continue;
-      throw error;
+      if (!(error instanceof REvaluationError) || error.code !== "NRE2006") throw error;
+      // An argument the caller forwarded unset is unset here too.
+      if (!namesOmittedArgument(argument.promise)) matched.defer(name, error);
     }
   }
   return matched;
