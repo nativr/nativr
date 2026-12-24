@@ -3,16 +3,16 @@
   "targetRVersion": "4.6.1",
   "compatibilityProfile": "r-4.6.1",
   "platformProfile": "browser-admissible",
-  "semanticProfileVersion": "0.548.0",
+  "semanticProfileVersion": "0.549.0",
   "reference": {
     "version": "R version 4.6.1 (2026-06-24)",
     "platform": "x86_64-pc-linux-gnu + x86_64-w64-mingw32"
   },
   "sourceDigests": {
     "profiles": "91482a39379a9beb520294c8b0fc9ed90e98780201a381b5ae0bca3d1e337795",
-    "capabilities": "0438a14c4c3e0e1a8b55dd3a19ef9b8ad72623ba20e005ac7063dca10e8157e0",
+    "capabilities": "d29534cbc9d4144b4e4dfa8da310675d6a3c4f306b57372b6652aa5084cf0f59",
     "surface": "57bb1dd3d9fb8fbf1b12c26678d9428434e2affdde5450455c9b9c8d252a65d0",
-    "foundation": "dc99e58583af27d581e338889ac10428e12d85f0c42a945affe88f7bbfd5125f",
+    "foundation": "dcb7ec9920dbb7bf345c63081eddc1c6a59e345956eb019c60801263126ac0ca",
     "oracleV2": "9ee30e2067a6309a9d9800b07ea00d191aebfc4630a4bfeb71aa3fb1d5a2799c",
     "domains": "dd48be8d9419c3d92307448c53724210f16201e1668a958a5e8d7fbd9231f4f8",
     "annotations": "3a56414a1b848d4974f5fc4463ccf0394beaac7b1e5e9dee20ecafa4adf3fbaf"
@@ -47,8 +47,8 @@
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,
-    "registeredBindings": 1422,
-    "qualifiedOverlaps": 1280,
+    "registeredBindings": 1430,
+    "qualifiedOverlaps": 1288,
     "registeredOutsideExportSnapshot": 142,
     "classifiedBindings": 1369,
     "classificationPendingBindings": 1307,
@@ -995,7 +995,7 @@
         "signature": "unknown"
       },
       "runtime": {
-        "compatibility": "api"
+        "compatibility": "behavioral"
       },
       "classification": {
         "status": "pending"
@@ -4791,7 +4791,9 @@
         "type": "closure",
         "formals": ["x", "...", "value"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -4808,7 +4810,9 @@
         "type": "closure",
         "formals": ["x", "...", "value"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -4856,7 +4860,9 @@
         "type": "closure",
         "formals": ["x", "i", "value"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -4885,7 +4891,9 @@
         "type": "closure",
         "formals": ["x", "i", "j", "value"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -5022,7 +5030,9 @@
         "type": "closure",
         "formals": ["x", "...", "exact"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -5070,7 +5080,9 @@
         "type": "closure",
         "formals": ["x", "i", "value"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "assigned",
         "domains": ["data-time", "object-systems"]
@@ -5111,7 +5123,9 @@
         "type": "closure",
         "formals": ["x", "...", "value"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -15236,7 +15250,9 @@
         "type": "closure",
         "formals": ["x", "value"]
       },
-      "runtime": null,
+      "runtime": {
+        "compatibility": "behavioral"
+      },
       "classification": {
         "status": "pending"
       },
@@ -27355,7 +27371,7 @@
         "signature": "unknown"
       },
       "runtime": {
-        "compatibility": "api"
+        "compatibility": "behavioral"
       },
       "classification": {
         "status": "pending"

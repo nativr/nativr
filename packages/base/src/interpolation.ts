@@ -206,7 +206,11 @@ interface CoordinatePair {
 }
 
 async function builtinApprox(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, APPROX_PARAMETERS);
+  const { matched } = await matchBuiltinArguments(invocation, APPROX_PARAMETERS, [
+    "xout",
+    "yleft",
+    "yright",
+  ]);
   const coordinates = await approxCoordinates(invocation, matched);
   const method = await approxChoice(
     invocation,
@@ -275,7 +279,10 @@ async function builtinApprox(invocation: BuiltinInvocation): Promise<RValue> {
 }
 
 async function builtinApproxFunction(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, APPROXFUN_PARAMETERS);
+  const { matched } = await matchBuiltinArguments(invocation, APPROXFUN_PARAMETERS, [
+    "yleft",
+    "yright",
+  ]);
   const coordinates = await approxCoordinates(invocation, matched);
   const method = await approxChoice(
     invocation,
@@ -357,7 +364,7 @@ async function builtinApproxFunction(invocation: BuiltinInvocation): Promise<RVa
 }
 
 async function builtinSpline(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, SPLINE_PARAMETERS);
+  const { matched } = await matchBuiltinArguments(invocation, SPLINE_PARAMETERS, ["xout"]);
   const coordinates = await approxCoordinates(invocation, matched);
   const tieMethod = await approxTies(invocation, matched.get("ties"));
   let samples = await regularizeSamples(

@@ -2,6 +2,7 @@ import {
   createEnvironment,
   createMissingPromise,
   createPromise,
+  isOmittedArgument,
   matchArguments,
   matchArgumentsWithWarnings,
   NativRError,
@@ -22,6 +23,7 @@ export interface BuiltinDefaultParameter {
 export async function matchBuiltinDefaults(
   invocation: BuiltinInvocation,
   parameters: readonly BuiltinDefaultParameter[],
+  optional: readonly string[] = [],
 ): Promise<
   MatchedBuiltinArguments & {
     readonly supplied: ReadonlySet<string>;
@@ -31,6 +33,7 @@ export async function matchBuiltinDefaults(
   const result = await matchBuiltinArguments(
     invocation,
     parameters.map(({ name }) => name),
+    optional,
   );
   const environment = createEnvironment(invocation.baseEnvironment());
   const matched = new Map<string, BuiltinCallArgument>();
@@ -42,8 +45,7 @@ export async function matchBuiltinDefaults(
       continue;
     }
     const actual = result.matched.get(parameter.name);
-    const present =
-      actual !== undefined && !(actual.promise.expression === null && actual.promise.missing);
+    const present = actual !== undefined;
     const promise = present
       ? actual.promise
       : parameter.defaultValue === undefined
@@ -89,17 +91,44 @@ export interface MatchedBuiltinArguments {
   readonly dots: readonly BuiltinCallArgument[];
 }
 
-/** Use closure matching for builtins that declare named formals, without forcing arguments. */
+/**
+ * Use closure matching for builtins that declare named formals, without forcing arguments. An empty
+ * argument is left out, so its formal takes the default. `optional` names the formals that GNU R
+ * tests with missing(), or never reads: there a forwarded omitted argument is left out as well.
+ * For any other formal, reading one is an error that names the caller's variable.
+ */
 export async function matchBuiltinArguments(
   invocation: BuiltinInvocation,
   parameters: readonly string[],
+  optional: readonly string[] = [],
+): Promise<MatchedBuiltinArguments> {
+  return matchWithWork(invocation, parameters, optional, () => invocation.context.checkpoint());
+}
+
+/**
+ * Match the current arguments again, with the formals of the method that the function carries out
+ * itself. The function's own match has already counted them, so this one costs no steps.
+ */
+export async function matchMethodArguments(
+  invocation: BuiltinInvocation,
+  parameters: readonly string[],
+  optional: readonly string[] = [],
+): Promise<MatchedBuiltinArguments> {
+  return matchWithWork(invocation, parameters, optional, () => undefined);
+}
+
+async function matchWithWork(
+  invocation: BuiltinInvocation,
+  parameters: readonly string[],
+  optional: readonly string[],
+  checkWork: () => void,
 ): Promise<MatchedBuiltinArguments> {
   const options = {
     codes: { duplicate: "NRE2102", ambiguous: "NRE2104", unused: "NRE2101" },
-    checkWork: () => invocation.context.checkpoint(),
+    checkWork,
   };
-  return partialMatchWarningsEnabled(invocation.state)
-    ? matchArgumentsWithWarnings(
+  const result = partialMatchWarningsEnabled(invocation.state)
+    ? await matchArgumentsWithWarnings(
         invocation.arguments,
         parameters,
         async (match) => {
@@ -112,6 +141,18 @@ export async function matchBuiltinArguments(
         options,
       )
     : matchArguments(invocation.arguments, parameters, options);
+  leaveOutOmitted(result.matched, optional);
+  return result;
+}
+
+/** Drop matched arguments that are empty, or that name an omitted one for an optional formal. */
+export function leaveOutOmitted(
+  matched: Map<string, BuiltinCallArgument>,
+  optional: readonly string[],
+): void {
+  for (const [name, { promise }] of matched)
+    if (promise.missing || (optional.includes(name) && isOmittedArgument(promise)))
+      matched.delete(name);
 }
 
 /** Match an already-selected argument list against one callable's ordinary formals. */
@@ -128,9 +169,12 @@ export function matchBuiltinCallArguments(
 export function matchLeadingDotsArguments(
   invocation: BuiltinInvocation,
   trailingParameters: readonly string[],
+  optional: readonly string[] = [],
 ): MatchedBuiltinArguments {
-  return matchArguments(invocation.arguments, ["...", ...trailingParameters], {
+  const result = matchArguments(invocation.arguments, ["...", ...trailingParameters], {
     codes: { duplicate: "NRE2102", ambiguous: "NRE2104", unused: "NRE2101" },
     checkWork: () => invocation.context.checkpoint(),
   });
+  leaveOutOmitted(result.matched, optional);
+  return result;
 }

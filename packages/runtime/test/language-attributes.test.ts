@@ -170,15 +170,13 @@ describe("language metadata and executable syntax", () => {
         { ...DEFAULT_RUNTIME_LIMITS, maxVectorLength: 2 },
         { cancelled: false },
       );
-    expect(replaceLanguageElement(source, integerVector([1_000_000_000]), R_NULL, bounded())).toBe(
-      source,
-    );
-    const absent = language(
-      replaceLanguageElement(source, characterVector(["absent"]), R_NULL, bounded()),
-    );
-    expect(languageValueEntries(absent)?.names).toEqual(["head", "a"]);
-    expect(absent.attributes.get("note")).toBe(note);
-    expect(deparseAst(absent.expression)).toBe(deparseAst(source.expression));
+    // GNU R rejects the deletion of an element that is not there.
+    expect(() =>
+      replaceLanguageElement(source, integerVector([1_000_000_000]), R_NULL, bounded()),
+    ).toThrowError("subscript out of bounds");
+    expect(() =>
+      replaceLanguageElement(source, integerVector([3]), R_NULL, bounded()),
+    ).toThrowError("subscript out of bounds");
     const removed = language(replaceLanguageElement(source, integerVector([2]), R_NULL, bounded()));
     expect(languageValueEntries(removed)?.nodes.length).toBe(1);
     expect(languageValueEntries(removed)?.names).toEqual(["head"]);

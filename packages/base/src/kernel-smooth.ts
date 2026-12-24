@@ -89,7 +89,7 @@ export const KERNEL_SMOOTH_BUILTIN_SPEC: {
 };
 
 async function builtinKernelSmooth(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, PARAMETERS);
+  const { matched } = await matchBuiltinArguments(invocation, PARAMETERS, ["x.points"]);
   const x = numericValues(await required(invocation, matched.get("x"), "x"), "x");
   const y = numericValues(await required(invocation, matched.get("y"), "y"), "y");
   const kernel = await kernelControl(invocation, matched.get("kernel"));

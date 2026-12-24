@@ -13,6 +13,7 @@ export {
   partialMatchWarningsEnabled,
 } from "./arguments.js";
 export {
+  assignmentTargetName,
   embeddedValueAst,
   quoteLanguageNode,
   replaceLanguageNames,
@@ -32,9 +33,17 @@ export { isCanonicalBase64 } from "./base64.js";
 export {
   createEnvironment,
   environmentOf,
+  environmentNames,
   createForcedPromise,
   createMissingPromise,
-  acceptsForwardedMissingSubscript,
+  forwardedMissingSubscripts,
+  fewerDotsMessage,
+  missingArgumentError,
+  isEmptySymbol,
+  isMissingFormal,
+  isOmittedArgument,
+  isOmittedName,
+  omittedBindingValue,
   omittedFrameSubscript,
   omittedFrameSubscriptError,
   isMissingSubscriptArgument,
@@ -100,14 +109,22 @@ export {
   languageValueAst,
   quoteLanguageAst,
 } from "./language.js";
+export { formulaTermComponents } from "./formula-terms.js";
 export { deparseAstLines, deparseClosureLines } from "./language-deparse.js";
 export type { DeparseLinesOptions } from "./language-deparse.js";
 export { censusRuntimeMemory, estimateRObjectSize } from "./memory.js";
+export { atomicText, doubleToCharacter, formatFloatingMagnitude } from "./number-text.js";
+export type { CharacterFormat, FloatingLengthGuard } from "./number-text.js";
 export { makeUniqueNames } from "./unique-names.js";
 export { translatePosixCharacterClasses } from "./regex.js";
 export { normalizePosixCharacterClasses } from "./regex.js";
 
-export { logicalCondition, parseLogicalString } from "./logical-condition.js";
+export {
+  dropsDimensions,
+  logicalCondition,
+  parseLogicalString,
+  shortCircuit,
+} from "./logical-condition.js";
 export {
   compressGzipBytes,
   decodeRBase64Resource,
@@ -195,7 +212,11 @@ export {
   runtimeOutputRouter,
   HOST_ELEMENTARY_MATH,
 } from "./values.js";
+export { extractFrameElement, replaceFrame, subsetFrame } from "./data-frame-subset.js";
+export type { FrameOperation } from "./data-frame-subset.js";
 export {
+  copyElements,
+  dropFactorLevels,
   extractListMember,
   extractVectorElement,
   extractArrayCell,
@@ -204,9 +225,14 @@ export {
   replaceDimensions,
   replaceCoordinateMatrix,
   replaceListMember,
+  replaceNullTarget,
   replaceTwoDimensions,
   replaceVectorElement,
+  assignVectorElement,
   replaceVectorSubset,
+  matchClassedLevels,
+  matchesLevelsByClass,
+  storageTypeName,
   subsetCoordinateMatrix,
   subsetDimensions,
   subsetTwoDimensions,

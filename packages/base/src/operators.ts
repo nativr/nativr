@@ -1,4 +1,5 @@
 import {
+  atomicText,
   RTypeMismatchError,
   RUnsupportedFeatureError,
   characterVector,
@@ -20,6 +21,7 @@ import {
   withNames,
 } from "@nativr/runtime";
 import type {
+  CharacterFormat,
   ElementaryMath,
   OperatorContext,
   RCharacterVector,
@@ -480,6 +482,9 @@ function compareVectors(
   const missing = new Uint8Array(length);
   const characterMode =
     lhs.type === "character" || rhs.type === "character" || isFactor(lhs) || isFactor(rhs);
+  const format = characterMode ? context.characterFormat() : undefined;
+  const leftText = operandText(lhs, format);
+  const rightText = operandText(rhs, format);
   const complexMode = lhs.type === "complex" || rhs.type === "complex";
   if (complexMode && !characterMode && !["==", "!="].includes(operator)) {
     throw new RTypeMismatchError("NRT3115", "Invalid comparison with complex values.");
@@ -511,12 +516,8 @@ function compareVectors(
         leftValue.real === rightValue.real && leftValue.imaginary === rightValue.imaginary;
       values[index] = operator === "==" ? (equal ? 1 : 0) : equal ? 0 : 1;
     } else {
-      const leftValue = characterMode
-        ? comparableString(lhs, leftIndex)
-        : comparableNumber(lhs, leftIndex);
-      const rightValue = characterMode
-        ? comparableString(rhs, rightIndex)
-        : comparableNumber(rhs, rightIndex);
+      const leftValue = leftText?.(leftIndex) ?? comparableNumber(lhs, leftIndex);
+      const rightValue = rightText?.(rightIndex) ?? comparableNumber(rhs, rightIndex);
       values[index] = applyComparison(operator, leftValue, rightValue) ? 1 : 0;
     }
   }
@@ -547,6 +548,7 @@ function compareListVectors(
   const length = recycledLength(context, lhs.length, rhs.length, warningCall);
   if (length === 0) return logicalVector([]);
   const characterMode = membershipHasCharacter(lhs) || membershipHasCharacter(rhs);
+  const format = characterMode ? context.characterFormat() : undefined;
   const values = new Uint8Array(length);
   const missing = new Uint8Array(length);
   for (let index = 0; index < length; index += 1) {
@@ -558,8 +560,8 @@ function compareListVectors(
       continue;
     }
     const equal =
-      membershipKey(lhs, leftIndex, characterMode) ===
-      membershipKey(rhs, rightIndex, characterMode);
+      membershipKey(lhs, leftIndex, characterMode, format) ===
+      membershipKey(rhs, rightIndex, characterMode, format);
     values[index] = operator === "==" ? (equal ? 1 : 0) : equal ? 0 : 1;
   }
   context.allocate(length);
@@ -643,15 +645,16 @@ function membershipVector(context: OperatorContext, left: RValue, right: RValue)
   const rhs = requireMembershipVector(right);
   const characterMode = membershipHasCharacter(lhs) || membershipHasCharacter(rhs);
   context.allocate(lhs.length + rhs.length);
+  const format = characterMode ? context.characterFormat() : undefined;
   const table = new Set<string>();
   for (let index = 0; index < rhs.length; index += 1) {
     context.checkpoint();
-    table.add(membershipKey(rhs, index, characterMode));
+    table.add(membershipKey(rhs, index, characterMode, format));
   }
   const values = new Uint8Array(lhs.length);
   for (let index = 0; index < lhs.length; index += 1) {
     context.checkpoint();
-    values[index] = table.has(membershipKey(lhs, index, characterMode)) ? 1 : 0;
+    values[index] = table.has(membershipKey(lhs, index, characterMode, format)) ? 1 : 0;
   }
   return logicalVector(values);
 }
@@ -670,14 +673,19 @@ function membershipHasCharacter(value: MembershipVector): boolean {
   );
 }
 
-function membershipKey(value: MembershipVector, index: number, characterMode: boolean): string {
-  if (value.type !== "list") return comparisonKey(value, index, characterMode);
+function membershipKey(
+  value: MembershipVector,
+  index: number,
+  characterMode: boolean,
+  format: CharacterFormat | undefined,
+): string {
+  if (value.type !== "list") return comparisonKey(value, index, characterMode, format);
   const entry = value.values[index];
   if (entry === undefined || entry.type === "null") return "NULL";
-  if (isAtomic(entry) && entry.length === 1) return comparisonKey(entry, 0, characterMode);
+  if (isAtomic(entry) && entry.length === 1) return comparisonKey(entry, 0, characterMode, format);
   if (isAtomic(entry)) {
     return `vector:${entry.type}:${Array.from({ length: entry.length }, (_, position) =>
-      comparisonKey(entry, position, characterMode),
+      comparisonKey(entry, position, characterMode, format),
     ).join("|")}`;
   }
   return `object:${entry.type}`;
@@ -805,21 +813,35 @@ function comparisonMissing(vector: AtomicVector, index: number): boolean {
   );
 }
 
-function comparableString(vector: AtomicVector, index: number): string {
+/** The text of each element of an operand. One recycled element is converted once. */
+function operandText(
+  vector: AtomicVector,
+  /** Absent when the operands are not compared as text. */
+  format: CharacterFormat | undefined,
+): ((index: number) => string) | undefined {
+  if (format === undefined) return undefined;
+  if (vector.length !== 1) return (index) => comparableString(vector, index, format);
+  let text: string | undefined;
+  return () => (text ??= comparableString(vector, 0, format));
+}
+
+function comparableString(
+  vector: AtomicVector,
+  index: number,
+  format: CharacterFormat | undefined,
+): string {
   if (isFactor(vector)) {
     return factorLevels(vector)[(vector.values[index] ?? 0) - 1] ?? "";
   }
-  if (vector.type === "character") return vector.values[index] ?? "";
-  if (vector.type === "logical") return numericAt(vector, index) === 0 ? "FALSE" : "TRUE";
-  if (vector.type === "raw") return (vector.values[index] ?? 0).toString(16).padStart(2, "0");
-  if (vector.type === "complex") {
-    const value = complexAt(vector, index);
-    return `${String(value.real)}${value.imaginary < 0 ? "" : "+"}${String(value.imaginary)}i`;
-  }
-  return String(numericAt(vector, index));
+  return atomicText(vector, index, format);
 }
 
-function comparisonKey(vector: AtomicVector, index: number, characterMode: boolean): string {
+function comparisonKey(
+  vector: AtomicVector,
+  index: number,
+  characterMode: boolean,
+  format: CharacterFormat | undefined,
+): string {
   if (isMissing(vector, index)) return "NA";
   if (isFactor(vector) && factorLabelAt(vector, index) === undefined) return "NA";
   if (vector.type === "double" && Number.isNaN(vector.values[index])) return "NaN";
@@ -835,7 +857,7 @@ function comparisonKey(vector: AtomicVector, index: number, characterMode: boole
   }
   if (vector.type === "raw") return `r:${String(vector.values[index] ?? 0)}`;
   return characterMode
-    ? `s:${comparableString(vector, index)}`
+    ? `s:${comparableString(vector, index, format)}`
     : `n:${String(vector.type === "character" ? Number(vector.values[index] ?? "") : comparableNumber(vector, index))}`;
 }
 

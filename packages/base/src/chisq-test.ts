@@ -26,6 +26,7 @@ export function createChiSquareTest(helpers: ChiSquareTestHelpers) {
     listValue,
     logicalVector,
     subsetVector,
+    vectorClasses,
     vectorDimensions,
     vectorNames,
     withAttribute,
@@ -47,19 +48,27 @@ export function createChiSquareTest(helpers: ChiSquareTestHelpers) {
   async function builtinChiSquareTest(invocation: BuiltinInvocation): Promise<RValue> {
     const parsed = await matchBuiltinArguments(invocation, PARAMETERS);
     const xArgument = parsed.matched.get("x");
-    const x = await forceRequired(invocation, xArgument, "x");
-    const yArgument = parsed.matched.get("y");
-    const y =
+    let x = await forceRequired(invocation, xArgument, "x");
+    if (x.type === "list" && vectorClasses(x)?.includes("data.frame") === true) {
+      const asMatrix = await invocation.namespaceBinding("base", "as.matrix");
+      if (asMatrix === undefined)
+        throw new REvaluationError("NRE2001", "Object 'as.matrix' not found.");
+      x = await invocation.invoke(asMatrix, [{ value: x }]);
+    }
+    // A matrix is a table of counts unless it has one row or one column, and leaves `y` unread.
+    let shape = "length" in x ? vectorDimensions(x) : undefined;
+    if (shape?.length === 2 && Math.min(...shape) === 1) {
+      x = withoutAttribute(withoutAttribute(x as RVector, "dim"), "dimnames");
+      shape = undefined;
+    }
+    const yArgument = shape?.length === 2 ? undefined : parsed.matched.get("y");
+    const suppliedY =
       yArgument === undefined || yArgument.promise.missing
         ? undefined
         : await invocation.force(yArgument.promise);
-    const correct = await scalarFlag(invocation, parsed.matched.get("correct"), true, "correct");
-    const rescale = await scalarFlag(
-      invocation,
-      parsed.matched.get("rescale.p"),
-      false,
-      "rescale.p",
-    );
+    const y = suppliedY?.type === "null" ? undefined : suppliedY;
+    const readCorrect = (): Promise<boolean> =>
+      scalarFlag(invocation, parsed.matched.get("correct"), true, "correct");
     const simulate = await scalarFlag(
       invocation,
       parsed.matched.get("simulate.p.value"),
@@ -83,7 +92,13 @@ export function createChiSquareTest(helpers: ChiSquareTestHelpers) {
       if (dimnames?.type === "list" && dimnames.length === 2) {
         observed = withAttribute(observed, "dimnames", withNames(dimnames, [xLabel, yLabel]));
       }
-      return contingencyTest(invocation, observed, `${xLabel} and ${yLabel}`, correct, replicates);
+      return contingencyTest(
+        invocation,
+        observed,
+        `${xLabel} and ${yLabel}`,
+        await readCorrect(),
+        replicates,
+      );
     }
 
     const observed = numericCounts(x, "x");
@@ -93,7 +108,7 @@ export function createChiSquareTest(helpers: ChiSquareTestHelpers) {
         invocation,
         observed,
         argumentLabel(xArgument, "x"),
-        correct,
+        await readCorrect(),
         replicates,
       );
     }
@@ -105,7 +120,7 @@ export function createChiSquareTest(helpers: ChiSquareTestHelpers) {
       observed,
       argumentLabel(xArgument, "x"),
       parsed.matched.get("p"),
-      rescale,
+      () => scalarFlag(invocation, parsed.matched.get("rescale.p"), false, "rescale.p"),
       replicates,
     );
   }
@@ -115,7 +130,7 @@ export function createChiSquareTest(helpers: ChiSquareTestHelpers) {
     observed: NumericVector,
     dataName: string,
     probabilityArgument: BuiltinCallArgument | undefined,
-    rescale: boolean,
+    readRescale: () => Promise<boolean>,
     replicates: number | undefined,
   ): Promise<RValue> {
     if (observed.length < 2) {
@@ -137,7 +152,7 @@ export function createChiSquareTest(helpers: ChiSquareTestHelpers) {
     if (!(probabilityTotal > 0)) {
       throw new RTypeMismatchError("NRT3423", "probabilities must be non-negative");
     }
-    if (!rescale && Math.abs(probabilityTotal - 1) > Math.sqrt(Number.EPSILON)) {
+    if (Math.abs(probabilityTotal - 1) > Math.sqrt(Number.EPSILON) && !(await readRescale())) {
       throw new RTypeMismatchError("NRT3423", "probabilities must sum to 1.");
     }
     const normalized = probability.map((value) => value / probabilityTotal);

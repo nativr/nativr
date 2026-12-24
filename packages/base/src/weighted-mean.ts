@@ -53,7 +53,7 @@ async function builtinWeightedMean(invocation: BuiltinInvocation): Promise<RValu
 }
 
 async function builtinWeightedMeanDefault(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, DEFAULT_PARAMETERS);
+  const { matched } = await matchBuiltinArguments(invocation, DEFAULT_PARAMETERS, ["w"]);
   const x = numericVector(
     await invocation.force(requiredArgument(matched.get("x"), "weighted.mean.default").promise),
     "x",

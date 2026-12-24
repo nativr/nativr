@@ -1,4 +1,5 @@
-import { HOST_ELEMENTARY_MATH } from "./values.js";
+import { BASE_OPTIONS_STATE_KEY, HOST_ELEMENTARY_MATH, runtimeOutputRouter } from "./values.js";
+import type { CharacterFormat } from "./number-text.js";
 import { REvaluationError, RResourceLimitError } from "./errors.js";
 import type {
   CancellationToken,
@@ -7,7 +8,7 @@ import type {
   RDataViewEvent,
   RGraphicsEvent,
   ROutput,
-  RuntimeOutputRouter,
+  RValue,
   RWarning,
   RuntimeLimits,
   ElementaryMath,
@@ -72,20 +73,32 @@ export class EvaluationContext implements OperatorContext {
     bytes: number;
   }[] = [];
   readonly #warningCaptures: RWarning[][] = [];
-  readonly #outputRouter: (() => RuntimeOutputRouter | undefined) | undefined;
+  readonly #state: ReadonlyMap<string, unknown>;
+  #countsSteps = true;
 
   public readonly math: ElementaryMath;
 
   public constructor(
     limits: RuntimeLimits,
     cancellation: CancellationToken,
-    outputRouter?: () => RuntimeOutputRouter | undefined,
+    /** Session state holding the output router and the options. */
+    state: ReadonlyMap<string, unknown> = new Map(),
     math: ElementaryMath = HOST_ELEMENTARY_MATH,
   ) {
     this.limits = limits;
     this.cancellation = cancellation;
-    this.#outputRouter = outputRouter;
+    this.#state = state;
     this.math = math;
+  }
+
+  public characterFormat(): CharacterFormat {
+    const options = this.#state.get(BASE_OPTIONS_STATE_KEY);
+    if (!(options instanceof Map)) return { scipen: 0 };
+    const penalty = options.get("scipen") as RValue | undefined;
+    const mark = options.get("OutDec") as RValue | undefined;
+    const scipen = penalty?.type === "integer" ? (penalty.values[0] ?? 0) : 0;
+    const decimalMark = mark?.type === "character" ? mark.values[0] : undefined;
+    return decimalMark === undefined || decimalMark === "." ? { scipen } : { scipen, decimalMark };
   }
 
   public checkpoint(cost = 1): void {
@@ -101,11 +114,22 @@ export class EvaluationContext implements OperatorContext {
       if (this.#transientTimeLimit) this.#clearTimeLimit();
       throw new REvaluationError("NRE2260", "reached CPU time limit");
     }
+    if (!this.#countsSteps) return;
     this.steps += cost;
     if (this.steps > this.limits.maxSteps) {
       throw new RResourceLimitError("NRL4001", "Evaluation step limit exceeded.", {
         details: { maxSteps: this.limits.maxSteps },
       });
+    }
+  }
+
+  public withoutSteps<T>(work: () => T): T {
+    const counted = this.#countsSteps;
+    this.#countsSteps = false;
+    try {
+      return work();
+    } finally {
+      this.#countsSteps = counted;
     }
   }
 
@@ -178,7 +202,7 @@ export class EvaluationContext implements OperatorContext {
       capture.output.push(output);
       return;
     }
-    const outputRouter = this.#outputRouter?.();
+    const outputRouter = runtimeOutputRouter(this.#state);
     if (outputRouter !== undefined && !outputRouter.routeOutput(output, this.limits)) {
       return;
     }

@@ -1,4 +1,5 @@
-import { REvaluationError } from "./errors.js";
+import { REvaluationError, recordErrorConditionClasses } from "./errors.js";
+import type { NativRError } from "./errors.js";
 import type { AstNode } from "@nativr/ast";
 import type {
   RActiveBinding,
@@ -7,6 +8,7 @@ import type {
   RClosure,
   REnvironment,
   RPromise,
+  RSymbol,
   RValue,
 } from "./values.js";
 
@@ -23,6 +25,7 @@ export function createEnvironment(parent: REnvironment | null, hashed = false): 
     locked: false,
     lockedBindings: new Set(),
     bindings: new Map(),
+    formalCount: 0,
   };
 }
 
@@ -84,7 +87,20 @@ export function removeBinding(environment: REnvironment, name: string): boolean 
       `Cannot remove binding '${name}' from a locked environment.`,
     );
   }
+  if (environment.formalCount > 0) {
+    const position = [...environment.bindings.keys()].indexOf(name);
+    if (position >= 0 && position < environment.formalCount) environment.formalCount -= 1;
+  }
   return environment.bindings.delete(name);
+}
+
+/** Binding names in the order that unsorted listings use. A hashed environment keeps the order of
+ * insertion. A call frame gives its newest variables first, then its formals as declared. */
+export function environmentNames(environment: REnvironment): string[] {
+  const names = [...environment.bindings.keys()];
+  if (environment.hashed) return names;
+  const formals = names.splice(0, environment.formalCount);
+  return [...names.reverse(), ...formals];
 }
 
 /** Resolve a binding through the lexical parent chain. */
@@ -157,10 +173,10 @@ export async function forcePromise(
     return promise.value;
   }
   if (promise.state === "forcing") {
-    throw new REvaluationError("NRE2010", "Promise is already under evaluation.");
+    throw new REvaluationError("NRE2010", PROMISE_CYCLE_MESSAGE);
   }
   if (promise.expression === null) {
-    throw new REvaluationError("NRE2006", missingArgumentMessage(promise));
+    throw missingArgumentError(promise.missingName);
   }
 
   promise.state = "forcing";
@@ -175,43 +191,81 @@ export async function forcePromise(
   }
 }
 
-/** Whether a name in one call frame denotes an omitted argument, following forwarded arguments.
- * Enclosing frames do not count: GNU R reports their missing arguments as errors. */
-function isOmittedArgument(
-  name: string,
-  environment: REnvironment,
-  visited: Set<RPromise> | undefined,
-): boolean {
-  const position = /^\.\.([1-9][0-9]*)$/u.exec(name)?.[1];
-  let binding = environment.bindings.get(position === undefined ? name : "...");
-  if (position !== undefined && binding?.type === "dots")
-    binding = binding.arguments[Number(position) - 1]?.promise;
-  if (binding?.type === "symbol") return binding.name === "";
-  if (binding?.type !== "promise") return false;
-  if (binding.missing) return binding.expression === null;
-  if (binding.state === "forced")
-    return binding.value?.type === "symbol" && binding.value.name === "";
-  if (binding.expression?.kind !== "Identifier" || visited?.has(binding)) return false;
-  return isOmittedArgument(
-    binding.expression.name,
-    binding.environment,
-    (visited ?? new Set()).add(binding),
-  );
+/** What a name denotes in one call frame: a promise to follow, or whether it is omitted. A frame
+ * holds its formals and `..N`. Names of enclosing frames are ordinary variables there. */
+function frameArgument(name: string, environment: REnvironment): RPromise | boolean {
+  const position = name.startsWith("..") ? /^\.\.([1-9][0-9]*)$/u.exec(name)?.[1] : undefined;
+  if (position === undefined) {
+    const binding = environment.bindings.get(name);
+    if (binding?.type === "symbol") return binding.name === "";
+    return binding?.type === "promise" ? binding : false;
+  }
+  const dots = environment.bindings.get("...");
+  return dots?.type === "dots" && (dots.arguments[Number(position) - 1]?.promise ?? true);
 }
 
+/** Whether an argument was left out: empty in its call, or a bare name that stands for an omitted
+ * argument of the frame that wrote it. A default counts as the argument it names, so a chain of
+ * defaults is followed to its end, and one that returns to its start has no value. */
+export function isOmittedArgument(argument: RPromise): boolean {
+  let current = argument;
+  let visited: Set<RPromise> | undefined;
+  while (true) {
+    if (current.expression === null) return current.missing;
+    if (current.expression.kind !== "Identifier") return false;
+    if (current.state === "forced" && !isEmptySymbol(current.value)) return false;
+    const next = frameArgument(current.expression.name, current.environment);
+    if (typeof next === "boolean") return next;
+    if (next === current || visited?.has(next) === true) return true;
+    (visited ??= new Set()).add(current);
+    current = next;
+  }
+}
+
+/** Whether a formal has no value of its own: it was left out, or it uses its default. */
+export function isMissingFormal(formal: RPromise | undefined): boolean {
+  return formal === undefined || formal.missing || isOmittedArgument(formal);
+}
+
+/** Whether a name used as an argument in this frame stands for an omitted one. */
+export function isOmittedName(name: string, environment: REnvironment): boolean {
+  const argument = frameArgument(name, environment);
+  return typeof argument === "boolean" ? argument : isOmittedArgument(argument);
+}
+
+const EMPTY_SYMBOL: RSymbol = Object.freeze({ type: "symbol", name: "" });
+
+/** Whether a value is the empty symbol, which stands for an empty argument in calls and lists. */
+export function isEmptySymbol(value: RBinding | undefined): boolean {
+  return value?.type === "symbol" && value.name === "";
+}
+
+/** The value a variable holds when its argument was omitted: the empty symbol, or undefined for
+ * any other binding. Nothing is evaluated. */
+export function omittedBindingValue(binding: RBinding): RSymbol | undefined {
+  return (binding.type === "promise" && binding.missing && binding.expression === null) ||
+    (binding.type === "dots" && binding.arguments.length === 0)
+    ? EMPTY_SYMBOL
+    : undefined;
+}
+
+/** Which omitted arguments of its caller an object accepts as empty subscripts. "call" follows
+ * names written in the subscript call itself, and "any" also those that arrived through dots. */
+export type ForwardedSubscripts = "none" | "call" | "any";
+
 /** Whether subscript syntax is empty, or names an omitted argument of the current call. A method
- * that evaluates its subscripts accepts only the first: `forwarded` is false there. */
+ * that evaluates its subscripts accepts only the first: `forwarded` is "none" there. */
 export function isMissingSubscript(
   expression: AstNode | null | undefined,
   environment: REnvironment,
-  forwarded = true,
+  forwarded: ForwardedSubscripts = "call",
 ): boolean {
   if (expression?.kind === "UnsupportedExpression")
     return expression.feature === "missing argument";
   return (
-    forwarded &&
+    forwarded !== "none" &&
     expression?.kind === "Identifier" &&
-    isOmittedArgument(expression.name, environment, undefined)
+    isOmittedName(expression.name, environment)
   );
 }
 
@@ -219,12 +273,12 @@ export function isMissingSubscript(
 export function isMissingSubscriptArgument(
   promise: RPromise,
   environment: REnvironment,
-  forwarded = true,
+  forwarded: ForwardedSubscripts = "call",
 ): boolean {
   return (
     promise.missing ||
-    (promise.environment === environment &&
-      isMissingSubscript(promise.expression, environment, forwarded))
+    ((forwarded === "any" || promise.environment === environment) &&
+      isMissingSubscript(promise.expression, promise.environment, forwarded))
   );
 }
 
@@ -256,12 +310,14 @@ const SUBSCRIPT_FORCING_CLASSES: ReadonlyMap<string, ReadonlySet<string>> = new 
   ["[[<-", new Set(["factor", "numeric_version"])],
 ]);
 
-/** Whether an omitted argument forwarded as a subscript of this object counts as empty. */
-export function acceptsForwardedMissingSubscript(target: RValue, generic: string): boolean {
+/** Which omitted arguments forwarded as subscripts of this object count as empty. A data frame's
+ * method tests its own formals, so it follows names from any frame. */
+export function forwardedMissingSubscripts(target: RValue, generic: string): ForwardedSubscripts {
   const classes = "attributes" in target ? target.attributes.get("class") : undefined;
-  if (classes?.type !== "character") return true;
+  if (classes?.type !== "character") return "call";
   const forcing = SUBSCRIPT_FORCING_CLASSES.get(generic);
-  return !classes.values.some((name) => forcing?.has(name));
+  if (classes.values.some((name) => forcing?.has(name))) return "none";
+  return classes.values.includes("data.frame") ? "any" : "call";
 }
 
 /** The subscript a data-frame `[[` reports as omitted. It reads the column of a cell first. */
@@ -277,7 +333,23 @@ export function omittedFrameSubscriptError(count: number, position: number): REv
   return new REvaluationError("NRE2103", `argument "${name}" is missing, with no default`);
 }
 
-/** Render the name at the missing promise's origin without forcing forwarded arguments. */
-export function missingArgumentMessage(promise: RPromise): string {
-  return `argument${promise.missingName === undefined ? "" : ` "${promise.missingName}"`} is missing, with no default`;
+/** The error for reading an omitted argument. A variable access has its own condition class. */
+export function missingArgumentError(name: string | undefined): NativRError {
+  const error = new REvaluationError("NRE2006", missingArgumentMessage(name));
+  if (name !== undefined)
+    recordErrorConditionClasses(error, ["getvarError", "missingArgError", "error", "condition"]);
+  return error;
+}
+
+export const PROMISE_CYCLE_MESSAGE =
+  "promise already under evaluation: recursive default argument reference or earlier problems?";
+
+/** The error text for `..N` and `...elt(N)` past the end of the dots. */
+export function fewerDotsMessage(position: number): string {
+  return `the ... list contains fewer than ${position} element${position === 1 ? "" : "s"}`;
+}
+
+/** Name the omitted variable, or nothing for an argument left empty in its call. */
+export function missingArgumentMessage(name: string | undefined): string {
+  return `argument${name === undefined ? "" : ` "${name}"`} is missing, with no default`;
 }
