@@ -23,6 +23,7 @@ import {
   BOX_OPTIMIZATION_BACKEND_STATE_KEY,
   type BoxOptimizationBackend,
 } from "./box-optimization.js";
+import { leaveOutOmitted } from "./arguments.js";
 import type { OptimControls } from "./optimization-controls.js";
 import { nextNormal, nextRandom, randomState } from "./random.js";
 
@@ -177,6 +178,7 @@ const GAUSS_WEIGHTS = [
 
 async function builtinIntegrate(invocation: BuiltinInvocation): Promise<RValue> {
   const { matched, dots } = matchIntegrateArguments(invocation);
+  leaveOutOmitted(matched, ["stop.on.error", "keep.xy", "aux"]);
   const callable = await forceRequiredIntegration(invocation, matched.get("f"), "f");
   if (callable.type !== "closure" && callable.type !== "builtin") {
     throw new RTypeMismatchError("NRT3468", "integrate() 'f' must be a function.");
@@ -487,7 +489,7 @@ async function integrationOptionalScalar(
 }
 
 interface MatchedNlmArguments {
-  readonly matched: ReadonlyMap<string, BuiltinCallArgument>;
+  readonly matched: Map<string, BuiltinCallArgument>;
   readonly dots: readonly BuiltinCallArgument[];
 }
 
@@ -683,6 +685,7 @@ async function brentMinimum(
 
 async function builtinUniroot(invocation: BuiltinInvocation): Promise<RValue> {
   const { matched, dots } = matchUnirootArguments(invocation);
+  leaveOutOmitted(matched, ["trace"]);
   const callable = await forceRequiredUniroot(invocation, matched.get("f"), "f");
   if (callable.type !== "closure" && callable.type !== "builtin") {
     throw new RTypeMismatchError("NRT3293", "uniroot() 'f' must be a function.");

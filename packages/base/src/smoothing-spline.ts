@@ -167,7 +167,10 @@ interface SplineFit {
 type NumericArray = readonly number[] | Float64Array;
 
 async function builtinSmoothSpline(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, SMOOTH_SPLINE_PARAMETERS);
+  const { matched } = await matchBuiltinArguments(invocation, SMOOTH_SPLINE_PARAMETERS, [
+    "df",
+    "lambda",
+  ]);
   const samples = await smoothingSamples(invocation, matched);
   if (samples.x.length < 4) {
     throw new RTypeMismatchError("NRT3420", "need at least four unique 'x' values");
@@ -362,7 +365,9 @@ function linearInterpolate(point: number, x: NumericArray, y: NumericArray): num
 }
 
 async function builtinPredictSmoothSpline(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, PREDICT_SMOOTH_SPLINE_PARAMETERS);
+  const { matched } = await matchBuiltinArguments(invocation, PREDICT_SMOOTH_SPLINE_PARAMETERS, [
+    "x",
+  ]);
   const object = await requiredValue(invocation, matched.get("object"), "object");
   if (object.type !== "list") {
     throw new RTypeMismatchError("NRT3421", "'object' must inherit from smooth.spline");
@@ -372,10 +377,17 @@ async function builtinPredictSmoothSpline(invocation: BuiltinInvocation): Promis
   if (sourceX.length !== sourceY.length || sourceX.length < 2) {
     throw new RTypeMismatchError("NRT3421", "malformed smooth.spline object");
   }
-  const query = numericValues(await requiredValue(invocation, matched.get("x"), "x"), "x");
   const derivative = Math.trunc(
     (await optionalScalar(invocation, matched.get("deriv"), "deriv")) ?? 0,
   );
+  // Without x, the prediction is at the distinct fitted points.
+  const queryArgument = matched.get("x");
+  if (queryArgument === undefined && derivative === 0)
+    return listValue([doubleVector(sourceX), doubleVector(sourceY)], ["x", "y"]);
+  const query =
+    queryArgument === undefined
+      ? sourceX
+      : numericValues(await invocation.force(queryArgument.promise), "x");
   if (derivative < 0 || derivative > 2) {
     throw new RTypeMismatchError("NRT3421", "'deriv' must be 0, 1, or 2");
   }

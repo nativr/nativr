@@ -530,16 +530,11 @@ export function createNls({
   }
 
   async function builtinPredictNls(invocation: BuiltinInvocation): Promise<RValue> {
-    const parsed = await matchBuiltinArguments(invocation, [
-      "object",
-      "newdata",
-      "se.fit",
-      "scale",
-      "df",
-      "interval",
-      "level",
-      "...",
-    ]);
+    const parsed = await matchBuiltinArguments(
+      invocation,
+      ["object", "newdata", "se.fit", "scale", "df", "interval", "level", "..."],
+      ["newdata", "se.fit", "scale", "df", "interval", "level"],
+    );
     const objectArgument = parsed.matched.get("object");
     if (objectArgument === undefined || objectArgument.promise.missing)
       throw new REvaluationError("NRE2103", "Argument 'object' is missing in predict.nls().");

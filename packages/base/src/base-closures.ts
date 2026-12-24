@@ -35,6 +35,83 @@ loadNamespace <- function(package, lib.loc=NULL, keep.source=FALSE,
   }
   getNamespace(key)
 }
+\`[[<-.POSIXlt\` <- function(x, i, value) {
+  value <- as.POSIXlt(value)
+  if (length(i) > 1L) stop("attempt to select more than one element in vectorIndex")
+  if (length(value) == 0L) stop("replacement has length zero")
+  if (length(value) > 1L) stop("more elements supplied than there are to replace")
+  x[i] <- value
+  x
+}
+\`[<-.numeric_version\` <- function(x, i, j, value) {
+  if (nargs() < 4L) {
+    value <- unclass(as.numeric_version(value))
+    if (!missing(i)) return(NextMethod(value = value))
+    kept <- class(x)
+    x <- unclass(x)
+    x[] <- value
+    class(x) <- kept
+    return(x)
+  }
+  # Two subscripts reach the components: list elements go to successive versions.
+  kept <- class(x)
+  x <- unclass(x)
+  if (missing(j)) {
+    x[i] <- unclass(as.numeric_version(value))
+    class(x) <- kept
+    return(x)
+  }
+  rows <- if (missing(i)) seq_along(x)
+    else if (is.character(i)) i
+    else seq_len(max(length(x), if (is.numeric(i)) i))[i]
+  if (!is.list(value)) value <- list(value)
+  if (length(rows) && length(value) > length(rows))
+    warning("number of items to replace is not a multiple of replacement length")
+  else if (length(value) && length(rows) %% length(value))
+    warning("longer argument not a multiple of length of shorter")
+  for (k in seq_along(rows)) {
+    parts <- as.integer(value[(k - 1L) %% max(1L, length(value)) + 1L][[1L]])
+    if (anyNA(parts) || any(parts < 0L)) stop("invalid 'value'")
+    entry <- x[rows[k]][[1L]]
+    entry[j] <- parts
+    x[[rows[k]]] <- entry
+  }
+  class(x) <- kept
+  x
+}
+\`[[.numeric_version\` <- function(x, i, j, exact = TRUE) {
+  kept <- class(x)
+  x <- unclass(x)
+  if (nargs() > 3L - missing(exact)) return(x[[i]][j])
+  x <- list(x[[i, exact = exact]])
+  class(x) <- kept
+  x
+}
+\`[[<-.numeric_version\` <- function(x, i, j, value) {
+  if (nargs() > 3L || length(i) == 2L) {
+    parts <- as.integer(value)
+    if (length(parts) != 1L || is.na(parts) || parts < 0L) stop("invalid 'value'")
+    if (nargs() < 4L) {
+      j <- i[2L]
+      i <- i[1L]
+    }
+    entry <- unclass(x)[[i]]
+    entry[j] <- parts
+    kept <- class(x)
+    x <- unclass(x)
+    x[[i]] <- entry
+    class(x) <- kept
+    return(x)
+  }
+  if (is.character(value) && length(value) == 1L)
+    value <- unclass(as.numeric_version(value))[[1L]]
+  else if (!is.integer(value) || is.factor(value) || anyNA(value)) stop("invalid 'value'")
+  NextMethod(value = value)
+}
+\`is.na<-.numeric_version\` <- function(x, value) {
+  x[value] <- NA_character_
+  x
+}
 \`+.Date\` <- function(e1, e2) {
   if (nargs() == 1L) return(e1)
   if (inherits(e1, "Date") && inherits(e2, "Date"))
@@ -187,12 +264,6 @@ as.double.difftime <- function(x, units = "auto", ...) {
   as.vector(plain, "double")
 }
 Ops.difftime <- function(e1, e2) {
-  seconds <- function(v) {
-    if (inherits(v, "difftime")) units(v) <- "secs"
-    v <- unclass(v)
-    attr(v, "units") <- NULL
-    v
-  }
   if (nargs() == 1L) {
     if (!(.Generic %in% c("+", "-")))
       stop(sprintf("unary '%s' not defined for \\"difftime\\" objects", .Generic))
@@ -204,20 +275,23 @@ Ops.difftime <- function(e1, e2) {
     }
     return(e1)
   }
-  if (.Generic %in% c("==", "!=", "<", ">", "<=", ">="))
-    return(get(.Generic, envir = baseenv())(seconds(e1), seconds(e2)))
-  if (!(.Generic %in% c("+", "-")))
+  if (!(.Generic %in% c("+", "-", "==", "!=", "<", ">", "<=", ">=")))
     stop(sprintf("'%s' not defined for \\"difftime\\" objects", .Generic))
-  both <- inherits(e1, "difftime") && inherits(e2, "difftime")
-  unit <- if (both && units(e1) != units(e2)) "secs"
-    else if (inherits(e1, "difftime")) units(e1) else units(e2)
-  as_unit <- function(v) {
-    if (inherits(v, "difftime")) units(v) <- unit
-    v <- unclass(v)
-    attr(v, "units") <- NULL
-    v
+  timed <- inherits(e1, "difftime")
+  unit <- units(if (timed) e1 else e2)
+  if (timed && inherits(e2, "difftime") && (other <- units(e2)) != unit) {
+    seconds <- c(secs = 1, mins = 60, hours = 3600, days = 86400, weeks = 604800)
+    e1 <- unclass(e1) * seconds[[unit]]
+    e2 <- unclass(e2) * seconds[[other]]
+    unit <- "secs"
   }
-  total <- get(.Generic, envir = baseenv())(as_unit(e1), as_unit(e2))
+  # Both now count in one unit. A plain number counts in the units of the other operand.
+  e1 <- unclass(e1)
+  attr(e1, "units") <- NULL
+  e2 <- unclass(e2)
+  attr(e2, "units") <- NULL
+  total <- get(.Generic, envir = baseenv())(e1, e2)
+  if (!(.Generic %in% c("+", "-"))) return(total)
   attr(total, "units") <- unit
   class(total) <- "difftime"
   total
@@ -381,6 +455,7 @@ print.lm <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
   invisible(x)
 }
 print.summary.lm <- function(x, digits = max(3L, getOption("digits") - 3L),
+                             symbolic.cor = x$symbolic.cor,
                              signif.stars = getOption("show.signif.stars"), ...) {
   if (is.null(signif.stars)) signif.stars <- TRUE
   cat("\\nCall:\\n", paste(deparse(x$call), collapse = "\\n"), "\\n\\n", sep = "")

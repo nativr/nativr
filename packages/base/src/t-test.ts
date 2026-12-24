@@ -10,7 +10,6 @@ import {
   isFactor,
   isMissing,
   listValue,
-  subsetVector,
   vectorNames,
   withAttribute,
   withClasses,
@@ -19,6 +18,7 @@ import {
 import type { BuiltinCallArgument, BuiltinInvocation, RValue } from "@nativr/runtime";
 
 import { matchBuiltinArguments } from "./arguments.js";
+import { subsetObject } from "./class-subset.js";
 import { studentTProbability, studentTQuantile } from "./student-t.js";
 
 export interface TTestBuiltinSpec {
@@ -86,12 +86,10 @@ async function builtinTTestDefault(invocation: BuiltinInvocation): Promise<RValu
   );
   const mu = await scalarNumber(invocation, parsed.matched.get("mu"), 0, "mu");
   const paired = await scalarFlag(invocation, parsed.matched.get("paired"), false, "paired");
-  const equalVariance = await scalarFlag(
-    invocation,
-    parsed.matched.get("var.equal"),
-    false,
-    "var.equal",
-  );
+  const equalVariance =
+    yInput !== undefined &&
+    !paired &&
+    (await scalarFlag(invocation, parsed.matched.get("var.equal"), false, "var.equal"));
   const confidence = await confidenceLevel(invocation, parsed.matched.get("conf.level"));
 
   let x: number[];
@@ -204,13 +202,11 @@ async function builtinTTestDefault(invocation: BuiltinInvocation): Promise<RValu
 }
 
 async function builtinTTestFormula(invocation: BuiltinInvocation): Promise<RValue> {
-  const parsed = await matchBuiltinArguments(invocation, [
-    "formula",
-    "data",
-    "subset",
-    "na.action",
-    "...",
-  ]);
+  const parsed = await matchBuiltinArguments(
+    invocation,
+    ["formula", "data", "subset", "na.action", "..."],
+    ["na.action"],
+  );
   const formulaArgument = parsed.matched.get("formula");
   const formula = await forceRequired(invocation, formulaArgument, "formula");
   if (formula.type !== "formula") {
@@ -289,8 +285,8 @@ async function builtinTTestFormula(invocation: BuiltinInvocation): Promise<RValu
   if (target === undefined)
     throw new REvaluationError("NRE2001", "Object 't.test.default' not found.");
   const testArguments: { readonly name?: string; readonly value: RValue }[] = [
-    { name: "x", value: subsetVector(response, indices[0], invocation.context) },
-    { name: "y", value: subsetVector(response, indices[1], invocation.context) },
+    { name: "x", value: await subsetObject(response, [indices[0]], invocation) },
+    { name: "y", value: await subsetObject(response, [indices[1]], invocation) },
   ];
   for (const argument of parsed.dots) {
     if (argument.promise.missing) continue;

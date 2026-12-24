@@ -80,12 +80,11 @@ export const EIGEN_BUILTIN_SPECS: readonly EigenBuiltinSpec[] = [
 ];
 
 async function builtinEigen(invocation: BuiltinInvocation): Promise<RValue> {
-  const { matched } = await matchBuiltinArguments(invocation, [
-    "x",
-    "symmetric",
-    "only.values",
-    "EISPACK",
-  ]);
+  const { matched } = await matchBuiltinArguments(
+    invocation,
+    ["x", "symmetric", "only.values", "EISPACK"],
+    ["symmetric", "EISPACK"],
+  );
   const inputArgument = requiredEigenArgument(matched.get("x"));
   const input = await invocation.force(inputArgument.promise);
   if (

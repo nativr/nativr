@@ -14652,7 +14652,7 @@ package_probe <- function() c(packageName(), as.character(packageVersion("R6")))
       runtime.eval(
         "a <- as.POSIXlt(0, tz = 'UTC')\nb <- as.POSIXlt(c('1970-01-01', '2000-02-29 12:34:56'), tz = 'GMT')\nd <- as.POSIXlt(factor('2024-12-31'), tz = 'UTC')\nc(a$mday, a$year, b$mday, b$hour, b$zone, d$mday, d$yday)",
       ),
-    ).resolves.toEqual(["1", "70", "1", "29", "0", "12", "GMT", "GMT", "31", "365"]);
+    ).resolves.toEqual(["1", "70", "1", "29", "0", "0", "GMT", "GMT", "31", "365"]);
     await expect(
       runtime.eval(
         "x <- as.POSIXlt(structure(c(NA_real_, NaN, -Inf, Inf), class = c('POSIXct', 'POSIXt')), tz = 'GMT')\nc(x$sec, x$min, x$isdst, x$zone, x$gmtoff)",
@@ -23713,8 +23713,8 @@ NeedsCompilation: no
     const capabilities = await runtime.capabilities();
     expect(capabilities).toMatchObject({
       targetRVersion: "4.6.1",
-      semanticProfileVersion: "0.548.0",
-      languageSubsetVersion: "0.548.0",
+      semanticProfileVersion: "0.549.0",
+      languageSubsetVersion: "0.549.0",
     });
     expect(capabilities.syntax).toMatchObject({
       atomicCoercion: "supported",
@@ -25531,6 +25531,23 @@ NeedsCompilation: no
     await runtime.dispose();
   });
 
+  it("tests the cells of a data frame with more rows than call arguments", async () => {
+    const runtime = await createR({
+      execution: "inline",
+      assets,
+      runtimeProfile: "large-browser",
+    });
+    try {
+      await expect(
+        runtime.eval(
+          "d <- data.frame(a = numeric(600000), b = 1L)\nd$a[3] <- NA\nmissing <- sum(is.na(d))\nd[is.na(d)] <- 0\nc(missing, dim(d), sum(is.na(d)))",
+        ),
+      ).resolves.toEqual([1, 600000, 2, 0]);
+    } finally {
+      await runtime.dispose();
+    }
+  });
+
   it("indexes and replaces data-frame cells by numeric coordinate matrices", async () => {
     const runtime = await session();
     await runtime.eval("df <- data.frame(x = 1:3, y = 4:6)");
@@ -25546,8 +25563,14 @@ NeedsCompilation: no
     await expect(
       runtime.eval("df[matrix(c(1.9, 1, 3, 2.9), ncol = 2, byrow = TRUE)]"),
     ).resolves.toEqual([1, 6]);
+    // GNU R matches as.matrix(df), where automatic row names are not dimnames.
     await expect(
       runtime.eval('df[matrix(c("1", "x", "3", "y"), ncol = 2, byrow = TRUE)]'),
+    ).rejects.toMatchObject({ code: "NRE2202", message: "subscript out of bounds" });
+    await expect(
+      runtime.eval(
+        'named <- df\nrownames(named) <- c("1", "2", "7")\nnamed[matrix(c("1", "x", "7", "y"), ncol = 2, byrow = TRUE)]',
+      ),
     ).resolves.toEqual([1, 6]);
     const infinite = await runtime.evalDetailed(
       "df[matrix(c(1, 1, Inf, 2), ncol = 2, byrow = TRUE)]",
@@ -25934,8 +25957,9 @@ NeedsCompilation: no
       runtime.eval("round(stats::predict(fit, newd = data.frame(x = c(6, 7))), 12)"),
     ).resolves.toEqual([13, 15]);
     await expect(
+      // The named table is newdata, so the unnamed one reaches se.fit and is refused there.
       runtime.eval("stats::predict(fit, data.frame(x = 4), new = data.frame(x = 5))"),
-    ).rejects.toMatchObject({ code: "NRE2102" });
+    ).rejects.toMatchObject({ code: "NRT3265" });
     await expect(runtime.eval("stats::predict(fit, n = data.frame(x = 8))")).rejects.toBeDefined();
     await expect(
       runtime.eval(

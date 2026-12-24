@@ -1,22 +1,33 @@
 import type { AstNode } from "@nativr/ast";
 
 import { REvaluationError, RTypeMismatchError, RUnsupportedFeatureError } from "./errors.js";
-import { makeUniqueNames } from "./unique-names.js";
-import { languageEntries } from "./language.js";
+import {
+  replaceFrame,
+  runFrameProgramNow,
+  subsetFrame,
+  subsetFrameColumns,
+} from "./data-frame-subset.js";
+import { deparseAst, languageEntries } from "./language.js";
+import { replaceExpressionSubset } from "./expression-subset.js";
+import {
+  displayValueWithoutAttributes,
+  embeddedValueAst,
+  expressionFromParts,
+  languageParts,
+} from "./language-subset.js";
+import { atomicText } from "./number-text.js";
 import {
   characterBytesAt,
   characterBytesFromValue,
   characterEncodingAt,
   characterVector,
   complexVector,
-  dataFrameRowCount,
-  dataFrameRowNames,
-  dataFrameValue,
   doubleVector,
   expressionValue,
   factorLabelAt,
   factorLevels,
-  hasAutomaticRowSequence,
+  factorValue,
+  factorLevelVector,
   integerVector,
   isAtomic,
   isDataFrame,
@@ -25,7 +36,6 @@ import {
   isVector,
   listValue,
   logicalVector,
-  missingValue,
   R_NULL,
   rawVector,
   registerVectorStorageCapacity,
@@ -34,7 +44,6 @@ import {
   vectorNames,
   vectorStorageCapacity,
   withAttribute,
-  withClasses,
   withDimensions,
   withNames,
 } from "./values.js";
@@ -48,6 +57,7 @@ import type {
   RIntegerVector,
   RList,
   RLogicalVector,
+  RNull,
   RPairlist,
   RRawVector,
   RValue,
@@ -58,17 +68,15 @@ type AtomicVector =
   RLogicalVector | RIntegerVector | RDoubleVector | RComplexVector | RRawVector | RCharacterVector;
 type ListLike = RList | RPairlist;
 type IndexableValue = RVector | RPairlist;
-type SelectedIndex = number | undefined;
+/** An expression value turns an atomic vector into an expression. */
+type ReplacedValue = IndexableValue | RExpression;
+type SubsetReplacement = RVector | RExpression | RNull;
+export type SelectedIndex = number | undefined;
 
 const MISSING_REPLACEMENT_SUBSCRIPT = "NAs are not allowed in subscripted assignments";
 interface ArrayDimensionNames {
   readonly axes: readonly (readonly string[] | undefined)[];
   readonly value: RList;
-}
-interface CoordinateSelection {
-  readonly positions: readonly SelectedIndex[];
-  readonly hasMissing: boolean;
-  readonly skippedRows: number;
 }
 interface ReplacementSelection {
   readonly positions: readonly SelectedIndex[];
@@ -83,6 +91,9 @@ export function subsetVector(
   index: RValue | undefined,
   context: OperatorContext,
 ): RVector {
+  // A single subscript on a data frame selects columns, leaving its row index intact.
+  if (target.type === "list" && Boolean(isDataFrame(target)))
+    return subsetFrameColumns(target, index, context);
   // A wholly missing linear subscript is an identity selection for an array.
   if (index === undefined && target.type !== "pairlist" && vectorDimensions(target) !== undefined) {
     return target;
@@ -109,24 +120,56 @@ export function subsetVector(
   return target.type === "pairlist" ? output : preserveSubsetAttributes(target, output);
 }
 
+/**
+ * Classes that keep themselves through `[`. GNU R gives them methods, except for a factor, whose
+ * class the default keeps. The default drops any other class.
+ */
+const SUBSET_CLASSES: ReadonlySet<string> = new Set([
+  "AsIs",
+  "DLLInfoList",
+  "Date",
+  "Dlist",
+  "POSIXct",
+  "POSIXlt",
+  "acf",
+  "bibentry",
+  "check_details_changes",
+  "data.frame",
+  "difftime",
+  "factor",
+  "formula",
+  "getAnywhere",
+  "hexmode",
+  "listof",
+  "news_db",
+  "noquote",
+  "numeric_version",
+  "octmode",
+  "person",
+  "raster",
+  "roman",
+  "simple.list",
+  "table",
+  "terms",
+  "ts",
+  "tskernel",
+  "warnings",
+]);
+
 function preserveSubsetAttributes<T extends RVector>(source: RVector, output: T): T {
+  const classes = source.attributes.get("class");
+  if (
+    classes?.type !== "character" ||
+    (source.s4 !== true && !classes.values.some((name) => SUBSET_CLASSES.has(name))) ||
+    // Elements taken out of an array's shape are no longer a table.
+    (classes.values.includes("table") && source.attributes.has("dim"))
+  )
+    return output;
   const attributes = new Map(output.attributes);
-  // A single subscript on a data frame selects columns, leaving its row index intact.
-  const frame = isDataFrame(source);
-  const retained = frame
-    ? ["row.names", "class"]
-    : isFactor(source)
-      ? ["levels", "class"]
-      : ["class", "levels", "row.names"];
-  for (const name of retained) {
-    const value = source.attributes.get(name);
-    if (value !== undefined) attributes.set(name, value);
-  }
-  if (frame) return { ...output, attributes, automaticRowNames: source.automaticRowNames ?? false };
-  return attributes.size === output.attributes.size &&
-    [...attributes].every(([name, value]) => output.attributes.get(name) === value)
-    ? output
-    : { ...output, attributes };
+  const levels = source.attributes.get("levels");
+  if (levels !== undefined && isFactor(source)) attributes.set("levels", levels);
+  attributes.set("class", classes);
+  return { ...output, attributes };
 }
 
 /** Apply two-dimensional matrix or data-frame `[` semantics. */
@@ -186,13 +229,28 @@ export function subsetDimensions(
   drop: boolean,
   context: OperatorContext,
 ): RVector | RExpression {
+  if (target.type === "list" && Boolean(isDataFrame(target)))
+    return runFrameProgramNow(
+      subsetFrame(target, indices, drop, false, context),
+      context,
+    ) as RVector;
+  const output = subsetArray(target, indices, drop, context);
+  // GNU R's method for a table keeps the class while the result still has dimensions.
+  const classes = target.attributes.get("class");
+  return classes?.type === "character" &&
+    classes.values.includes("table") &&
+    output.attributes.has("dim")
+    ? withAttribute(output, "class", classes)
+    : output;
+}
+
+function subsetArray(
+  target: Exclude<IndexableValue, RExpression>,
+  indices: readonly (RValue | undefined)[],
+  drop: boolean,
+  context: OperatorContext,
+): RVector {
   const listLike = target.type === "list" || target.type === "pairlist";
-  if (isDataFrame(target)) {
-    if (indices.length !== 2) {
-      throw new RTypeMismatchError("NRT3310", "A data frame requires two subscripts.");
-    }
-    return subsetDataFrame(target, indices[0], indices[1], drop, context);
-  }
   const dimensions = vectorDimensions(target);
   if (dimensions === undefined || dimensions.length !== indices.length) {
     throw new RTypeMismatchError("NRT3310", "incorrect number of dimensions");
@@ -282,7 +340,7 @@ export function isCoordinateMatrixSubscript(
   ) {
     return false;
   }
-  const targetDimensions = isDataFrame(target) ? [0, 0] : vectorDimensions(target);
+  const targetDimensions = vectorDimensions(target);
   const indexDimensions = vectorDimensions(index);
   return (
     targetDimensions !== undefined &&
@@ -297,13 +355,8 @@ export function subsetCoordinateMatrix(
   index: RValue,
   context: OperatorContext,
 ): RVector {
-  const positions = coordinateMatrixSelection(target, index, context).positions;
+  const positions = coordinateMatrixSelection(target, index, context);
   context.allocate(positions.length);
-  const dataFrameTarget: RList | undefined =
-    target.type === "list" && isDataFrame(target) ? target : undefined;
-  if (dataFrameTarget !== undefined) {
-    return subsetDataFrameCoordinates(dataFrameTarget, positions, context);
-  }
   if (target.type === "list" || target.type === "pairlist") {
     const values = positions.map((position) =>
       position === undefined ? R_NULL : (target.values[position] ?? R_NULL),
@@ -321,7 +374,7 @@ export function replaceTwoDimensions(
   columnIndex: RValue | undefined,
   replacement: RValue,
   context: OperatorContext,
-): RVector {
+): ReplacedValue {
   return replaceDimensions(target, [rowIndex, columnIndex], replacement, context);
 }
 
@@ -402,42 +455,25 @@ export function extractArrayCell(
 
 /** Replace a rectangular array or data-frame selection in column-major order. */
 export function replaceDimensions(
-  target: RVector,
-  indices: readonly (RValue | undefined)[],
-  replacement: RValue,
-  context: OperatorContext,
-  elementReplacement?: boolean,
-): RVector;
-export function replaceDimensions(
-  target: IndexableValue,
-  indices: readonly (RValue | undefined)[],
-  replacement: RValue,
-  context: OperatorContext,
-  elementReplacement?: boolean,
-): IndexableValue;
-export function replaceDimensions(
   target: IndexableValue,
   indices: readonly (RValue | undefined)[],
   replacement: RValue,
   context: OperatorContext,
   elementReplacement = false,
-): IndexableValue {
-  if (target.type === "list" && Boolean(isDataFrame(target))) {
-    if (indices.length !== 2) {
-      throw new RTypeMismatchError("NRT3311", "A data frame requires two replacement subscripts.");
-    }
-    // `[<-.data.frame` and `[[<-.data.frame` restore the class last, after row names.
-    const output = replaceDataFrameSubset(
-      target,
-      indices[0],
-      indices[1],
-      replacement,
+): ReplacedValue {
+  if (target.type === "list" && Boolean(isDataFrame(target)))
+    return runFrameProgramNow(
+      replaceFrame(target, indices, replacement, elementReplacement, context),
       context,
-      elementReplacement,
     );
-    return output.type === "list" ? dataFrameReplacementResult(output) : output;
-  }
+  if (isFactorVector(target))
+    return replaceFactor(target, replacement, context, (codes, value) =>
+      replaceDimensions(codes, indices, value, context, elementReplacement),
+    );
+  if (!elementReplacement && target.type !== "pairlist" && leavesEmptyTarget(target, replacement))
+    return target;
   if (elementReplacement && indices.length > 1) {
+    if (isAtomic(target)) assertSingleReplacement(replacement);
     const position = arrayCell(target, indices, true, context);
     if (target.type === "list" || target.type === "pairlist") {
       if (target.type === "list" && replacement.type === "null")
@@ -450,16 +486,7 @@ export function replaceDimensions(
       values[position] = replacement;
       return { ...target, values: Object.freeze(values) };
     }
-    if (replacement.type === "null" || ("length" in replacement && replacement.length === 0))
-      throw new REvaluationError("NRE2213", "replacement has length zero");
-    if ("length" in replacement && replacement.length > 1)
-      throw new REvaluationError("NRE2204", "more elements supplied than there are to replace");
-    return replaceVectorSubset(
-      target,
-      integerVector([position + 1]),
-      replacement.type === "list" ? listValue([replacement]) : replacement,
-      context,
-    );
+    return replaceVectorElement(target, integerVector([position + 1]), replacement, context);
   }
   const dimensions = target.type === "pairlist" ? undefined : vectorDimensions(target);
   if (dimensions?.length === 1 && indices.length === 1) {
@@ -487,11 +514,7 @@ export function replaceDimensions(
   );
   const positions = arrayPositions(selectedAxes, dimensions);
   assertRectangularReplacement(target, positions, replacement, dimensions.length);
-  const updated = replaceVectorSubset(target, positionSubscript(positions), replacement, context);
-  if (updated.type === "pairlist") {
-    throw new RTypeMismatchError("NRT3315", "Matrix replacement produced an invalid pairlist.");
-  }
-  return updated;
+  return replaceVectorSubset(target, integerPositions(positions), replacement, context);
 }
 
 /**
@@ -525,8 +548,8 @@ function assertRectangularReplacement(
     );
 }
 
-/** Address resolved zero-based positions, keeping missing ones as NA. */
-function positionSubscript(positions: readonly SelectedIndex[]): RIntegerVector {
+/** One-based subscripts for resolved zero-based positions, keeping missing ones as NA. */
+export function integerPositions(positions: readonly SelectedIndex[]): RIntegerVector {
   return integerVector(
     positions.map((position) => (position ?? 0) + 1),
     compactMask(Uint8Array.from(positions, (position) => (position === undefined ? 1 : 0))),
@@ -539,24 +562,14 @@ export function replaceCoordinateMatrix(
   index: RValue,
   replacement: RValue,
   context: OperatorContext,
-): RVector {
-  const selection = coordinateMatrixSelection(target, index, context);
-  if (isDataFrame(target)) {
-    return replaceDataFrameCoordinates(target, index, replacement, selection, context);
-  }
-  const updated = replaceVectorSubset(
+): ReplacedValue {
+  if (leavesEmptyTarget(target, replacement)) return target;
+  return replaceVectorSubset(
     target,
-    positionSubscript(selection.positions),
+    integerPositions(coordinateMatrixSelection(target, index, context)),
     replacement,
     context,
   );
-  if (updated.type === "pairlist") {
-    throw new RTypeMismatchError(
-      "NRT3315",
-      "Coordinate-matrix replacement produced an invalid pairlist.",
-    );
-  }
-  return updated;
 }
 
 /** Apply one-dimensional `[[` semantics and drop the selected element name. */
@@ -574,19 +587,29 @@ export function extractVectorElement(
     let current: RValue = target;
     for (let offset = 0; offset < index.length; offset += 1) {
       const subscript = scalarSubscript(index, offset);
+      const last = offset === index.length - 1;
       if (current.type === "language") {
         current = extractVectorElement(languageEntries(current), subscript, context, exact);
         continue;
       }
-      if (
-        current.type !== "list" &&
-        current.type !== "pairlist" &&
-        !(offset === index.length - 1 && isAtomic(current))
-      ) {
+      if (current.type !== "list" && current.type !== "pairlist" && !(last && isAtomic(current))) {
+        if (current.type === "null") {
+          throw new RTypeMismatchError(
+            "NRT3312",
+            last ? "subscript out of bounds" : `no such index at level ${offset + 1}\n`,
+          );
+        }
+        // GNU R ends these two messages with a line break.
         throw new RTypeMismatchError(
           "NRT3312",
-          "Recursive [[ extraction reached a non-vector value before the final subscript.",
+          `recursive indexing failed at level ${offset + 1}\n`,
         );
+      }
+      if (!last && (current.type === "list" || current.type === "pairlist")) {
+        const position = resolveExactIndex(current, subscript, exact, context);
+        if (position === undefined || position >= current.length) {
+          throw new REvaluationError("NRE2202", `no such index at level ${offset + 1}\n`);
+        }
       }
       current = extractVectorElement(current, subscript, context, exact);
     }
@@ -600,7 +623,7 @@ export function extractVectorElement(
     ) {
       return R_NULL;
     }
-    throw new REvaluationError("NRE2202", "Subscript is out of bounds.");
+    throw new REvaluationError("NRE2202", "subscript out of bounds");
   }
   context.checkpoint();
   if (target.type === "list" || target.type === "pairlist") {
@@ -656,7 +679,7 @@ export function replaceVectorSubset(
   replacement: RValue,
   context: OperatorContext,
   mutateOwned = false,
-): IndexableValue {
+): ReplacedValue {
   // [<- turns a pairlist into an ordinary undimensioned list before index resolution.
   // Matrix subscripts then act as a flat vector, including zero-length selections.
   if (target.type === "pairlist") {
@@ -665,35 +688,140 @@ export function replaceVectorSubset(
     attributes.delete("dimnames");
     target = { type: "list", values: target.values, length: target.length, attributes };
   }
-  if (target.type === "list" && isDataFrame(target))
-    return replaceDataFrameColumns(target, index, replacement, context);
-  if (isVector(target) && vectorDimensions(target)?.length === 1)
+  if (target.type === "list" && Boolean(isDataFrame(target)))
+    return runFrameProgramNow(replaceFrame(target, [index], replacement, false, context), context);
+  if (isFactorVector(target))
+    return replaceFactor(target, replacement, context, (codes, value) =>
+      replaceVectorSubset(codes, index, value, context),
+    );
+  const value = subsetReplacement(target, replacement, context);
+  if (leavesEmptyTarget(target, value)) return target;
+  if (vectorDimensions(target)?.length === 1)
     return replaceOneDimensional(target, (vector) =>
-      replaceVectorSubset(vector, index, replacement, context),
+      replaceVectorSubset(vector, index, value, context),
     );
   const selection = resolveReplacementSelection(target, index);
-  const output = replaceVectorSubsetResolved(target, replacement, context, selection, mutateOwned);
+  const output = replaceVectorSubsetResolved(
+    target,
+    value,
+    context,
+    selection,
+    index?.type === "character",
+    mutateOwned,
+  );
   return restoreReplacementMissingNames(output, selection);
 }
 
-function hasDateTimeClass(value: RValue): boolean {
-  const classes = "attributes" in value ? value.attributes.get("class") : undefined;
+/**
+ * `[<-` and `[[<-` on NULL. The first starts from a bare empty vector of the value's storage type
+ * and the second from an empty list.
+ */
+export function replaceNullTarget(
+  indices: readonly (RValue | undefined)[],
+  replacement: RValue,
+  element: boolean,
+  context: OperatorContext,
+): RValue {
+  if (replacement.type === "null") return R_NULL;
+  if (element) {
+    if (indices.length !== 1)
+      throw new REvaluationError("NRE2202", "[[ ]] improper number of subscripts");
+    if (indices[0] === undefined) throw new REvaluationError("NRE2204", "missing subscript");
+    return replaceVectorElement(listValue([]), indices[0], replacement, context);
+  }
+  // The length of an environment is the number of its bindings.
+  const supplied =
+    replacement.type === "environment"
+      ? replacement.bindings.size
+      : "length" in replacement
+        ? replacement.length
+        : 1;
+  if (supplied === 0) return R_NULL;
+  if (replacement.type === "pairlist")
+    throw new RTypeMismatchError("NRT3306", notSubsettableMessage(R_NULL));
+  if (replacement.type === "language" || replacement.type === "formula")
+    throw new RTypeMismatchError("NRT3129", "unimplemented type 'NULL' in 'coercePairList'");
+  if (!isVector(replacement) && replacement.type !== "expression")
+    throw new RTypeMismatchError(
+      "NRT3129",
+      `invalid type/length (${storageTypeName(replacement)}/0) in vector allocation`,
+    );
+  if (indices.length > 1)
+    throw new REvaluationError(
+      "NRE2204",
+      indices.length === 2
+        ? "incorrect number of subscripts on matrix"
+        : "incorrect number of subscripts",
+    );
+  if (replacement.type === "expression")
+    // An expression starts from one NULL cell.
+    return replaceExpressionSubset(
+      expressionValue([embeddedValueAst(R_NULL)]),
+      indices[0],
+      replacement,
+      context,
+    );
+  return replaceVectorSubset(
+    replacement.type === "list" ? listValue([]) : subsetAtomic(replacement, [], undefined, context),
+    indices[0],
+    replacement,
+    context,
+  );
+}
+
+/**
+ * The elements a `[<-` value supplies. A list takes a call, formula or expression apart, while an
+ * atomic vector accepts an expression and no other language value.
+ */
+function subsetReplacement(
+  target: RVector,
+  value: RValue,
+  context: OperatorContext,
+): SubsetReplacement {
+  if (isAtomic(value) || value.type === "null" || value.type === "list") return value;
+  if (target.type !== "list") {
+    if (value.type === "expression") return value;
+    throw incompatibleReplacement(target, value);
+  }
+  if (value.type === "pairlist") return listValue(value.values);
+  const parts = languageParts(value, context);
+  if (parts === undefined) throw listCoercionError(value);
+  return parts.values;
+}
+
+/** GNU R's error for a value that has no elements to put in a list. */
+export function listCoercionError(value: RValue): RTypeMismatchError {
+  return new RTypeMismatchError(
+    "NRT3129",
+    value.type === "symbol"
+      ? "'symbol' object cannot be coerced to type 'list'"
+      : value.type === "environment"
+        ? "environments cannot be coerced to other types"
+        : `cannot coerce type '${storageTypeName(value)}' to vector of type 'list'`,
+  );
+}
+
+/** No elements assigned to none change nothing, whatever the subscripts, unless the type would. */
+function leavesEmptyTarget(target: RVector, value: RValue): boolean {
   return (
-    classes?.type === "character" &&
-    classes.values.some((name) => name === "Date" || name === "POSIXct")
+    target.length === 0 &&
+    "length" in value &&
+    value.length === 0 &&
+    (value.type === target.type || value.type === "list" || value.type === "expression")
   );
 }
 
 function replaceVectorSubsetResolved(
-  target: IndexableValue,
-  replacement: RValue,
+  target: RVector,
+  replacement: SubsetReplacement,
   context: OperatorContext,
   selection: ReplacementSelection,
-  mutateOwned = false,
-): IndexableValue {
+  named: boolean,
+  mutateOwned: boolean,
+): RVector | RExpression {
   // NULL deletes list elements but supplies no atomic ones.
-  const replacementLength =
-    replacement.type === "null" && isAtomic(target) ? 0 : valueReplacementLength(replacement);
+  const deleting = replacement.type === "null" && target.type === "list";
+  const replacementLength = deleting ? 1 : replacement.type === "null" ? 0 : replacement.length;
   if (replacementLength > 1 && selection.positions.some((position) => position === undefined)) {
     throw new REvaluationError("NRE2212", MISSING_REPLACEMENT_SUBSCRIPT);
   }
@@ -701,6 +829,12 @@ function replaceVectorSubsetResolved(
     position === undefined ? [] : [position],
   );
   if (selection.positions.length > 0 && replacementLength === 0) {
+    if (
+      target.type !== "list" &&
+      isAtomic(replacement) &&
+      (target.type === "raw") !== (replacement.type === "raw")
+    )
+      throw incompatibleReplacement(target, replacement);
     throw isAtomic(target)
       ? new RTypeMismatchError("NRT3129", "replacement has length zero", {
           details: {
@@ -714,149 +848,81 @@ function replaceVectorSubsetResolved(
         })
       : new REvaluationError("NRE2213", "replacement has length zero");
   }
-  if (selected.length === 0) {
-    if (
-      isAtomic(target) &&
-      !isVector(replacement) &&
-      replacement.type !== "null" &&
-      replacement.type !== "expression"
-    )
-      throw incompatibleReplacement(target, replacement);
-    if (selection.resultLength === target.length) {
-      if (
-        isAtomic(target) &&
-        !isFactor(target) &&
-        replacement.type === "list" &&
-        (replacement.length > 0 || (target.length > 0 && !hasDateTimeClass(target)))
-      ) {
-        // The storage type changes even when no element does. A zero-length value changes nothing
-        // in an empty vector, and the date-time methods convert it to their own type first.
-        context.allocate(target.length);
-        return withReplacementNames(
-          listValue(
-            Array.from({ length: target.length }, (_, position) =>
-              subsetAtomic(target, [position], undefined, context),
-            ),
-          ),
+  const { resultLength } = selection;
+  if (deleting && selected.length > 0) {
+    const removed = new Set(selected);
+    const kept = Array.from({ length: resultLength }, (_, position) => position).filter(
+      (position) => !removed.has(position),
+    );
+    const names = vectorNames(target) === undefined ? undefined : selection.names;
+    context.allocate(kept.length);
+    // Subscripts past the end extend the list before they delete, which drops its shape.
+    const source = resultLength === target.length ? target : withoutShape(target);
+    return cloneListLike(
+      source,
+      kept.map((position) => target.values[position] ?? R_NULL),
+      names && kept.map((position) => names[position] ?? ""),
+      kept,
+    );
+  }
+  if (selected.length > 0 && selected.length % replacementLength !== 0)
+    replacementLengthWarning(context);
+  if (
+    target.type !== "list" &&
+    (replacement.type === "null" || (replacement.type !== "list" && isAtomic(replacement)))
+  )
+    return replacement.type === "null" && resultLength === target.length
+      ? target
+      : replaceAtomic(
           target,
-          selection.names,
-        );
-      }
-      if (
-        isAtomic(target) &&
-        isAtomic(replacement) &&
-        !(target.type === "integer" && isFactor(target))
-      ) {
-        return replaceAtomic(
-          target,
-          [],
-          replacement,
-          selection.resultLength,
+          selected,
+          replacement.type === "null" ? target : replacement,
+          resultLength,
           selection.names,
           context,
+          mutateOwned,
         );
-      }
-      return target;
-    }
-    if (target.type === "list" || target.type === "pairlist") {
-      const values = Array.from(
-        { length: selection.resultLength },
-        (_, position) => target.values[position] ?? R_NULL,
-      );
-      context.allocate(values.length);
-      return cloneAsList(target, values, selection.names);
-    }
-    const atomicReplacement = isAtomic(replacement) ? replacement : target;
-    if (target.type === "integer" && isFactor(target)) {
-      return replaceFactor(
-        target,
-        [],
-        atomicReplacement,
-        selection.resultLength,
-        selection.names,
-        context,
-      );
-    }
-    return replaceAtomic(
-      target,
-      [],
-      atomicReplacement,
-      selection.resultLength,
-      selection.names,
-      context,
-    );
-  }
-  if (target.type === "list" || target.type === "pairlist") {
-    if (replacement.type === "null") {
-      const removed = new Set(selected);
-      const extendedValues = Array.from(
-        { length: selection.resultLength },
-        (_, position) => target.values[position] ?? R_NULL,
-      );
-      const values = extendedValues.filter((_, position) => !removed.has(position));
-      const existingNames = vectorNames(target) === undefined ? undefined : selection.names;
-      const names =
-        existingNames === undefined
-          ? undefined
-          : existingNames.filter((_, position) => !removed.has(position));
-      context.allocate(values.length);
-      return cloneAsList(
-        target,
-        values,
-        names,
-        Array.from({ length: selection.resultLength }, (_, position) => position).filter(
-          (position) => !removed.has(position),
-        ),
-      );
-    }
-    const values = Array.from(
-      { length: selection.resultLength },
-      (_, position) => target.values[position] ?? R_NULL,
-    );
-    if (selected.length % replacementLength !== 0) replacementLengthWarning(context);
-    for (let offset = 0; offset < selected.length; offset += 1) {
-      const position = selected[offset] ?? 0;
-      values[position] = listReplacementItem(replacement, offset % replacementLength, context);
-      context.checkpoint();
-    }
-    context.allocate(values.length);
-    return cloneAsList(target, values, selection.names);
-  }
-  if (!isFactor(target) && (replacement.type === "list" || replacement.type === "pairlist")) {
-    if (selected.length % replacement.length !== 0) replacementLengthWarning(context);
-    const values: RValue[] = Array.from({ length: selection.resultLength }, (_, position) =>
-      position < target.length ? subsetAtomic(target, [position], undefined, context) : R_NULL,
-    );
-    for (let offset = 0; offset < selected.length; offset += 1) {
-      values[selected[offset] ?? 0] = replacement.values[offset % replacement.length] ?? R_NULL;
-      context.checkpoint();
-    }
-    context.allocate(values.length);
-    return withReplacementNames(listValue(values), target, selection.names);
-  }
-  if (!isAtomic(replacement)) throw incompatibleReplacement(target, replacement);
-  if (selected.length % replacement.length !== 0) replacementLengthWarning(context);
-  const factorTarget: RIntegerVector | undefined =
-    target.type === "integer" && isFactor(target) ? target : undefined;
-  if (factorTarget !== undefined) {
-    return replaceFactor(
-      factorTarget,
-      selected,
-      replacement,
-      selection.resultLength,
-      selection.names,
-      context,
-    );
-  }
-  return replaceAtomic(
-    target,
-    selected,
-    replacement,
-    selection.resultLength,
-    selection.names,
-    context,
-    mutateOwned,
+  if (target.type === "list" && selected.length === 0 && resultLength === target.length)
+    return target;
+  // The storage type changes even when no element does.
+  const values: RValue[] = Array.from({ length: resultLength }, (_, position) =>
+    position >= target.length
+      ? R_NULL
+      : target.type === "list"
+        ? target.values[position]!
+        : subsetAtomic(target, [position], undefined, context),
   );
+  const parts = replacement.type === "expression" ? languageParts(replacement, context) : undefined;
+  const source = parts?.values ?? replacement;
+  for (let offset = 0; offset < selected.length; offset += 1) {
+    context.checkpoint();
+    values[selected[offset] ?? 0] = listReplacementItem(
+      source,
+      offset % replacementLength,
+      context,
+    );
+  }
+  context.allocate(values.length);
+  if (target.type === "list") return cloneListLike(target, values, selection.names);
+  if (parts !== undefined)
+    return expressionFromParts(
+      withNewNames(values, target, selection, named),
+      parts.nodes,
+      context,
+    );
+  return withReplacementNames(listValue(values), target, selection.names);
+}
+
+/** `x[[index]] <- replacement` on a variable, where a pairlist left without elements is NULL. */
+export function assignVectorElement(
+  target: IndexableValue,
+  index: RValue,
+  replacement: RValue,
+  context: OperatorContext,
+  mutateOwned = false,
+): RValue {
+  const output = replaceVectorElement(target, index, replacement, context, mutateOwned);
+  return output.type === "pairlist" && output.length === 0 ? R_NULL : output;
 }
 
 /** Replace one exact `[[` element. */
@@ -866,8 +932,15 @@ export function replaceVectorElement(
   replacement: RValue,
   context: OperatorContext,
   mutateOwned = false,
-): IndexableValue {
-  if (isVector(target) && !isDataFrame(target) && vectorDimensions(target)?.length === 1)
+): ReplacedValue {
+  if (target.type === "list" && Boolean(isDataFrame(target)))
+    return runFrameProgramNow(replaceFrame(target, [index], replacement, true, context), context);
+  if (isFactorVector(target))
+    return replaceFactor(target, replacement, context, (codes, value) =>
+      replaceVectorElement(codes, index, value, context),
+    );
+  if (isAtomic(target)) assertSingleReplacement(replacement);
+  if (isVector(target) && vectorDimensions(target)?.length === 1)
     return replaceOneDimensional(target, (vector) =>
       replaceVectorElement(vector, index, replacement, context),
     );
@@ -892,11 +965,23 @@ export function replaceVectorElement(
     const updated = replaceVectorElement(nested, tail, replacement, context);
     return replaceVectorElement(target, head, updated, context);
   }
-  if (target.type === "list" && isDataFrame(target))
-    return replaceDataFrameColumns(target, index, replacement, context, true);
-  const selection = resolveElementReplacement(target, index);
-  const output = replaceVectorElementResolved(target, replacement, context, selection, mutateOwned);
+  const selection = resolveElementReplacement(target, index, replacement.type === "null");
+  const output = replaceVectorElementResolved(
+    target,
+    replacement,
+    context,
+    selection,
+    index.type === "character",
+    mutateOwned,
+  );
   return restoreReplacementMissingNames(output, selection);
+}
+
+function withoutShape<T extends RVector>(target: T): T {
+  const attributes = new Map(target.attributes);
+  attributes.delete("dim");
+  attributes.delete("dimnames");
+  return { ...target, attributes };
 }
 
 /**
@@ -905,18 +990,41 @@ export function replaceVectorElement(
  */
 function replaceOneDimensional(
   target: RVector,
-  replace: (vector: RVector) => IndexableValue,
-): IndexableValue {
-  const attributes = new Map(target.attributes);
-  attributes.delete("dim");
-  attributes.delete("dimnames");
+  replace: (vector: RVector) => ReplacedValue,
+): ReplacedValue {
+  const attributes = new Map(withoutShape(target).attributes);
   const dimNames = target.attributes.get("dimnames");
   const names = dimNames?.type === "list" ? dimNames.values[0] : undefined;
   if (names?.type === "character") attributes.set("names", names);
   const updated = replace({ ...target, attributes });
-  return updated.length === target.length && (updated.type === "list") === (target.type === "list")
+  return updated.type !== "expression" &&
+    updated.length === target.length &&
+    (updated.type === "list") === (target.type === "list")
     ? { ...updated, attributes: target.attributes }
     : updated;
+}
+
+/** An atomic vector that becomes an expression loses its names, and only a new one is kept. */
+function withNewNames(
+  values: readonly RValue[],
+  target: IndexableValue,
+  selection: ReplacementSelection,
+  named: boolean,
+): RList {
+  return named && selection.resultLength > target.length
+    ? listValue(
+        values,
+        selection.names?.map((name, position) => (position < target.length ? "" : name)),
+      )
+    : listValue(values);
+}
+
+/** An atomic element takes exactly one value, whatever the subscripts are. */
+function assertSingleReplacement(value: RValue): void {
+  const length = value.type === "null" ? 0 : "length" in value ? value.length : 1;
+  if (length === 0) throw new REvaluationError("NRE2213", "replacement has length zero");
+  if (length > 1)
+    throw new REvaluationError("NRE2204", "more elements supplied than there are to replace");
 }
 
 function replaceVectorElementResolved(
@@ -924,28 +1032,32 @@ function replaceVectorElementResolved(
   replacement: RValue,
   context: OperatorContext,
   selection: ReplacementSelection,
+  named: boolean,
   mutateOwned = false,
-): IndexableValue {
+): ReplacedValue {
+  // A pairlist or call can select no element or several.
+  if (selection.positions.length === 0) return target;
   const position = selection.positions[0] ?? 0;
   if (target.type === "list" || target.type === "pairlist") {
     if (replacement.type === "null") {
-      if (position >= target.length) return target;
-      const values = target.values.filter((_, index_) => index_ !== position);
-      const existingNames = selection.names;
-      const names =
-        existingNames === undefined
-          ? undefined
-          : existingNames.filter((_, index_) => index_ !== position);
-      context.allocate(values.length);
+      if (position >= target.length) {
+        if (target.type === "list") return target;
+        throw new REvaluationError("NRE2202", "subscript out of bounds");
+      }
+      const removed = new Set(selection.positions);
+      const kept = Array.from({ length: target.length }, (_, index) => index).filter(
+        (index) => !removed.has(index),
+      );
+      context.allocate(kept.length);
       return cloneListLike(
         target,
-        values,
-        names,
-        Array.from({ length: target.length }, (_, index) => index).filter(
-          (index) => index !== position,
-        ),
+        kept.map((index) => target.values[index] ?? R_NULL),
+        selection.names && kept.map((index) => selection.names?.[index] ?? ""),
+        kept,
       );
     }
+    if (selection.positions.length > 1)
+      throw new REvaluationError("NRE2204", "invalid subscript in list assign");
     const values = Array.from(
       { length: selection.resultLength },
       (_, offset) => target.values[offset] ?? R_NULL,
@@ -954,11 +1066,7 @@ function replaceVectorElementResolved(
     context.allocate(values.length);
     return cloneListLike(target, values, selection.names);
   }
-  if (replacement.type === "null" || ("length" in replacement && replacement.length === 0))
-    throw new REvaluationError("NRE2213", "replacement has length zero");
-  if ("length" in replacement && replacement.length > 1)
-    throw new REvaluationError("NRE2204", "more elements supplied than there are to replace");
-  if (replacement.type === "list") {
+  if (replacement.type === "list" || replacement.type === "expression") {
     const names = target.attributes.get("names");
     const elements = listValue(
       Array.from({ length: target.length }, (_, offset) =>
@@ -966,28 +1074,28 @@ function replaceVectorElementResolved(
       ),
     );
     context.allocate(target.length);
+    if (replacement.type === "expression") {
+      const values: RValue[] = Array.from(
+        { length: selection.resultLength },
+        (_, offset) => elements.values[offset] ?? R_NULL,
+      );
+      values[position] = replacement;
+      return expressionFromParts(
+        withNewNames(values, target, selection, named),
+        new Map(),
+        context,
+      );
+    }
     return replaceVectorElementResolved(
       names === undefined ? elements : withAttribute(elements, "names", names),
       replacement,
       context,
       selection,
+      named,
     );
   }
-  if (!isAtomic(replacement) || replacement.length !== 1) {
+  if (!isAtomic(replacement))
     throw new RTypeMismatchError("NRT3130", incompatibleReplacement(target, replacement).message);
-  }
-  const factorTarget: RIntegerVector | undefined =
-    target.type === "integer" && isFactor(target) ? target : undefined;
-  if (factorTarget !== undefined) {
-    return replaceFactor(
-      factorTarget,
-      [position],
-      replacement,
-      selection.resultLength,
-      selection.names,
-      context,
-    );
-  }
   return replaceAtomic(
     target,
     [position],
@@ -1086,22 +1194,14 @@ export function replaceListMember(
       ),
     );
   }
-  const value =
-    target.type === "list" && isDataFrame(target)
-      ? normalizeDataFrameColumn(target, replacement, context)
-      : replacement;
   if (position < 0) {
     names.push(name ?? "");
-    values.push(value);
+    values.push(replacement);
   } else {
-    values[position] = value;
+    values[position] = replacement;
   }
   context.allocate(values.length);
-  const output = cloneMemberListLike(target, values, names);
-  // `$<-.data.frame` restores the class last, after row names.
-  return output.type === "list" && isDataFrame(target)
-    ? dataFrameReplacementResult(output)
-    : output;
+  return cloneMemberListLike(target, values, names);
 }
 
 function cloneMemberListLike<T extends ListLike>(
@@ -1117,7 +1217,10 @@ function cloneMemberListLike<T extends ListLike>(
   return { ...target, values: Object.freeze([...values]), length: values.length, attributes };
 }
 
-function resolveSubsetIndices(target: IndexableValue, index: RValue | undefined): SelectedIndex[] {
+export function resolveSubsetIndices(
+  target: IndexableValue,
+  index: RValue | undefined,
+): SelectedIndex[] {
   if (index === undefined) return Array.from({ length: target.length }, (_, position) => position);
   switch (index.type) {
     case "null":
@@ -1227,11 +1330,13 @@ function resolveReplacementSelection(
   });
 }
 
-function resolveElementReplacement(target: IndexableValue, index: RValue): ReplacementSelection {
+function resolveElementReplacement(
+  target: IndexableValue,
+  index: RValue,
+  deleting: boolean,
+): ReplacementSelection {
   if (index.type === "character") {
-    if (index.length !== 1) {
-      throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
-    }
+    if (index.length !== 1) throw subscriptLengthError(index.length);
     const name = isMissing(index, 0) ? "NA" : (index.values[0] ?? "");
     const names = target.attributes.get("names");
     const position =
@@ -1248,21 +1353,43 @@ function resolveElementReplacement(target: IndexableValue, index: RValue): Repla
       };
     return resolveReplacementSelection(target, index);
   }
-  if (index.type !== "integer" && index.type !== "double" && index.type !== "logical") {
-    throw new RTypeMismatchError(
-      "NRT3303",
-      "[[ requires a numeric, logical, or character subscript.",
-    );
+  if (index.type === "null") throw subscriptLengthError(0);
+  if (index.type !== "integer" && index.type !== "double" && index.type !== "logical")
+    throw new RTypeMismatchError("NRT3303", `invalid subscript type '${storageTypeName(index)}'`);
+  if (index.length !== 1) throw subscriptLengthError(index.length);
+  // A missing integer lies below every position, and a missing number beyond them all.
+  const source = !isMissing(index, 0)
+    ? Math.trunc(index.values[0] ?? 0)
+    : index.type === "double"
+      ? Infinity
+      : -Infinity;
+  const { length } = target;
+  // A pairlist or call takes a zero or negative subscript as `[` does, so it can select nothing.
+  if (target.type === "pairlist" && length > 0 && !(source >= 1 && Number.isFinite(source))) {
+    const positions: number[] = [];
+    if (source !== 0 && Number.isFinite(source))
+      for (let position = 0; position < length; position += 1)
+        if (position !== -source - 1) positions.push(position);
+    return { positions, resultLength: length, ...extendNames(vectorNames(target), length) };
   }
-  if (index.length !== 1 || isMissing(index, 0)) {
-    throw new REvaluationError("NRE2204", "[[ requires one non-missing subscript.");
+  if (Number.isNaN(source) || source === Infinity) {
+    // Deleting beyond the end of a list changes nothing.
+    if (deleting && target.type === "list") return { positions: [], resultLength: length };
+    throw new REvaluationError("NRE2202", "[[ ]] subscript out of bounds");
   }
-  const source = index.values[0] ?? 0;
-  if (!Number.isFinite(source) || Math.trunc(source) < 1) {
-    throw new REvaluationError("NRE2205", "[[ requires a positive integer subscript.");
+  let position = source - 1;
+  if (source < 1) {
+    // A negative element subscript can only name the other of two elements.
+    if (length !== 2 || (source !== -1 && source !== -2))
+      throw new REvaluationError(
+        "NRE2205",
+        `attempt to select ${source !== 0 && length > 1 ? "more" : "less"} than one element in ${
+          index.type === "double" ? "OneIndex <real>" : "integerOneIndex"
+        }`,
+      );
+    position = 2 + source;
   }
-  const position = Math.trunc(source) - 1;
-  const resultLength = Math.max(target.length, position + 1);
+  const resultLength = Math.max(length, position + 1);
   return {
     positions: [position],
     resultLength,
@@ -1270,7 +1397,16 @@ function resolveElementReplacement(target: IndexableValue, index: RValue): Repla
   };
 }
 
-function replacementNumericPositions(
+function subscriptLengthError(length: number): REvaluationError {
+  return new REvaluationError(
+    "NRE2204",
+    length === 0
+      ? "attempt to select less than one element in OneIndex"
+      : "attempt to select more than one element in vectorIndex",
+  );
+}
+
+export function replacementNumericPositions(
   index: RIntegerVector | RDoubleVector,
   targetLength: number,
 ): SelectedIndex[] {
@@ -1293,14 +1429,11 @@ function replacementNumericPositions(
     values.push(value);
   }
   if (hasPositive && hasNegative) {
-    throw new REvaluationError("NRE2201", "Only zeros may be mixed with negative subscripts.");
+    throw new REvaluationError("NRE2201", "only 0's may be mixed with negative subscripts");
   }
   if (hasNegative) {
     if (values.some((value) => value === undefined)) {
-      throw new REvaluationError(
-        "NRE2203",
-        "Missing values cannot be mixed with negative subscripts.",
-      );
+      throw new REvaluationError("NRE2203", "only 0's may be mixed with negative subscripts");
     }
     const excluded = new Set(
       values
@@ -1455,37 +1588,43 @@ function coordinateMatrixSelection(
   target: IndexableValue,
   index: RValue,
   context: OperatorContext,
-): CoordinateSelection {
-  const dataFrame = isDataFrame(target);
-  const dimensions = dataFrame
-    ? [dataFrameRowCount(target), target.length]
-    : vectorDimensions(target);
+): SelectedIndex[] {
+  const dimensions = vectorDimensions(target);
+  if (dimensions === undefined)
+    throw new RTypeMismatchError("NRT3316", "incorrect number of dimensions");
+  return coordinateMatrixPositions(
+    index,
+    dimensions,
+    arrayDimensionNames(target, dimensions)?.axes,
+    context,
+  ).flatMap((position) => (position === null ? [] : [position]));
+}
+
+/**
+ * The position each row of a coordinate matrix addresses: undefined with a missing coordinate and
+ * null with a zero one, which selects nothing.
+ */
+export function coordinateMatrixPositions(
+  index: RValue,
+  dimensions: readonly number[],
+  names: readonly (readonly string[] | undefined)[] | undefined,
+  context: OperatorContext,
+): (number | undefined | null)[] {
   const indexDimensions =
     isVector(index) || index.type === "pairlist" ? vectorDimensions(index) : undefined;
   if (
-    dimensions === undefined ||
+    (index.type !== "integer" && index.type !== "double" && index.type !== "character") ||
     indexDimensions?.length !== 2 ||
     indexDimensions[1] !== dimensions.length
-  ) {
+  )
     throw new RTypeMismatchError(
       "NRT3316",
-      "A coordinate matrix must have one column per array dimension.",
+      "A coordinate matrix must be numeric or character, with one column per array dimension.",
     );
-  }
-  if (index.type !== "integer" && index.type !== "double" && index.type !== "character") {
-    throw new RTypeMismatchError("NRT3316", "A coordinate matrix must be numeric or character.");
-  }
 
   const rows = indexDimensions[0] ?? 0;
-  const dimNames = dataFrame
-    ? {
-        axes: [dataFrameRowNames(target, context).values, vectorNames(target)],
-      }
-    : arrayDimensionNames(target, dimensions);
-  const positions: SelectedIndex[] = [];
+  const positions: (number | undefined | null)[] = [];
   let outsideIntegerRange = false;
-  let hasMissing = false;
-  let skippedRows = 0;
   for (let row = 0; row < rows; row += 1) {
     let offset = 0;
     let stride = 1;
@@ -1495,14 +1634,12 @@ function coordinateMatrixSelection(
       const source = row + axis * rows;
       if (isMissing(index, source)) {
         missing = true;
-        hasMissing = true;
         stride *= dimensions[axis] ?? 0;
         continue;
       }
       if (index.type === "character") {
-        const names = dimNames?.axes[axis];
         const name = index.values[source] ?? "";
-        const coordinate = names?.indexOf(name) ?? -1;
+        const coordinate = names?.[axis]?.indexOf(name) ?? -1;
         if (coordinate < 0) {
           throw new REvaluationError("NRE2202", "subscript out of bounds");
         }
@@ -1527,7 +1664,7 @@ function coordinateMatrixSelection(
       if (coordinate < 0) {
         throw new REvaluationError(
           "NRE2219",
-          "Negative values are not allowed in a coordinate-matrix subscript.",
+          "negative values are not allowed in a matrix subscript",
         );
       }
       if (coordinate === 0) skipped = true;
@@ -1538,8 +1675,7 @@ function coordinateMatrixSelection(
       }
       stride *= dimensions[axis] ?? 0;
     }
-    if (skipped) skippedRows += 1;
-    else positions.push(missing ? undefined : offset);
+    positions.push(skipped ? null : missing ? undefined : offset);
     context.checkpoint();
   }
   if (outsideIntegerRange) {
@@ -1548,152 +1684,7 @@ function coordinateMatrixSelection(
       message: "NAs introduced by coercion to integer range",
     });
   }
-  return { positions, hasMissing, skippedRows };
-}
-
-function subsetDataFrameCoordinates(
-  target: Extract<RVector, { readonly type: "list" }>,
-  positions: readonly SelectedIndex[],
-  context: OperatorContext,
-): AtomicVector {
-  const columns = target.values.map((column) => {
-    if (!isAtomic(column)) {
-      throw new RTypeMismatchError("NRT3313", "The data-frame column is malformed.");
-    }
-    return column;
-  });
-  let type: AtomicVector["type"] = columns[0]?.type ?? "logical";
-  for (const column of columns) {
-    type = commonAtomicTypeName(type, isFactor(column) ? "character" : column.type);
-  }
-  const rows = dataFrameRowCount(target);
-  const cells = positions.map((position) => {
-    if (position === undefined) return undefined;
-    const column = columns[Math.floor(position / rows)];
-    return column === undefined ? undefined : { column, row: position % rows };
-  });
-  const missing = Uint8Array.from(cells, (cell) =>
-    cell === undefined ||
-    isMissing(cell.column, cell.row) ||
-    (type === "character" &&
-      isFactor(cell.column) &&
-      factorLabelAt(cell.column, cell.row) === undefined)
-      ? 1
-      : 0,
-  );
-  for (let offset = 0; offset < cells.length; offset += 1) context.checkpoint();
-  const mask = compactMask(missing);
-  switch (type) {
-    case "logical":
-      return logicalVector(
-        cells.map((cell) => (cell === undefined ? 0 : atomicNumber(cell.column, cell.row))),
-        mask,
-      );
-    case "integer":
-      return integerVector(
-        cells.map((cell) => (cell === undefined ? 0 : atomicNumber(cell.column, cell.row))),
-        mask,
-      );
-    case "double":
-      return doubleVector(
-        cells.map((cell) => (cell === undefined ? 0 : atomicNumber(cell.column, cell.row))),
-        mask,
-      );
-    case "complex":
-      return complexVector(
-        cells.map((cell) => (cell === undefined ? 0 : atomicComplex(cell.column, cell.row).real)),
-        cells.map((cell) =>
-          cell === undefined ? 0 : atomicComplex(cell.column, cell.row).imaginary,
-        ),
-        mask,
-      );
-    case "raw":
-      return rawVector(
-        cells.map((cell) => (cell === undefined ? 0 : atomicNumber(cell.column, cell.row))),
-      );
-    case "character":
-      return characterVector(
-        cells.map((cell) => {
-          if (cell === undefined) return "";
-          if (isFactor(cell.column)) {
-            return factorLevels(cell.column)[(cell.column.values[cell.row] ?? 0) - 1] ?? "";
-          }
-          return atomicString(cell.column, cell.row);
-        }),
-        mask,
-        cells.map((cell): RCharacterEncoding => {
-          if (cell === undefined) return "unknown";
-          if (cell.column.type === "character") {
-            return characterEncodingAt(cell.column, cell.row);
-          }
-          if (isFactor(cell.column)) {
-            const levels = cell.column.attributes.get("levels");
-            const level = (cell.column.values[cell.row] ?? 0) - 1;
-            return levels?.type === "character" ? characterEncodingAt(levels, level) : "unknown";
-          }
-          return "unknown";
-        }),
-        cells.map((cell) => {
-          if (cell?.column.type === "character") {
-            return characterBytesAt(cell.column, cell.row);
-          }
-          if (cell !== undefined && isFactor(cell.column)) {
-            const levels = cell.column.attributes.get("levels");
-            const level = (cell.column.values[cell.row] ?? 0) - 1;
-            if (levels?.type === "character") return characterBytesAt(levels, level);
-          }
-          return characterBytesFromValue(
-            cell === undefined ? "" : atomicString(cell.column, cell.row),
-          );
-        }),
-      );
-  }
-}
-
-function replaceDataFrameCoordinates(
-  target: Extract<RVector, { readonly type: "list" }>,
-  index: RValue,
-  replacement: RValue,
-  selection: CoordinateSelection,
-  context: OperatorContext,
-): RVector {
-  if (index.type === "character") {
-    throw new RTypeMismatchError(
-      "NRT3317",
-      "Character coordinate matrices are not supported in data-frame replacement.",
-    );
-  }
-  if (selection.hasMissing || selection.skippedRows > 0) {
-    throw new REvaluationError(
-      "NRE2220",
-      "Missing or zero coordinate rows cannot be used in data-frame replacement.",
-    );
-  }
-  if (!isAtomic(replacement) || replacement.length === 0) {
-    throw new RTypeMismatchError(
-      "NRT3314",
-      "Data-frame coordinate replacement requires a non-empty atomic value.",
-    );
-  }
-  if (selection.positions.length % replacement.length !== 0) recyclingWarning(context);
-  const rows = dataFrameRowCount(target);
-  const values = [...target.values];
-  for (let offset = 0; offset < selection.positions.length; offset += 1) {
-    const position = selection.positions[offset] ?? 0;
-    const columnPosition = Math.floor(position / rows);
-    const column = values[columnPosition];
-    if (column === undefined || !isVector(column)) {
-      throw new RTypeMismatchError("NRT3313", "The data-frame column is malformed.");
-    }
-    const item = subsetAtomic(replacement, [offset % replacement.length], undefined, context);
-    values[columnPosition] = replaceVectorSubset(
-      column,
-      integerVector([(position % rows) + 1]),
-      item,
-      context,
-    );
-  }
-  return dataFrameReplacementResult(cloneList(target, values, vectorNames(target)));
+  return positions;
 }
 
 function arrayDimensionNames(
@@ -1721,99 +1712,8 @@ function dimensionNameAxis(
   return value.values;
 }
 
-function subsetDataFrame(
-  target: Extract<RVector, { readonly type: "list" }>,
-  rowIndex: RValue | undefined,
-  columnIndex: RValue | undefined,
-  drop: boolean,
-  context: OperatorContext,
-): RVector | RExpression {
-  const rowNamesValue = target.attributes.get("row.names");
-  const rowNames = dataFrameRowNames(target, context).values;
-  const selectedRows = resolveDataFrameSubsetRows(
-    dataFrameRowCount(target),
-    rowIndex,
-    rowNames,
-    context,
-  );
-  const selectedColumns = resolveAxisIndices(target.length, columnIndex, vectorNames(target));
-  if (selectedColumns.some((position) => position === undefined)) {
-    throw new REvaluationError("NRE2202", "Data-frame column subscript is out of bounds.");
-  }
-  const columns = selectedColumns.map((position) => {
-    const column = target.values[position ?? 0];
-    if (column?.type === "expression") {
-      return subsetExpressionRows(column, selectedRows, context);
-    }
-    if (column === undefined || !isVector(column)) {
-      throw new RTypeMismatchError("NRT3313", "The data-frame column is malformed.");
-    }
-    const rowSubscript = integerVector(
-      selectedRows.map((row) => (row === undefined ? Number.NaN : row + 1)),
-      Uint8Array.from(selectedRows, (row) => (row === undefined ? 1 : 0)),
-    );
-    const dimensions = vectorDimensions(column);
-    if (dimensions !== undefined) {
-      const subset = subsetDimensions(
-        column,
-        [rowSubscript, ...Array.from({ length: dimensions.length - 1 }, () => undefined)],
-        false,
-        context,
-      );
-      return vectorClasses(column)?.includes("AsIs") ? withClasses(subset, ["AsIs"]) : subset;
-    }
-    return subsetVector(column, rowSubscript, context);
-  });
-  const classes = vectorClasses(target);
-  if (drop && columns.length === 1 && !classes?.includes("tbl_df")) {
-    return columns[0] ?? listValue([]);
-  }
-  const sourceNames = vectorNames(target) ?? [];
-  const columnNames = selectedColumns.map((position) => sourceNames[position ?? 0] ?? "");
-  const outputRowNames = selectedRows.map((position) =>
-    position === undefined ? "NA" : (rowNames[position] ?? String(position + 1)),
-  );
-  const complete = selectedRows.every((position) => position !== undefined);
-  const repair = !complete || hasDuplicateText(outputRowNames, context);
-  const integerLabels =
-    !repair && (rowNamesValue?.type === "integer" || hasAutomaticRowSequence(target, context));
-  const automatic = rowIndex === undefined && target.automaticRowNames === true && integerLabels;
-  let output = dataFrameValue(
-    columns,
-    columnNames,
-    repair ? makeUniqueNames(characterVector(outputRowNames), ".", context).values : outputRowNames,
-    automatic,
-  );
-  if (integerLabels && !automatic) {
-    output = withAttribute(output, "row.names", integerVector(outputRowNames.map(Number)));
-  }
-  if (classes !== undefined) output = withClasses(output, classes);
-  return rowIndex === undefined ? output : withClassAfterRowNames(output);
-}
-
-/** Row-indexed data-frame results order their attributes as names, row.names, then class. */
-export function withClassAfterRowNames(value: RList): RList {
-  const classes = value.attributes.get("class");
-  if (classes === undefined) return value;
-  const attributes = new Map(value.attributes);
-  attributes.delete("class");
-  attributes.set("class", classes);
-  return { ...value, attributes };
-}
-
-function hasDuplicateText(values: readonly string[], context: OperatorContext): boolean {
-  context.allocate(values.length);
-  const seen = new Set<string>();
-  for (const value of values) {
-    context.checkpoint();
-    if (seen.has(value)) return true;
-    seen.add(value);
-  }
-  return false;
-}
-
 /** Character row selectors use exact, then unique-prefix matching; ambiguity selects NA. */
-function resolveDataFrameSubsetRows(
+export function resolveDataFrameSubsetRows(
   length: number,
   index: RValue | undefined,
   names: readonly string[],
@@ -1860,7 +1760,7 @@ function sortedRowOrder(names: readonly string[], context: OperatorContext): rea
   });
 }
 
-function subsetExpressionRows(
+export function subsetExpressionRows(
   expression: RExpression,
   selectedRows: readonly SelectedIndex[],
   context: OperatorContext,
@@ -1888,380 +1788,6 @@ function subsetExpressionRows(
   return { type: "expression", values, length: values.length, attributes };
 }
 
-function replaceDataFrameColumns(
-  target: Extract<RVector, { readonly type: "list" }>,
-  index: RValue | undefined,
-  replacement: RValue,
-  context: OperatorContext,
-  elementReplacement = false,
-): RVector {
-  if (index?.type === "character" && index.missing?.some((value) => value === 1))
-    throw new REvaluationError(
-      "NRE2212",
-      "missing values are not allowed in subscripted assignments of data frames",
-    );
-  const selection = resolveReplacementSelection(target, index);
-  if (selection.positions.some((position) => position === undefined)) {
-    throw new REvaluationError("NRE2212", "Missing data-frame columns cannot be replaced.");
-  }
-  const selected = selection.positions as readonly number[];
-  if (selected.length === 0) return target;
-  const selectedNew = new Set(selected.filter((position) => position >= target.length));
-  for (let position = target.length; position < selection.resultLength; position += 1) {
-    if (!selectedNew.has(position)) {
-      throw new REvaluationError(
-        "NRE2221",
-        "New data-frame columns cannot leave holes after existing columns.",
-      );
-    }
-  }
-  if (replacement.type === "null") {
-    const removed = new Set(selected);
-    const values = target.values.filter((_, position) => !removed.has(position));
-    const sourceNames = vectorNames(target) ?? [];
-    const names = sourceNames.filter((_, position) => !removed.has(position));
-    context.allocate(values.length);
-    return dataFrameReplacementResult(cloneList(target, values, names));
-  }
-  const replacementLength = valueReplacementLength(replacement);
-  if (replacementLength === 0) {
-    throw new REvaluationError("NRE2213", "Replacement has length zero.");
-  }
-  const names = [
-    ...(selection.names ??
-      Array.from({ length: selection.resultLength }, (_, position) =>
-        position < target.length ? (vectorNames(target)?.[position] ?? "") : `V${position + 1}`,
-      )),
-  ];
-  for (let position = target.length; position < names.length; position += 1) {
-    if (names[position] === "") names[position] = `V${position + 1}`;
-  }
-  const values = Array.from(
-    { length: selection.resultLength },
-    (_, position) => target.values[position] ?? R_NULL,
-  );
-  for (let offset = 0; offset < selected.length; offset += 1) {
-    const position = selected[offset] ?? 0;
-    values[position] =
-      elementReplacement && selected.length === 1
-        ? normalizeDataFrameColumn(target, replacement, context)
-        : dataFrameColumnReplacement(target, replacement, offset, selected.length, context);
-    context.checkpoint();
-  }
-  context.allocate(values.length);
-  return dataFrameReplacementResult(cloneList(target, values, names));
-}
-
-function dataFrameColumnReplacement(
-  target: Extract<RVector, { readonly type: "list" }>,
-  replacement: RValue,
-  columnOffset: number,
-  columnCount: number,
-  context: OperatorContext,
-): RValue {
-  if (replacement.type === "list" || replacement.type === "pairlist") {
-    if (replacement.length === 0) {
-      throw new REvaluationError("NRE2213", "Replacement has length zero.");
-    }
-    return normalizeDataFrameColumn(
-      target,
-      replacement.values[columnOffset % replacement.length] ?? R_NULL,
-      context,
-    );
-  }
-  if (!isAtomic(replacement) || replacement.length === 0) {
-    throw new RTypeMismatchError(
-      "NRT3131",
-      "Data-frame replacement requires atomic columns or a list of columns.",
-    );
-  }
-  if (columnCount === 1) return normalizeDataFrameColumn(target, replacement, context);
-  const rows = dataFrameRowCount(target);
-  const cellCount = rows * columnCount;
-  if (columnOffset === 0 && cellCount % replacement.length !== 0) recyclingWarning(context);
-  const indices = integerVector(
-    Array.from(
-      { length: rows },
-      (_, row) => ((columnOffset * rows + row) % replacement.length) + 1,
-    ),
-  );
-  return normalizeDataFrameColumn(target, subsetVector(replacement, indices, context), context);
-}
-
-function replaceDataFrameSubset(
-  target: Extract<RVector, { readonly type: "list" }>,
-  rowIndex: RValue | undefined,
-  columnIndex: RValue | undefined,
-  replacement: RValue,
-  context: OperatorContext,
-  elementReplacement = false,
-): RVector {
-  // Missing row index assigns each replacement column as an object (preserve factor/class).
-  if (rowIndex === undefined && !elementReplacement) {
-    return replaceDataFrameColumns(target, columnIndex, replacement, context);
-  }
-  const existingRowNames = dataFrameRowNames(target, context).values;
-  const rowSelection = resolveDataFrameRows(dataFrameRowCount(target), existingRowNames, rowIndex);
-  const columnSelection = resolveReplacementSelection(target, columnIndex);
-  if (
-    rowSelection.positions.some((position) => position === undefined) ||
-    columnSelection.positions.some((position) => position === undefined)
-  ) {
-    throw new REvaluationError("NRE2212", "Missing data-frame subscripts cannot be replaced.");
-  }
-  const selectedRows = rowSelection.positions as readonly number[];
-  const selectedColumns = columnSelection.positions as readonly number[];
-  if (!elementReplacement && selectedRows.length === 0) return target;
-  if (!elementReplacement && selectedColumns.length === 0) return target;
-  if (
-    (!isAtomic(replacement) &&
-      replacement.type !== "list" &&
-      replacement.type !== "pairlist" &&
-      replacement.type !== "null") ||
-    valueReplacementLength(replacement) === 0
-  ) {
-    throw new RTypeMismatchError(
-      "NRT3314",
-      "Data-frame rectangular replacement requires a non-empty atomic or list value.",
-    );
-  }
-  if (columnIndex?.type === "logical" && columnSelection.resultLength > target.length) {
-    throw new REvaluationError("NRE2222", "Non-existent data-frame columns are not allowed.");
-  }
-  const selectedNewColumns = new Set(
-    selectedColumns.filter((position) => position >= target.length),
-  );
-  for (let position = target.length; position < columnSelection.resultLength; position += 1) {
-    if (!selectedNewColumns.has(position)) {
-      throw new REvaluationError(
-        "NRE2221",
-        "New data-frame columns cannot leave holes after existing columns.",
-      );
-    }
-  }
-  const columnNames = [
-    ...(columnSelection.names ??
-      Array.from({ length: columnSelection.resultLength }, (_, position) =>
-        position < target.length ? (vectorNames(target)?.[position] ?? "") : `V${position + 1}`,
-      )),
-  ];
-  for (let position = target.length; position < columnNames.length; position += 1) {
-    if (columnNames[position] === "") columnNames[position] = `V${position + 1}`;
-  }
-  if (elementReplacement) {
-    if (selectedRows.length !== 1 || selectedColumns.length !== 1) {
-      throw new REvaluationError(
-        "NRE2204",
-        "[[ replacement requires exactly one selected element.",
-      );
-    }
-    if (
-      (isAtomic(replacement) && replacement.length > 1) ||
-      ((replacement.type === "list" || replacement.type === "pairlist") && replacement.length > 1)
-    ) {
-      throw new RTypeMismatchError("NRT3314", "more elements supplied than there are to replace");
-    }
-    const rowPosition = selectedRows[0] ?? 0;
-    const columnPosition = selectedColumns[0] ?? 0;
-    const existing = target.values[columnPosition];
-    if (existing === undefined || columnPosition >= target.length) {
-      throw new RUnsupportedFeatureError(
-        "NRU6188",
-        "[[ replacement of a new data-frame column is not implemented.",
-      );
-    }
-    let column: RVector;
-    if (isAtomic(existing)) {
-      const extended = extendDataFrameColumn(existing, rowSelection.resultLength, context);
-      if (replacement.type === "list" || replacement.type === "pairlist") {
-        column = listValue(
-          Array.from({ length: extended.length }, (_, index) =>
-            extractVectorElement(extended, integerVector([index + 1]), context),
-          ),
-          vectorNames(extended),
-        );
-      } else {
-        column = extended;
-      }
-    } else if (existing.type === "list") {
-      column = existing;
-    } else {
-      throw new RTypeMismatchError("NRT3313", "The data-frame column is malformed.");
-    }
-    const updatedColumn =
-      column.type === "list"
-        ? replaceVectorElement(column, integerVector([rowPosition + 1]), replacement, context)
-        : replaceVectorSubset(column, integerVector([rowPosition + 1]), replacement, context);
-    const values = [...target.values];
-    values[columnPosition] = updatedColumn;
-    const output = cloneList(target, values, columnNames);
-    const attributes = new Map(output.attributes);
-    const storedRows = target.attributes.get("row.names");
-    if (rowSelection.resultLength !== dataFrameRowCount(target) || storedRows === undefined) {
-      attributes.set("row.names", characterVector(rowSelection.names ?? existingRowNames));
-    }
-    return { ...output, attributes };
-  }
-  const values: RValue[] = [];
-  for (let position = 0; position < columnSelection.resultLength; position += 1) {
-    const existing = target.values[position];
-    if (existing === undefined) {
-      values.push(R_NULL);
-      continue;
-    }
-    if (!isAtomic(existing)) {
-      throw new RTypeMismatchError("NRT3313", "The data-frame column is malformed.");
-    }
-    values.push(extendDataFrameColumn(existing, rowSelection.resultLength, context));
-  }
-  const cellCount = selectedRows.length * selectedColumns.length;
-  const replacementLength = valueReplacementLength(replacement);
-  if (isAtomic(replacement) && cellCount % replacementLength !== 0) recyclingWarning(context);
-  if (
-    (replacement.type === "list" || replacement.type === "pairlist") &&
-    selectedColumns.length % replacement.length !== 0
-  ) {
-    recyclingWarning(context);
-  }
-  for (let columnOffset = 0; columnOffset < selectedColumns.length; columnOffset += 1) {
-    const columnPosition = selectedColumns[columnOffset] ?? 0;
-    const columnReplacement = dataFrameCellReplacement(
-      replacement,
-      columnOffset,
-      selectedColumns.length,
-      selectedRows.length,
-      context,
-    );
-    let column = values[columnPosition];
-    if (column === undefined || column.type === "null") {
-      if (!isAtomic(columnReplacement)) {
-        throw new RTypeMismatchError("NRT3313", "A new data-frame column must be atomic.");
-      }
-      column = subsetVector(columnReplacement, integerVector([]), context);
-    }
-    if (!isAtomic(column)) {
-      throw new RTypeMismatchError("NRT3313", "The data-frame column is malformed.");
-    }
-    values[columnPosition] = replaceVectorSubset(
-      column,
-      integerVector(selectedRows.map((row) => row + 1)),
-      columnReplacement,
-      context,
-    );
-  }
-  const output = cloneList(target, values, columnNames);
-  const attributes = new Map(output.attributes);
-  const storedRows = target.attributes.get("row.names");
-  attributes.set(
-    "row.names",
-    storedRows?.type === "integer" && rowSelection.resultLength === dataFrameRowCount(target)
-      ? storedRows
-      : characterVector(rowSelection.names ?? existingRowNames),
-  );
-  return { ...output, attributes };
-}
-
-function resolveDataFrameRows(
-  rowCount: number,
-  rowNames: readonly string[],
-  index: RValue | undefined,
-): ReplacementSelection {
-  if (index === undefined) {
-    return {
-      positions: Array.from({ length: rowCount }, (_, position) => position),
-      resultLength: rowCount,
-      names: rowNames,
-    };
-  }
-  if (index.type === "logical") {
-    if (index.length > rowCount) {
-      throw new REvaluationError("NRE2222", "Non-existent data-frame rows are not allowed.");
-    }
-    const positions = resolveLogicalSubset(index, rowCount);
-    if (positions.some((position) => position === undefined)) {
-      throw new REvaluationError("NRE2212", "Missing data-frame rows cannot be replaced.");
-    }
-    return { positions, resultLength: rowCount, names: rowNames };
-  }
-  const axis = withNames(
-    integerVector(Array.from({ length: rowCount }, (_, position) => position + 1)),
-    rowNames,
-  );
-  const selection = resolveReplacementSelection(axis, index);
-  if (selection.positions.some((position) => position === undefined)) {
-    throw new REvaluationError("NRE2212", "Missing data-frame rows cannot be replaced.");
-  }
-  const names =
-    index.type === "character"
-      ? selection.names
-      : Array.from(
-          { length: selection.resultLength },
-          (_, position) => rowNames[position] ?? String(position + 1),
-        );
-  return {
-    positions: selection.positions,
-    resultLength: selection.resultLength,
-    ...(names === undefined ? {} : { names }),
-  };
-}
-
-function extendDataFrameColumn(
-  column: AtomicVector,
-  rowCount: number,
-  context: OperatorContext,
-): AtomicVector {
-  if (column.length >= rowCount) return column;
-  const filler =
-    column.type === "raw"
-      ? rawVector([0])
-      : missingValue(
-          column.type === "complex" || column.type === "character"
-            ? column.type
-            : column.type === "double"
-              ? "double"
-              : column.type === "integer"
-                ? "integer"
-                : "logical",
-        );
-  const output = replaceVectorSubset(column, integerVector([rowCount]), filler, context);
-  if (!isAtomic(output)) {
-    throw new RTypeMismatchError("NRT3313", "The data-frame column extension is malformed.");
-  }
-  return output;
-}
-
-function dataFrameCellReplacement(
-  replacement: RValue,
-  columnOffset: number,
-  columnCount: number,
-  rowCount: number,
-  context: OperatorContext,
-): RValue {
-  if (replacement.type === "list" || replacement.type === "pairlist") {
-    const value = replacement.values[columnOffset % replacement.length] ?? R_NULL;
-    if (!isAtomic(value) || value.length === 0) {
-      throw new RTypeMismatchError(
-        "NRT3314",
-        "Data-frame list replacement entries must be non-empty atomic vectors.",
-      );
-    }
-    if (rowCount % value.length !== 0) recyclingWarning(context);
-    return value;
-  }
-  if (!isAtomic(replacement)) {
-    throw new RTypeMismatchError("NRT3314", "Data-frame replacement must be atomic or a list.");
-  }
-  const indices = integerVector(
-    Array.from(
-      { length: rowCount },
-      (_, row) => ((columnOffset * rowCount + row) % replacement.length) + 1,
-    ),
-  );
-  return columnCount === 1 && replacement.length === rowCount
-    ? replacement
-    : subsetVector(replacement, indices, context);
-}
-
 function resolveNumericSubset(
   index: RIntegerVector | RDoubleVector,
   targetLength: number,
@@ -2285,14 +1811,11 @@ function resolveNumericSubset(
     values.push(value);
   }
   if (hasPositive && hasNegative) {
-    throw new REvaluationError("NRE2201", "Only zeros may be mixed with negative subscripts.");
+    throw new REvaluationError("NRE2201", "only 0's may be mixed with negative subscripts");
   }
   if (hasNegative) {
     if (values.some((value) => value === undefined)) {
-      throw new REvaluationError(
-        "NRE2203",
-        "Missing values cannot be mixed with negative subscripts.",
-      );
+      throw new REvaluationError("NRE2203", "only 0's may be mixed with negative subscripts");
     }
     const excluded = new Set(
       values
@@ -2371,12 +1894,10 @@ function resolveExactIndex(
     }
     return partial;
   }
-  if (index.type !== "integer" && index.type !== "double" && index.type !== "logical") {
-    throw new RTypeMismatchError(
-      "NRT3303",
-      "[[ requires a numeric, logical, or character subscript.",
-    );
-  }
+  if (index.type === "null")
+    throw new REvaluationError("NRE2204", "attempt to select less than one element in get1index");
+  if (index.type !== "integer" && index.type !== "double" && index.type !== "logical")
+    throw new RTypeMismatchError("NRT3303", `invalid subscript type '${storageTypeName(index)}'`);
   if (index.length !== 1) {
     throw new REvaluationError(
       "NRE2204",
@@ -2391,10 +1912,17 @@ function resolveExactIndex(
     throw new REvaluationError("NRE2205", "invalid negative subscript in get1index <real>");
   if (!Number.isFinite(source)) return undefined;
   const value = Math.trunc(source);
-  if (value < 1) {
-    throw new REvaluationError("NRE2205", "[[ requires a positive integer subscript.");
-  }
-  return value - 1;
+  if (value > 0) return value - 1;
+  // A negative element subscript can only name the other of two elements.
+  if (value < 0 && target.length === 2 && value >= -2) return 2 + value;
+  throw new REvaluationError(
+    "NRE2205",
+    index.type !== "double"
+      ? `attempt to select ${value === 0 ? "less" : "more"} than one element in integerOneIndex`
+      : value === 0
+        ? "attempt to select less than one element in get1index <real>"
+        : "invalid negative subscript in get1index <real>",
+  );
 }
 
 function namesForMatching(
@@ -2414,17 +1942,53 @@ function uniquePartialNameIndex(names: readonly string[], prefix: string): numbe
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+/**
+ * Copy elements by position into a value without attributes. This is storage work inside another
+ * operation: it counts against the allocation budget and not as evaluation steps.
+ */
+export function copyElements(
+  target: RVector | RPairlist,
+  selected: readonly SelectedIndex[],
+  context: OperatorContext,
+): RVector {
+  return copyElementsBy(target, selected.length, (output) => selected[output], context);
+}
+
+/** Copy the elements that a function selects, charging for them before any are listed. */
+export function copyElementsBy(
+  target: RVector | RPairlist,
+  length: number,
+  select: (output: number) => SelectedIndex,
+  context: OperatorContext,
+): RVector {
+  context.allocate(length);
+  context.checkpoint();
+  const selected = Array.from({ length }, (_, output) => select(output));
+  return target.type === "list" || target.type === "pairlist"
+    ? listValue(
+        selected.map((position) =>
+          position === undefined ? R_NULL : (target.values[position] ?? R_NULL),
+        ),
+      )
+    : copyAtomic(target, selected);
+}
+
 function subsetAtomic(
   target: AtomicVector,
   selected: readonly SelectedIndex[],
   names: readonly string[] | undefined,
   context: OperatorContext,
 ): AtomicVector {
+  for (let output = 0; output < selected.length; output += 1) context.checkpoint();
+  const value = copyAtomic(target, selected);
+  return names === undefined ? value : withExactNames(value, names);
+}
+
+function copyAtomic(target: AtomicVector, selected: readonly SelectedIndex[]): AtomicVector {
   const missing = new Uint8Array(selected.length);
   for (let output = 0; output < selected.length; output += 1) {
     const source = selected[output];
     if (source === undefined || isMissing(target, source)) missing[output] = 1;
-    context.checkpoint();
   }
   const mask = compactMask(missing);
   let value: AtomicVector;
@@ -2474,7 +2038,7 @@ function subsetAtomic(
       );
       break;
   }
-  return names === undefined ? value : withExactNames(value, names);
+  return value;
 }
 
 function exactNamesEqual(
@@ -2730,20 +2294,30 @@ function replaceAtomic(
 
   let output: AtomicVector;
   if (type === "character") {
-    const values = Array.from({ length: resultLength }, (_, index) => atomicString(target, index));
+    const format = context.characterFormat();
+    const text = (vector: AtomicVector, index: number): string =>
+      isMissing(vector, index) ? "" : atomicText(vector, index, format);
+    const bytes = (vector: AtomicVector, index: number, value: string): Uint8Array =>
+      vector.type === "character"
+        ? characterBytesAt(vector, index)
+        : characterBytesFromValue(value);
+    const values = Array.from({ length: resultLength }, (_, index) =>
+      index < target.length ? text(target, index) : "",
+    );
     const encodings = Array.from({ length: resultLength }, (_, index) =>
       atomicCharacterEncoding(target, index),
     );
     const byteValues = Array.from({ length: resultLength }, (_, index) =>
-      atomicCharacterBytes(target, index),
+      bytes(target, index, values[index]!),
     );
     for (let index = 0; index < selected.length; index += 1) {
       const destination = selected[index] ?? 0;
       const source = index % replacement.length;
       missing[destination] = isMissing(replacement, source) ? 1 : 0;
-      values[destination] = atomicString(replacement, source);
+      const value = text(replacement, source);
+      values[destination] = value;
       encodings[destination] = atomicCharacterEncoding(replacement, source);
-      byteValues[destination] = atomicCharacterBytes(replacement, source);
+      byteValues[destination] = bytes(replacement, source, value);
       context.checkpoint();
     }
     output = characterVector(values, compactMask(missing), encodings, byteValues);
@@ -2813,60 +2387,164 @@ function replaceAtomic(
   return target.s4 === true ? { ...attributed, s4: true } : attributed;
 }
 
-function replaceFactor(
+function isFactorVector(target: IndexableValue): target is RIntegerVector {
+  return target.type === "integer" && target.attributes.size > 0 && isFactor(target);
+}
+
+/** Whether a value assigned into this target is matched to factor levels by its class. */
+export function matchesLevelsByClass(target: RValue, value: RValue): target is RIntegerVector {
+  return (
+    target.type === "integer" &&
+    isFactorVector(target) &&
+    isVector(value) &&
+    value.attributes.has("class") &&
+    !isFactor(value)
+  );
+}
+
+/**
+ * Replace a classed value assigned into a factor by the levels that match() finds for it. The
+ * class decides how it compares with text, and is.na() which elements have no level to report.
+ */
+export async function matchClassedLevels(
   target: RIntegerVector,
-  selected: readonly number[],
-  replacement: AtomicVector,
-  resultLength: number,
-  names: readonly string[] | undefined,
+  value: RValue,
+  context: OperatorContext,
+  call: (name: "match" | "is.na", arguments_: readonly RValue[]) => Promise<RValue>,
+): Promise<RValue> {
+  const levels = factorLevelVector(target);
+  const codes = await call("match", [value, levels]);
+  if (codes.type !== "integer") throw new Error("match() must return integer positions.");
+  if (codes.missing !== undefined) {
+    const absent = await call("is.na", [value]);
+    if (
+      Array.from(codes.values).some(
+        (_, index) =>
+          isMissing(codes, index) &&
+          (absent.type !== "logical" || absent.values[index % absent.length] !== 1),
+      )
+    )
+      context.warn({ code: "NRW1009", message: "invalid factor level, NA generated" });
+  }
+  return {
+    ...codes,
+    attributes: new Map<string, RValue>([
+      ["levels", levels],
+      ["class", characterVector(["factor"])],
+    ]),
+  };
+}
+
+/** `[` on a factor with drop=TRUE: the selected codes, with only the levels that they use. */
+export function dropFactorLevels(
+  target: RIntegerVector,
+  selected: RVector,
   context: OperatorContext,
 ): RIntegerVector {
+  if (selected.type !== "integer") throw new Error("A factor subset must hold integer codes.");
+  context.allocate(selected.length);
+  context.checkpoint();
   const levels = factorLevels(target);
-  const values = Int32Array.from(
-    { length: resultLength },
-    (_, position) => target.values[position] ?? 0,
+  // A missing code belongs to the NA level where there is one.
+  const absent = levels.indexOf(undefined) + 1;
+  const codes = Array.from({ length: selected.length }, (_, index) =>
+    isMissing(selected, index) ? absent : (selected.values[index] ?? 0),
   );
-  const missing = new Uint8Array(resultLength);
-  for (let position = 0; position < target.length; position += 1) {
-    if (isMissing(target, position)) missing[position] = 1;
-  }
-  if (resultLength > target.length) missing.fill(1, target.length);
-  let invalidLevel = false;
-  for (let offset = 0; offset < selected.length; offset += 1) {
-    const destination = selected[offset] ?? 0;
-    const source = offset % replacement.length;
-    const label = isMissing(replacement, source)
-      ? undefined
-      : isFactor(replacement)
-        ? factorLabelAt(replacement, source)
-        : atomicString(replacement, source);
-    const level = levels.indexOf(label);
-    if (level < 0) {
-      if (label !== undefined) invalidLevel = true;
-      missing[destination] = 1;
-      values[destination] = 0;
-    } else {
-      missing[destination] = 0;
-      values[destination] = level + 1;
-    }
-    context.checkpoint();
-  }
-  if (invalidLevel) {
+  const used = new Set(codes);
+  const kept = levels.flatMap((_, position) => (used.has(position + 1) ? [position + 1] : []));
+  const renumbered = new Map(kept.map((code, position) => [code, position + 1]));
+  const output = factorValue(
+    codes.map((code) => renumbered.get(code) ?? 0),
+    kept.map((code) => levels[code - 1]),
+    compactMask(Uint8Array.from(codes, (code) => (renumbered.has(code) ? 0 : 1))),
+    vectorClasses(target)?.includes("ordered") === true,
+  );
+  const names = selected.attributes.get("names");
+  return names === undefined
+    ? output
+    : { ...output, attributes: new Map([["names", names], ...output.attributes]) };
+}
+
+/** A factor turns the whole value into its own codes first, then stores them as integers. */
+function replaceFactor(
+  target: RIntegerVector,
+  replacement: RValue,
+  context: OperatorContext,
+  assign: (codes: RIntegerVector, value: RIntegerVector) => ReplacedValue,
+): RIntegerVector {
+  const value = factorCodes(target, replacement, context);
+  const attributes = new Map(target.attributes);
+  const classes = attributes.get("class")!;
+  attributes.delete("class");
+  const codes = { ...target, attributes };
+  // Storing one value counts its own steps, and several were counted when they became codes.
+  const output =
+    value.length > 1 ? context.withoutSteps(() => assign(codes, value)) : assign(codes, value);
+  if (output === codes) return target;
+  return {
+    ...(output as RIntegerVector),
+    attributes: new Map([...output.attributes, ["class", classes]]),
+  };
+}
+
+function factorCodes(
+  target: RIntegerVector,
+  value: RValue,
+  context: OperatorContext,
+): RIntegerVector {
+  const items = value.type === "expression" ? languageParts(value, context)!.values : value;
+  if (items.type !== "null" && !isAtomic(items) && items.type !== "list")
+    throw new RTypeMismatchError("NRT3129", "'match' requires vector arguments");
+  if (value.type === "expression")
     context.warn({
       code: "NRW1009",
-      message: "invalid factor level, NA generated",
+      message: "is.na() applied to non-(list or vector) of type 'expression'",
     });
+  if (items.type === "null") return integerVector([]);
+  const format = context.characterFormat();
+  const levels = factorLevels(target);
+  const codes = new Int32Array(items.length);
+  const missing = new Uint8Array(items.length);
+  let invalidLevel = false;
+  context.allocate(items.length);
+  for (let index = 0; index < items.length; index += 1) {
+    if (items.length > 1) context.checkpoint();
+    // A list holds its missing values in elements of length one.
+    const [source, position] =
+      items.type === "list" ? [items.values[index] ?? R_NULL, 0] : [items, index];
+    const single = isAtomic(source) && (items.type !== "list" || source.length === 1);
+    const absent = single && isMissing(source, position);
+    const label =
+      items.type === "list"
+        ? listElementText(source)
+        : absent
+          ? undefined
+          : isFactor(items)
+            ? factorLabelAt(items, index)
+            : atomicText(items, index, format);
+    const level = levels.indexOf(label);
+    if (level >= 0) codes[index] = level + 1;
+    else {
+      missing[index] = 1;
+      // NaN counts as missing here, unless a level has its text.
+      const nan = single && source.type === "double" && Number.isNaN(source.values[position]);
+      if (label !== undefined && !absent && !nan) invalidLevel = true;
+    }
   }
-  context.allocate(resultLength);
-  const output = integerVector(values, compactMask(missing));
-  const attributes = new Map(replacementAttributes(target, resultLength, names));
-  const classes = attributes.get("class");
-  if (classes !== undefined) {
-    attributes.delete("class");
-    attributes.set("class", classes);
+  if (invalidLevel)
+    context.warn({ code: "NRW1009", message: "invalid factor level, NA generated" });
+  return integerVector(codes, compactMask(missing));
+}
+
+/** Text of one list element as as.character() gives it for a list, without session options. */
+function listElementText(value: RValue): string | undefined {
+  if (isAtomic(value) && value.length === 1) {
+    if (!isMissing(value, 0)) return atomicText(value, 0);
+    return value.type === "character" ? undefined : "NA";
   }
-  const attributed = { ...output, attributes };
-  return target.s4 === true ? { ...attributed, s4: true } : attributed;
+  if (value.type === "symbol") return value.name;
+  const node = displayValueWithoutAttributes(value);
+  return deparseAst(node.kind === "ConstantExpression" ? node.display : node);
 }
 
 function commonAtomicType(left: AtomicVector, right: AtomicVector): AtomicVector["type"] {
@@ -2898,26 +2576,8 @@ function atomicNumber(value: AtomicVector, index: number): number {
     : (value.values[index] ?? 0);
 }
 
-function atomicString(value: AtomicVector, index: number): string {
-  if (value.type === "character") return value.values[index] ?? "";
-  if (value.type === "logical") return value.values[index] === 1 ? "TRUE" : "FALSE";
-  if (value.type === "raw") return (value.values[index] ?? 0).toString(16).padStart(2, "0");
-  if (value.type === "complex") {
-    const real = value.real[index] ?? 0;
-    const imaginary = value.imaginary[index] ?? 0;
-    return `${String(real)}${imaginary < 0 ? "" : "+"}${String(imaginary)}i`;
-  }
-  return String(value.values[index] ?? 0);
-}
-
 function atomicCharacterEncoding(value: AtomicVector, index: number): RCharacterEncoding {
   return value.type === "character" ? characterEncodingAt(value, index) : "unknown";
-}
-
-function atomicCharacterBytes(value: AtomicVector, index: number): Uint8Array {
-  return value.type === "character"
-    ? characterBytesAt(value, index)
-    : characterBytesFromValue(atomicString(value, index));
 }
 
 function atomicComplex(
@@ -2942,14 +2602,10 @@ function listReplacementItem(replacement: RValue, index: number, context: Operat
   return replacement;
 }
 
-function valueReplacementLength(replacement: RValue): number {
-  return isVector(replacement) || replacement.type === "pairlist" ? replacement.length : 1;
-}
-
 function restoreReplacementMissingNames(
-  output: IndexableValue,
+  output: ReplacedValue,
   selection: ReplacementSelection,
-): IndexableValue {
+): ReplacedValue {
   if (
     selection.missingNames === undefined ||
     selection.missingNames.length === 0 ||
@@ -3019,36 +2675,23 @@ function replacementAttributes(
   return attributes;
 }
 
-function cloneList(
+export function cloneList(
   target: RList,
   values: readonly RValue[],
   names: readonly string[] | undefined,
+  sourcePositions?: readonly number[],
 ): RList {
-  return cloneListLike(target, values, names);
+  return cloneListLike(target, values, names, sourcePositions);
 }
 
-function dataFrameReplacementResult(value: RList): RList {
+/** Row-indexed data-frame results order their attributes as names, row.names, then class. */
+export function withClassAfterRowNames(value: RList): RList {
   const classes = value.attributes.get("class");
   if (classes === undefined) return value;
   const attributes = new Map(value.attributes);
   attributes.delete("class");
   attributes.set("class", classes);
   return { ...value, attributes };
-}
-
-function cloneAsList(
-  target: ListLike,
-  values: readonly RValue[],
-  names: readonly string[] | undefined,
-  sourcePositions?: readonly number[],
-): RList {
-  const attributes = new Map(replacementAttributes(target, values.length, names, sourcePositions));
-  return {
-    type: "list",
-    values: Object.freeze([...values]),
-    length: values.length,
-    attributes,
-  };
 }
 
 function cloneListLike<T extends ListLike>(
@@ -3066,53 +2709,6 @@ function cloneListLike<T extends ListLike>(
   };
 }
 
-function normalizeDataFrameColumn(
-  target: Extract<RVector, { readonly type: "list" }>,
-  replacement: RValue,
-  context: OperatorContext,
-): RValue {
-  if (replacement.type === "expression") {
-    const rows = dataFrameRowCount(target);
-    if (replacement.values.length === rows) return replacement;
-    if (replacement.values.length === 1 && rows > 1) {
-      context.allocate(rows);
-      return expressionValue(Array.from({ length: rows }, () => replacement.values[0]!));
-    }
-    throw new REvaluationError("NRE2116", "Data-frame columns have incompatible row counts.", {
-      details: { rows, columns: target.length, replacementLength: replacement.values.length },
-    });
-  }
-  if (!isVector(replacement) && replacement.type !== "pairlist") {
-    throw new RTypeMismatchError(
-      "NRT3131",
-      "Data-frame replacement requires an atomic or list column.",
-      { details: { type: replacement.type } },
-    );
-  }
-  const rows = dataFrameRowCount(target);
-  const dimensions = vectorDimensions(replacement);
-  const replacementRows = dimensions?.[0] ?? replacement.length;
-  if (replacementRows === rows) {
-    return replacement.type === "pairlist"
-      ? listValue(replacement.values, vectorNames(replacement))
-      : replacement;
-  }
-  if (replacementRows === 1 && rows > 1) {
-    const indices = integerVector(Array.from({ length: rows }, () => 1));
-    return dimensions === undefined
-      ? subsetVector(replacement, indices, context)
-      : subsetDimensions(
-          replacement,
-          [indices, ...Array.from({ length: dimensions.length - 1 }, () => undefined)],
-          false,
-          context,
-        );
-  }
-  throw new REvaluationError("NRE2116", "Data-frame columns have incompatible row counts.", {
-    details: { rows, columns: target.length, replacementLength: replacementRows },
-  });
-}
-
 function incompatibleReplacement(target: RValue, replacement: RValue): RTypeMismatchError {
   return new RTypeMismatchError(
     "NRT3129",
@@ -3127,20 +2723,13 @@ function replacementLengthWarning(context: OperatorContext): void {
   });
 }
 
-function recyclingWarning(context: OperatorContext): void {
-  context.warn({
-    code: "NRW1001",
-    message: "longer object length is not a multiple of shorter object length",
-  });
-}
-
 function withExactNames<T extends AtomicVector>(value: T, names: readonly string[]): T {
   const attributes = new Map(value.attributes);
   attributes.set("names", characterVector(names));
   return { ...value, attributes };
 }
 
-function compactMask(mask: Uint8Array): Uint8Array | undefined {
+export function compactMask(mask: Uint8Array): Uint8Array | undefined {
   return mask.some((item) => item === 1) ? mask : undefined;
 }
 
@@ -3149,7 +2738,7 @@ export function notSubsettableMessage(value: RValue): string {
   return `object of type '${storageTypeName(value)}' is not subsettable`;
 }
 
-function storageTypeName(value: RValue): string {
+export function storageTypeName(value: RValue): string {
   if (value.type === "builtin")
     return value.definition.formals !== undefined
       ? "closure"

@@ -12,11 +12,7 @@
   {
     "task": "M4/language-syntax",
     "review": "Probe reflective calls, quotation splicing and missing expression elements.",
-    "sites": [
-      ["base/builtins", "REFLECTIVE_SYNTAX_BUILTINS", "NRU6199", 1],
-      ["base/builtins", "builtinBquote", "NRU6193", 1],
-      ["base/builtins", "builtinExpression", "diagnostic", 1]
-    ]
+    "sites": [["base/builtins", "REFLECTIVE_SYNTAX_BUILTINS", "NRU6199", 1]]
   },
   {
     "task": "M7/adapters",
@@ -226,9 +222,9 @@
       ["base/builtins", "builtinSplitReplacement", "NRU6197", 1],
       ["base/builtins", "builtinUnsplit", "NRU6137", 2],
       ["base/builtins", "splitSubset", "diagnostic", 1],
-      ["runtime/subset", "replaceDataFrameCoordinates", "diagnostic", 1],
+      ["runtime/data-frame-subset", "replaceFrameMask", "diagnostic", 1],
       ["runtime/subset", "subsetExpressionRows", "NRU6184", 1],
-      ["runtime/subset", "replaceDataFrameSubset", "NRU6188", 1]
+      ["runtime/data-frame-subset", "defaultFrameOperation", "NRU6188", 1]
     ]
   },
   {
@@ -273,7 +269,6 @@
     "review": "Compare calendar limits, locale tokens, timezone transitions and time differences.",
     "sites": [
       ["base/builtins", "isoDateFromDays", "NRU6156", 1],
-      ["base/builtins", "builtinAsDate", "NRU6230", 1],
       ["base/builtins", "posixTimezoneValue", "NRU6113", 1],
       ["base/builtins", "builtinAsPosixNumeric", "NRU6257", 2],
       ["base/builtins", "posixLtTimezone", "NRU6257", 1],
@@ -284,8 +279,10 @@
       ["base/builtins", "builtinWeekdaysPosix", "NRU6142", 1],
       ["base/builtins", "buildIsoDateTime", "NRU6141", 1],
       ["base/builtins", "builtinStrptime", "NRU6120", 1],
-      ["base/builtins", "parseFormattedDateTime", "NRU6121", 1],
+      ["base/date-text", "formatTokens", "NRU6121", 1],
+      ["base/date-text", "formatTokens", "diagnostic", 1],
       ["base/builtins", "builtinStrftime", "NRU6154", 1],
+      ["base/builtins", "builtinAsCharacterPosixT", "NRU6154", 1],
       ["base/builtins", "strftimeToken", "NRU6155", 1],
       ["base/builtins", "builtinUnitsDifftimeReplacement", "NRU6255", 1],
       ["base/builtins", "parseDifftimeCharacter", "NRU6195", 2]
@@ -463,6 +460,8 @@
     "task": "M4/data-time",
     "review": "Check data-frame binding, joins, name repair, summaries, table permutations, proportions and factor labels.",
     "sites": [
+      ["base/builtins", "builtinBind", "NRU6203", 1],
+      ["base/builtins", "bindListRow", "NRU6203", 1],
       ["base/builtins", "bindDataFrameRowInput", "NRU6203", 1],
       ["base/builtins", "bindDataFrameColumns", "NRU6203", 2],
       ["base/builtins", "builtinDataFrameSummary", "diagnostic", 1],

@@ -26,7 +26,7 @@ const assets = {
 let parser: NativRParser;
 beforeAll(async () => {
   expect(createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex")).toBe(
-    "072ebf0d19bcdbb577f4458d332b863f63eed1a86d6a08c42c00c6c0769ac7dc",
+    "c5c557b7512f2be34195168f2f11400e23c32fa2105e08ef6a8e1162bb20f84b",
   );
   parser = await createParser(assets);
 });
@@ -55,13 +55,14 @@ const consumer = {
 function makeEvaluator(
   packages: PureRPackageBundle[] = [consumer],
   maxSteps = DEFAULT_RUNTIME_LIMITS.maxSteps,
+  initialize = initializeBaseEnvironment,
 ) {
   return new Evaluator(jsReferenceOperators, baseBuiltins, {
     limits: { ...DEFAULT_RUNTIME_LIMITS, maxSteps },
     parseSource: parse,
     builtinBindings: baseBuiltinBindings,
     packages: compilePureRPackages(packages, parse, DEFAULT_RUNTIME_LIMITS),
-    initializeBaseEnvironment,
+    initializeBaseEnvironment: initialize,
     baseClosures: compileBaseClosures(parse, source),
   });
 }
@@ -201,18 +202,20 @@ it.each(["identity", "force"])(
 );
 
 it.each(["interrupt", "limit"])("discards staged closures on %s", async (mode) => {
-  const evaluator = makeEvaluator([], mode === "limit" ? 3 : 1000);
+  // Every definition takes a step of its own budget.
+  let base: Parameters<typeof initializeBaseEnvironment>[0] | undefined;
+  const evaluator = makeEvaluator([], mode === "limit" ? 0 : 1000, (environment, state) => {
+    base = environment;
+    initializeBaseEnvironment(environment, state);
+  });
   try {
     const staging = evaluator.initialize();
     if (mode === "interrupt") evaluator.interrupt();
     await expect(staging).rejects.toMatchObject({
       code: mode === "interrupt" ? "NRL4005" : "NRL4001",
     });
-    for (const name of BASE_CLOSURE_NAMES) {
-      await expect(evaluator.evaluate(parse(`\`${name}\``))).rejects.toMatchObject({
-        code: "NRE2001",
-      });
-    }
+    expect(base?.bindings.has("is.function")).toBe(true);
+    for (const name of BASE_CLOSURE_NAMES) expect(base?.bindings.has(name)).toBe(false);
     if (mode === "interrupt") {
       await evaluator.initialize();
       expect((await evaluator.evaluate(parse("base::identity"))).value.type).toBe("closure");

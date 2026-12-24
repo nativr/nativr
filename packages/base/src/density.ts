@@ -72,7 +72,13 @@ async function builtinDensity(invocation: BuiltinInvocation): Promise<RValue> {
 }
 
 async function builtinDensityDefault(invocation: BuiltinInvocation): Promise<RValue> {
-  const parsed = await matchBuiltinArguments(invocation, DENSITY_DEFAULT_PARAMETERS);
+  const parsed = await matchBuiltinArguments(invocation, DENSITY_DEFAULT_PARAMETERS, [
+    "window",
+    "from",
+    "to",
+    "na.rm",
+    "subdensity",
+  ]);
   const inputArgument = parsed.matched.get("x");
   const input = await forceRequired(invocation, inputArgument, "x");
   if (input.type !== "logical" && input.type !== "integer" && input.type !== "double") {

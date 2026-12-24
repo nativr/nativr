@@ -2,7 +2,7 @@ import type { AstNode, CallArgument, FunctionParameter, SourceSpan } from "@nati
 
 import { languageValueEntries, languageValueLength, languageValueNames } from "./language.js";
 import { functionSourceCellNode, withFunctionSourceCellPresence } from "./language-metadata.js";
-import { RResourceLimitError, RTypeMismatchError } from "./errors.js";
+import { REvaluationError, RResourceLimitError, RTypeMismatchError } from "./errors.js";
 import {
   extractListMember,
   extractVectorElement,
@@ -18,6 +18,7 @@ import {
   characterEncodingAt,
   complexVector,
   doubleVector,
+  expressionValue,
   integerVector,
   isAtomic,
   isMissing,
@@ -34,6 +35,8 @@ import type {
   RAttributes,
   RLanguage,
   RCharacterVector,
+  RExpression,
+  RFormula,
   RList,
   RNull,
   RPairlist,
@@ -162,6 +165,11 @@ export function replaceLanguageSubset(
   preflightLanguageReplacement(entries.values, index, context);
   const updated = replaceVectorSubset(entries.values, index, replacement, context);
   if (updated.type !== "list") throw new Error("Language replacement must remain list shaped.");
+  if (updated.length === 0)
+    throw new RTypeMismatchError(
+      "NRT3129",
+      "result is zero-length and so cannot be a language object",
+    );
   return languageFromValues(updated, entries.originalNodes, context, target.attributes);
 }
 
@@ -174,8 +182,7 @@ export function replaceLanguageElement(
 ): RValue {
   const entries = languageEntries(target, context);
   if (replacement.type === "null") {
-    // Element deletion cannot grow the result. Avoid a huge temporary names extension for
-    // a valid out-of-range numeric no-op; all other indices keep the shared diagnostics.
+    // Reject a numeric subscript past the end before a huge temporary names extension.
     if (
       (index.type === "integer" || index.type === "double") &&
       index.length === 1 &&
@@ -183,11 +190,28 @@ export function replaceLanguageElement(
       Number.isFinite(index.values[0]) &&
       Math.trunc(index.values[0]!) > entries.values.length
     )
-      return target;
-  } else preflightLanguageReplacement(entries.values, index, context);
-  const updated = replaceVectorElement(entries.values, index, replacement, context);
-  if (updated.type !== "list") throw new Error("Language replacement must remain list shaped.");
-  return languageFromValues(updated, entries.originalNodes, context, target.attributes);
+      throw new REvaluationError("NRE2202", "subscript out of bounds");
+  } else {
+    // A logical subscript names no element. Only FALSE is accepted, and it stores nothing.
+    if (
+      index.type === "logical" &&
+      index.length === 1 &&
+      (isMissing(index, 0) || index.values[0] !== 0)
+    )
+      throw new REvaluationError("NRE2204", "invalid subscript in list assign");
+    preflightLanguageReplacement(entries.values, index, context);
+  }
+  // `[[<-` treats a call as the linked list it is.
+  const linked: RPairlist = { ...entries.values, type: "pairlist" };
+  const updated = replaceVectorElement(linked, index, replacement, context);
+  if (updated === linked) return target;
+  if (updated.type !== "pairlist") throw new Error("Language replacement must remain list shaped.");
+  return languageFromValues(
+    { ...updated, type: "list" },
+    entries.originalNodes,
+    context,
+    target.attributes,
+  );
 }
 
 /** Replace or append one named call argument. */
@@ -222,6 +246,98 @@ export function replaceLanguageNames(
     );
   context.allocate(entries.nodes.length);
   return languageFromCallEntries(entries.nodes, names, context, target.attributes);
+}
+
+export function formulaAsLanguage(value: RLanguage | RFormula): RLanguage {
+  if (value.type === "language") return value;
+  return {
+    type: "language",
+    expression: value.expression ?? legacyFormulaExpression(value),
+    attributes: value.attributes ?? new Map(),
+  };
+}
+
+function legacyFormulaExpression(
+  value: RFormula,
+): Extract<AstNode, { readonly kind: "FormulaExpression" }> {
+  const terms = value.terms.map((name): AstNode => ({
+    kind: "Identifier",
+    name,
+    span: SYNTHETIC_SPAN,
+  }));
+  let right: AstNode =
+    terms[0] ??
+    ({
+      kind: "IntegerLiteral",
+      value: value.intercept ? 1 : 0,
+      span: SYNTHETIC_SPAN,
+    } satisfies AstNode);
+  for (const term of terms.slice(1)) {
+    right = {
+      kind: "BinaryExpression",
+      operator: "+",
+      left: right,
+      right: term,
+      span: SYNTHETIC_SPAN,
+    };
+  }
+  return {
+    kind: "FormulaExpression",
+    ...(value.response === undefined
+      ? {}
+      : {
+          left: {
+            kind: "Identifier" as const,
+            name: value.response,
+            span: SYNTHETIC_SPAN,
+          },
+        }),
+    right,
+    span: SYNTHETIC_SPAN,
+  };
+}
+
+export interface LanguageParts {
+  readonly values: RList;
+  /** The syntax each value came from. */
+  readonly nodes: ReadonlyMap<RValue, AstNode>;
+}
+
+/** The elements of a call, formula or expression, and undefined for any other value. */
+export function languageParts(value: RValue, context: OperatorContext): LanguageParts | undefined {
+  if (value.type !== "language" && value.type !== "formula" && value.type !== "expression")
+    return undefined;
+  const source =
+    value.type === "expression"
+      ? { nodes: value.values }
+      : (languageValueEntries(formulaAsLanguage(value)) ?? {
+          nodes: [formulaAsLanguage(value).expression],
+        });
+  context.allocate(source.nodes.length);
+  const nodes = new Map<RValue, AstNode>();
+  const values = source.nodes.map((node) => {
+    context.checkpoint();
+    const part = quoteLanguageNode(node);
+    nodes.set(part, node);
+    return part;
+  });
+  return { values: listValue(values), nodes };
+}
+
+/** Build an expression from list elements, keeping the syntax of those that came from some. */
+export function expressionFromParts(
+  source: RList,
+  nodes: ReadonlyMap<RValue, AstNode>,
+  context: OperatorContext,
+): RExpression {
+  context.allocate(source.length);
+  return expressionValue(
+    source.values.map((value) => {
+      context.checkpoint();
+      return nodes.get(value) ?? embeddedValueAst(value, () => context.checkpoint());
+    }),
+    source.attributes,
+  );
 }
 
 function languageEntries(target: RLanguage, context: OperatorContext): LanguageEntries {
@@ -480,6 +596,16 @@ export function embeddedValueAst(value: RValue, checkWork?: () => void): AstNode
   };
 }
 
+/** The variable that an assignment call names: a symbol, or the first string of a character value. */
+export function assignmentTargetName(target: AstNode): string | undefined {
+  if (target.kind === "Identifier") return target.name;
+  if (target.kind === "StringLiteral") return target.value;
+  if (target.kind !== "ConstantExpression") return undefined;
+  const value = target.value as RValue;
+  if (value.type !== "character" || value.length === 0) return undefined;
+  return isMissing(value, 0) ? "NA" : value.values[0];
+}
+
 /** Function syntax omits value attributes, retaining names that fit ordinary argument tags. */
 export function displayValueWithoutAttributes(value: RValue, checkWork?: () => void): AstNode {
   return displayValueAst(value, checkWork, 0, false);
@@ -580,8 +706,7 @@ function displayStorageAst(
   includeAttributes: boolean,
 ): AstNode {
   if (value.type === "null") return { kind: "NullLiteral", span: SYNTHETIC_SPAN };
-  if (value.type === "symbol")
-    return { kind: "Identifier", name: value.name, span: SYNTHETIC_SPAN };
+  if (value.type === "symbol") return embeddedValueAst(value, checkWork);
   if (value.type === "language") return value.expression;
   if (isAtomic(value)) {
     if (value.type === "integer" && value.length > 1) {

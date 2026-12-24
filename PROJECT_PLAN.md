@@ -1,10 +1,10 @@
 # NativR completion plan
 
-Generated with `pnpm completion:report`. Profile **0.548.0** targets browser-admissible GNU R
+Generated with `pnpm completion:report`. Profile **0.549.0** targets browser-admissible GNU R
 **4.6.1**. The developer preview is an intermediate milestone. Publication requires separate
 authorization.
 
-**Open** · 20554 outstanding checks. Counts include classification and seven separate dimensions per
+**Open** · 20552 outstanding checks. Counts include classification and seven separate dimensions per
 binding. They do not estimate effort.
 
 See [tracking rules](docs/completion.md) and [current handoff](HANDOFF.md). Run
@@ -13,7 +13,7 @@ dependency, gap and evidence reference.
 
 | Milestone                           | State   | Complete / total subtasks |
 | ----------------------------------- | ------- | ------------------------- |
-| M0 Freeze and audit the target      | Pending | 0 / 117                   |
+| M0 Freeze and audit the target      | Pending | 0 / 115                   |
 | M1 Validate the completion tracker  | Pending | 0 / 2                     |
 | M2 Reproduce the baseline           | Pending | 0 / 6                     |
 | M3 Qualify the developer preview    | Pending | 0 / 3                     |
@@ -89,7 +89,7 @@ dependency, gap and evidence reference.
 
 ## Explicit runtime limits
 
-The source scan found 468 sites for limitation review. The
+The source scan found 469 sites for limitation review. The
 [mapping](compatibility/limitation-mapping.json) assigns review questions and destination tasks.
 Review each group with `pnpm completion:report --json` for file locations. This scan supplements the
 contract audit.
@@ -103,7 +103,6 @@ contract audit.
 | M0/limit/NRU6258    | 1     | Ready |
 | M0/limit/NRU6151    | 2     | Ready |
 | M0/limit/NRU6101    | 2     | Ready |
-| M0/limit/NRU6193    | 1     | Ready |
 | M0/limit/NRU6222    | 2     | Ready |
 | M0/limit/expression | 18    | Ready |
 | M0/limit/NRU6218    | 2     | Ready |
@@ -116,7 +115,7 @@ contract audit.
 | M0/limit/NRU6206    | 12    | Ready |
 | M0/limit/NRU6197    | 14    | Ready |
 | M0/limit/NRU6201    | 7     | Ready |
-| M0/limit/NRU6203    | 4     | Ready |
+| M0/limit/NRU6203    | 6     | Ready |
 | M0/limit/NRU6182    | 2     | Ready |
 | M0/limit/NRU6202    | 5     | Ready |
 | M0/limit/NRU6180    | 5     | Ready |
@@ -173,7 +172,7 @@ contract audit.
 | M0/limit/NRU6210    | 13    | Ready |
 | M0/limit/NRU6212    | 1     | Ready |
 | M0/limit/NRU6153    | 6     | Ready |
-| M0/limit/NRU6154    | 2     | Ready |
+| M0/limit/NRU6154    | 3     | Ready |
 | M0/limit/NRU6155    | 2     | Ready |
 | M0/limit/NRU6220    | 2     | Ready |
 | M0/limit/NRU6107    | 1     | Ready |
@@ -185,12 +184,11 @@ contract audit.
 | M0/limit/NRU6135    | 1     | Ready |
 | M0/limit/NRU6117    | 1     | Ready |
 | M0/limit/NRU6119    | 1     | Ready |
-| M0/limit/NRU6230    | 1     | Ready |
 | M0/limit/NRU6113    | 2     | Ready |
 | M0/limit/NRU6257    | 4     | Ready |
 | M0/limit/NRU6141    | 1     | Ready |
-| M0/limit/NRU6121    | 1     | Ready |
 | M0/limit/NRU6148    | 1     | Ready |
+| M0/limit/NRU6121    | 1     | Ready |
 | M0/limit/NRU6136    | 4     | Ready |
 | M0/limit/NRU6240    | 2     | Ready |
 | M0/limit/NRU6215    | 1     | Ready |
@@ -213,7 +211,7 @@ contract audit.
 
 ## Semantic coverage
 
-1307 unclassified bindings, 1254 reference bindings without exact registrations, 142 additional
+1307 unclassified bindings, 1246 reference bindings without exact registrations, 142 additional
 registrations. Review [binding declarations](compatibility/callable-domain-inventory.json) alongside
 run evidence. Assigned domains overlap.
 

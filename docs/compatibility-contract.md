@@ -9,6 +9,29 @@ is a deprecated protocol-v1 alias of `semanticProfileVersion`.
 The current bounded contract is not complete GNU R compatibility. The broader completion boundary
 and black-box inventory are tracked in the [GNU R compatibility ledger](gnu-r-compatibility.md).
 
+## Data-frame replacement and value promotion in profile 0.549.0
+
+One implementation serves `[`, `[[`, `[<-`, `[[<-` and `$<-` on data frames, for syntax and for
+direct calls. Logical matrices and two-column number matrices select cells. New columns and rows
+recycle values whose length divides the selection, and other lengths raise an error before anything
+is stored. Classed columns use their own subscript methods. A warning reaches handlers before the
+result is used, so a warning caught by `tryCatch()` leaves the target unchanged.
+
+Numbers that become character use up to 15 significant digits. The conversions covered by the cases
+follow `scipen` and `OutDec`. Values assigned into Date, POSIXct and difftime vectors convert to the
+class of the target.
+
+`do.call()` keeps empty arguments in place. `NextMethod()` in a library method passes on arguments
+that the method changed. `setGeneric()` with a new definition drops the methods of the old one and
+keeps the original default function.
+
+`as.Date(<POSIXct>, tz=)` accepts only UTC and GMT. Other zones raise an error. Formula labels keep
+the backticks of quoted names, but the power operator and interactions without their main effects
+are still expanded incorrectly.
+
+GNU R 4.6.1 cases cover the behavior above. Named time zones, `rbind()` of matrix columns, and new
+columns created while no row is selected need more work.
+
 ## Omitted subscripts and class-aware replacement in profile 0.548.0
 
 A bracket subscript is empty when it names an omitted argument of the current call, including one

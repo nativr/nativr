@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 // Intended maintained location: packages/base/test/printf-resource.test.ts.
-import { formatFloatingMagnitude } from "../src/printf.js";
+import { formatFloatingMagnitude } from "@nativr/runtime";
 
 const byteLimit =
   (limit: number, failure = new Error("owned formatting budget exceeded")) =>

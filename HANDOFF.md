@@ -4,34 +4,42 @@ The standing design decision is [RFC 0009](docs/rfcs/0009-bootstrapping.md). Bui
 library behavior in R on shared primitives and measure progress with unchanged programs and
 packages. Use the base closure module for further standard library work.
 
-Linux snapshot of 23 December 2026. The source reports semantic profile **0.548.0** and targets
+Linux snapshot of 24 December 2026. The source reports semantic profile **0.549.0** and targets
 browser-admissible GNU R **4.6.1**. The Worker-first API, R parser, evaluator, base library and
 package tooling run selected workloads. Developer-preview release verification is open. All five
 completion criteria for full compatibility remain open.
 
-## Profile 0.548.0
+## Profile 0.549.0
 
-[Omitted subscripts](docs/compatibility-contract.md#omitted-subscripts-and-class-aware-replacement-in-profile-05480)
-select everything, as in `f <- function(x, i) x[i]`. Assignment dispatches class methods at every
-level through one evaluator path. Unit test files run in parallel, and session startup no longer
-recounts text for each regular-expression match.
+[Data-frame replacement](docs/compatibility-contract.md#data-frame-replacement-and-value-promotion-in-profile-05490)
+has one generator-based implementation in `packages/runtime/src/data-frame-subset.ts`. Number text
+is shared from `packages/runtime/src/number-text.ts`.
 
-Continue with these gaps, starting with wrong results in ordinary code:
+Continue with these gaps, starting with wrong results that raise no error:
 
-- Matrix subscripts on data frames: `d[is.na(d)] <- 0` fails and `d[d > 2] <- 0` adds columns.
-- Rows assigned to a new data-frame column store a short column, and new columns do not recycle.
-- Numbers promoted to character by an assignment can get the wrong text.
-- `do.call()` drops empty arguments, so later subscripts shift.
-- Data-frame cells recycle wrong-length values, and frames with a list column reject replacement.
-- Date, POSIXct, difftime and `numeric_version` replacement does not convert values to the class.
-- An S3 `[` method on an S4 class is never called, and default `[` drops the S4 mark.
-- `f[2] <- quote(h(1))` should splice into a call, and `f[1] <- quote(h)` should fail.
-- `[[c(2,2)]]` replacement on calls, and expression values stored in vectors and lists.
-- A recycling warning caught by `tryCatch` still assigns. GNU R leaves the target unchanged.
-- S4 classes containing `list` lack `.Data`. `callNextMethod()` in an ordinary generic drops
-  arguments outside its signature.
-- Some in-place loops still copy, which makes them quadratic.
-- Data-frame subscripts tagged `x`, and `deparse()` of one-dimensional dimnames.
+- Model terms: `(a + b)^2` and `%in%` are not expanded. An interaction without its main effect drops
+  a level in `lm()` and `model.matrix()`. `lm(cbind(y1, y2) ~ x)` fits only the first response.
+  Ordered factors use treatment contrasts.
+- `unique()` and `duplicated()` on data frames give wrong rows in some frames.
+- `summary(<factor>)` returns quantiles, and `summary()` prints too many digits.
+- `c(<POSIXct>, <Date>)` stores days as seconds. `rbind()` flattens matrix columns.
+- S4 methods set on `head`, `summary`, `c`, `exp` and the `Arith` and `Math` groups are ignored or
+  fail.
+- User S3 methods for `split()` and the `Math` group are not called.
+- A new column made while no row is selected, as in `d[FALSE, "l"] <- list()`, should fail.
+
+Then missing behavior that stops ordinary programs:
+
+- The formula interface of `aggregate()` and `split()`, `is.na(NULL)`, and unary minus on a frame.
+- `predict()` intervals, `weights` in `model.frame()`, and `print()` of `anova()` results.
+- Time zones other than UTC and GMT, `cut(<Date>)`, `quarters()`, and `diff()` of POSIXlt.
+- Missing functions: `relevel`, `stack`, `reshape`, `reformulate`, `rowsum`, `max.col`, `strtoi`,
+  `existsMethod`, `removeMethod`, `wilcox.test`, `fisher.test`, `shapiro.test`, and fitting with
+  `loess()`.
+- Printing list columns, matrix columns, list matrices, `by()` results and `ts` objects.
+- Reading data-frame cells one at a time rebuilds the row names on every read, and `split()` is
+  quadratic in the number of groups.
+- S4 classes containing `list` lack `.Data`.
 
 ## Profile 0.547.0
 

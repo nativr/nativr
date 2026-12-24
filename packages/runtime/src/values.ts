@@ -1,3 +1,4 @@
+import type { FrameProgram } from "./data-frame-subset.js";
 import type {
   AstNode,
   CallExpressionNode,
@@ -8,6 +9,7 @@ import type {
 } from "@nativr/ast";
 
 import { RTypeMismatchError } from "./errors.js";
+import type { CharacterFormat } from "./number-text.js";
 import { languageSyntaxMetadata, withLanguageSyntaxMetadata } from "./language-metadata.js";
 
 /** Browser-owned library containing source-only package bundles supplied by the host. */
@@ -158,6 +160,8 @@ export interface REnvironment {
   locked: boolean;
   readonly lockedBindings: Set<string>;
   readonly bindings: Map<string, RBinding>;
+  /** How many leading bindings are the formals of the call that owns this frame. */
+  formalCount: number;
 }
 
 /** A user-defined closure. */
@@ -398,6 +402,8 @@ export interface BuiltinInvocation {
   assignBinding(environment: REnvironment, name: string, value: RValue): Promise<void>;
   /** Internal `$` extraction, after the caller has handled dispatch and argument syntax. */
   extractMember(target: RValue, name: string): Promise<RValue>;
+  /** Run a data-frame operation, letting each classed column use its own methods. */
+  runFrameProgram<T>(program: FrameProgram<T>): Promise<T>;
   /** Shared default `$<-` storage, after the caller has handled dispatch and argument syntax. */
   replaceMember(target: RValue, name: string | undefined, value: RValue): Promise<RValue>;
   /**
@@ -578,6 +584,8 @@ export interface BuiltinInvocation {
     generic?: string,
     object?: RValue,
     extraArguments?: readonly BuiltinCallArgument[],
+    /** New values that the method gave its formals. They reach the actuals those formals matched. */
+    reassigned?: ReadonlyMap<string, RValue>,
   ): Promise<RValue>;
 }
 
@@ -604,6 +612,8 @@ export interface BuiltinDefinition {
   readonly kind: BuiltinKind;
   /** Special primitives such as extraction can expand ellipsis while retaining lazy arguments. */
   readonly expandDots?: boolean;
+  /** Primitives that evaluate every argument before matching, so an empty one is an error. */
+  readonly evaluatesArguments?: boolean;
   /** Standard control kernel that syntax may enter after ordinary callable lookup. */
   readonly controlSyntax?: "if" | "return" | "for" | "while" | "repeat" | "break" | "next" | "{";
   /** Execute an independently modeled library closure with observable formals and control scope. */
@@ -625,6 +635,13 @@ export interface BuiltinDefinition {
   /** Private namespace methods need not be attached or exported to dispatch. */
   readonly exported?: boolean;
   readonly s3Method?: { readonly generic: string; readonly className: string };
+  /**
+   * Replacement methods only. The call by which this method would reach the default, when the
+   * default gives the same result for these actuals. Undefined means that the method has to run.
+   */
+  readonly s3DefaultCall?: (
+    arguments_: readonly BuiltinCallArgument[],
+  ) => CallExpressionNode | undefined;
   implementation(invocation: BuiltinInvocation): RValue | Promise<RValue>;
 }
 
@@ -1025,6 +1042,8 @@ export interface OperatorContext {
   readonly cancellation: CancellationToken;
   /** This session's elementary functions (RFC-0007). */
   readonly math: ElementaryMath;
+  /** How numbers become text under the session's options. */
+  characterFormat(): CharacterFormat;
   /** Record a deferred warning; pass signalled when handlers already observed its condition. */
   warn(warning: RWarning, signalled?: boolean): void;
   beginWarningCapture(): void;
@@ -1039,6 +1058,11 @@ export interface OperatorContext {
   popInterruptMode(): void;
   configureTimeLimit(cpuSeconds: number, elapsedSeconds: number, transient: boolean): void;
   checkpoint(cost?: number): void;
+  /**
+   * Run synchronous storage work without counting its elements as steps. The caller counts the
+   * whole operation, and allocation, time and cancellation limits still apply inside it.
+   */
+  withoutSteps<T>(work: () => T): T;
   allocate(elements: number): void;
 }
 
@@ -1630,17 +1654,18 @@ export function dataFrameRowName(value: RList, index: number): string | undefine
     : undefined;
 }
 
-/** Materialize labels for APIs that expose character row names, with ordinary work accounting. */
+/** Materialize labels for APIs that expose character row names, as one allocation. */
 export function dataFrameRowNames(value: RList, context: OperatorContext): RCharacterVector {
   const names = value.attributes.get("row.names");
   if (names?.type === "character") return names;
   const count = dataFrameRowCount(value);
   context.allocate(count);
+  context.checkpoint();
   return characterVector(
-    Array.from({ length: count }, (_, index) => {
-      context.checkpoint();
-      return dataFrameRowName(value, index) ?? String(index + 1);
-    }),
+    Array.from(
+      { length: count },
+      (_, index) => dataFrameRowName(value, index) ?? String(index + 1),
+    ),
   );
 }
 

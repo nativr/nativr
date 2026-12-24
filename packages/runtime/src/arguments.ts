@@ -162,7 +162,9 @@ function* argumentMatchingSteps<T extends BuiltinCallArgument & { readonly span?
     checkWork();
     if (resolved.has(index)) continue;
     if (!argument.name) {
-      while (position < leading.length && matched.has(position)) position += 1;
+      // A formal whose tag was left empty is still open to a positional argument.
+      while (position < leading.length && !(matched.get(position)?.promise.missing ?? true))
+        position += 1;
       const formalIndex = position++;
       if (leading[formalIndex] !== undefined) {
         matched.set(formalIndex, argument);
@@ -186,7 +188,7 @@ function* argumentMatchingSteps<T extends BuiltinCallArgument & { readonly span?
     const formalIndex = resolved.get(index);
     if (formalIndex === undefined) continue;
     const name = parameters[formalIndex]!;
-    if (!byName.has(name)) byName.set(name, argument);
+    if (!byName.has(name) && matched.get(formalIndex) === argument) byName.set(name, argument);
   }
   return { matched: byName, matchedByPosition: matched, dots };
 }

@@ -297,7 +297,7 @@ describe("measured feature boundary coverage", () => {
       "TRUE",
     ]);
     await expect(runtime.eval('as.Date(as.Date("1970-01-02"))')).resolves.toBe(1);
-    await expect(runtime.eval('as.POSIXct(as.POSIXct("1970-01-01T00:00:01Z"))')).resolves.toBe(1);
+    await expect(runtime.eval('as.POSIXct(as.POSIXct("1970-01-01 00:00:01"))')).resolves.toBe(1);
     await expect(
       runtime.eval('difftime(as.Date("1970-01-03"), as.Date("1970-01-01"), units = "days")'),
     ).resolves.toBe(2);
@@ -329,6 +329,18 @@ describe("measured feature boundary coverage", () => {
     await expect(runtime.eval('as.POSIXct("1970-01-01", tz = "EST")')).rejects.toMatchObject({
       code: "NRU6113",
     });
+    for (const zone of ['tz = "Asia/Tokyo"', '"America/New_York"'])
+      await expect(
+        runtime.eval(`as.Date(as.POSIXct("2024-01-01 23:00:00", tz = "UTC"), ${zone})`),
+      ).rejects.toMatchObject({
+        code: "NRU6113",
+        message: "as.Date() currently supports UTC/GMT only.",
+      });
+    await expect(
+      runtime.eval(
+        'p <- as.POSIXct("2024-01-01 23:00:00", tz = "UTC"); as.numeric(c(as.Date(p, tz = "UTC"), as.Date(p, tz = "GMT"), as.Date(p, tz = "")))',
+      ),
+    ).resolves.toEqual([19723, 19723, 19723]);
     await expect(runtime.eval('strptime("1970", "%q")')).rejects.toMatchObject({ code: "NRU6121" });
     await expect(
       runtime.eval('attr(difftime(Sys.time(), Sys.time(), units = "hours"), "units")'),

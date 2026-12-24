@@ -1,20 +1,19 @@
 import type { AstNode } from "@nativr/ast";
 
 import { RTypeMismatchError } from "./errors.js";
-import { languageValueEntries } from "./language.js";
-import { embeddedValueAst, quoteLanguageNode } from "./language-subset.js";
+import { expressionFromParts, languageParts, quoteLanguageNode } from "./language-subset.js";
 import {
   extractListMember,
   extractVectorElement,
   replaceListMember,
   replaceVectorElement,
   replaceVectorSubset,
+  storageTypeName,
   subsetVector,
 } from "./subset.js";
 import {
   characterBytesFromValue,
   characterVector,
-  expressionValue,
   integerVector,
   isMissing,
   listValue,
@@ -39,7 +38,7 @@ export function subsetExpression(
   const entries = expressionEntries(target, context);
   const selected = subsetVector(entries.values, index, context);
   if (selected.type !== "list") throw new Error("Expression selection must remain list shaped.");
-  return fromEntries(selected, entries.nodes, context);
+  return expressionFromParts(selected, entries.nodes, context);
 }
 
 /** Extract one quoted cell without evaluating its syntax or copying embedded references. */
@@ -70,12 +69,7 @@ export function replaceExpressionSubset(
 ): RExpression {
   assertReplacementType(replacement, false, context);
   const entries = expressionEntries(target, context);
-  const replacementEntries =
-    replacement.type === "expression"
-      ? expressionEntries(replacement, context)
-      : replacement.type === "language"
-        ? languageReplacementEntries(replacement, context)
-        : undefined;
+  const replacementEntries = languageParts(replacement, context);
   const nodes = new Map(entries.nodes);
   if (replacementEntries !== undefined)
     for (const [value, node] of replacementEntries.nodes) nodes.set(value, node);
@@ -87,26 +81,7 @@ export function replaceExpressionSubset(
     context,
   );
   if (result.type !== "list") throw new Error("Expression replacement must remain list shaped.");
-  return fromEntries(withReplacementMetadata(target, result), nodes, context);
-}
-
-function languageReplacementEntries(
-  replacement: Extract<RValue, { readonly type: "language" }>,
-  context: OperatorContext,
-): ExpressionEntries {
-  const parts = languageValueEntries(replacement) ?? { nodes: [replacement.expression] };
-  context.allocate(parts.nodes.length);
-  const nodes = new Map<RValue, AstNode>();
-  const values = parts.nodes.map((node) => {
-    context.checkpoint();
-    const value = quoteLanguageNode(node);
-    nodes.set(value, node);
-    return value;
-  });
-  return {
-    values: listValue(values, parts.names),
-    nodes,
-  };
+  return expressionFromParts(withReplacementMetadata(target, result), nodes, context);
 }
 
 /** Replace or delete one expression cell, retaining unrelated attributes. */
@@ -121,7 +96,7 @@ export function replaceExpressionElement(
   preflightReplacement(target, index, context, true);
   const result = replaceVectorElement(entries.values, index, replacement, context);
   if (result.type !== "list") throw new Error("Expression replacement must remain list shaped.");
-  return fromEntries(withReplacementMetadata(target, result), entries.nodes, context);
+  return expressionFromParts(withReplacementMetadata(target, result), entries.nodes, context);
 }
 
 /** Existing member replacement retains expression storage; appending uses list storage. */
@@ -180,7 +155,7 @@ export function replaceExpressionMember(
       updated = { ...updated, attributes };
     }
   }
-  return existing ? fromEntries(updated, entries.nodes, context) : updated;
+  return existing ? expressionFromParts(updated, entries.nodes, context) : updated;
 }
 
 function expressionEntries(target: RExpression, context: OperatorContext): ExpressionEntries {
@@ -213,32 +188,18 @@ function assertReplacementType(
       "incompatible types (from expression to list) in [[ assignment",
     );
   }
-  let incompatible: string | undefined;
-  if (replacement.type === "environment" || replacement.type === "closure") {
-    incompatible = replacement.type;
-  } else if (single && replacement.type === "builtin") {
-    if (replacement.definition.formals !== undefined) incompatible = "closure";
-    else if (replacement.definition.kind !== "special") incompatible = "builtin";
-  }
+  const incompatible =
+    replacement.type === "environment" ||
+    replacement.type === "closure" ||
+    replacement.type === "builtin"
+      ? storageTypeName(replacement)
+      : undefined;
   if (incompatible !== undefined) {
     throw new RTypeMismatchError(
       "NRT3396",
       `incompatible types (from expression to ${incompatible}) in subassignment type fix`,
     );
   }
-}
-
-function fromEntries(
-  source: RList,
-  originals: ReadonlyMap<RValue, AstNode>,
-  context: OperatorContext,
-): RExpression {
-  context.allocate(source.length);
-  const values = source.values.map((value) => {
-    context.checkpoint();
-    return originals.get(value) ?? embeddedValueAst(value, () => context.checkpoint());
-  });
-  return expressionValue(values, source.attributes);
 }
 
 function withReplacementMetadata(target: RExpression, result: RList): RList {

@@ -1,3 +1,4 @@
+import type { AstNode } from "@nativr/ast";
 import type { ModelHelpers } from "./model-specs.js";
 import type {
   BuiltinCallArgument,
@@ -23,16 +24,20 @@ export function createModels({
   dataFrameRowCount,
   dataFrameRowName,
   dataFrameValue,
+  deparseSymbolName,
   doubleVector,
   factorLabelAt,
   factorLevels,
   factorValue,
+  formulaTermComponents,
   integerVector,
   isAtomic,
+  isOmittedArgument,
   isDataFrame,
   isFactor,
   isMissing,
   languageValue,
+  languageValueAst,
   listValue,
   logicalVector,
   lookupBinding,
@@ -45,6 +50,7 @@ export function createModels({
   RUnsupportedFeatureError,
   setBinding,
   subsetDimensions,
+  subsetObject,
   subsetVector,
   vectorClasses,
   vectorDimensions,
@@ -54,7 +60,9 @@ export function createModels({
   withDimensions,
   withNames,
   withoutAttribute,
+  leaveOutOmitted,
   matchBuiltinArguments,
+  matchMethodArguments,
   symmetricEigenDecomposition,
   logGamma,
   normalProbability,
@@ -391,7 +399,7 @@ export function createModels({
           "offset",
           "...",
         ];
-    const parsed = await matchBuiltinArguments(invocation, parameters);
+    const parsed = await matchBuiltinArguments(invocation, parameters, ["na.action"]);
     const formula = await requiredFormula(
       invocation,
       parsed.matched.get("formula"),
@@ -438,7 +446,8 @@ export function createModels({
         } else if (argument.name === "offset") {
           offsetArgument = uniqueModelArgument(offsetArgument, argument);
         } else if (argument.name === "na.action") {
-          naActionArgument = uniqueModelArgument(naActionArgument, argument);
+          if (!isOmittedArgument(argument.promise))
+            naActionArgument = uniqueModelArgument(naActionArgument, argument);
         } else {
           throw new REvaluationError("NRE2101", "Unused argument.");
         }
@@ -1247,7 +1256,7 @@ export function createModels({
       "contrasts",
       "...",
     ] as const;
-    const parsed = await matchBuiltinArguments(invocation, parameters);
+    const parsed = await matchBuiltinArguments(invocation, parameters, ["na.action"]);
     const formula = await requiredFormula(invocation, parsed.matched.get("formula"), "glm");
     const dataArgument = parsed.matched.get("data");
     const data =
@@ -1351,16 +1360,19 @@ export function createModels({
       { length: prepared.rows },
       (_unused, index) => (prepared.weights?.[index] ?? 1) * (glmResponse.trials?.[index] ?? 1),
     );
-    const modelFormula = termsFromFormula(
-      {
-        ...formula,
-        terms: prepared.terms,
-        variables: [
-          ...(formula.response === undefined ? [] : [formula.response]),
-          ...new Set(prepared.terms.flatMap(modelTermComponents)),
-        ],
-      },
-      invocation,
+    const modelFormula = withPredictionCalls(
+      termsFromFormula(
+        {
+          ...formula,
+          terms: prepared.terms,
+          variables: [
+            ...(formula.response === undefined ? [] : [formula.response]),
+            ...new Set(prepared.terms.flatMap(formulaTermComponents)),
+          ],
+        },
+        invocation,
+      ),
+      prepared.predictionCalls,
     );
     const design = await buildModelMatrix(prepared, modelFormula, new Map(), invocation);
     if (design.columns === 0) {
@@ -2568,6 +2580,147 @@ export function createModels({
     return { kind: "vector", enabled: true, values };
   }
 
+  /** The polynomial basis at new values, or the stored one when newdata is omitted. */
+  async function predictPolynomial(
+    object: RDoubleVector,
+    invocation: BuiltinInvocation,
+  ): Promise<RValue> {
+    const { matched } = await matchBuiltinArguments(
+      invocation,
+      ["object", "newdata", "..."],
+      ["newdata"],
+    );
+    const newDataArgument = matched.get("newdata");
+    if (newDataArgument === undefined) return object;
+    const degree = object.attributes.get("degree");
+    const coefficients = object.attributes.get("coefs");
+    const poly = await invocation.namespaceBinding("stats", "poly");
+    if (poly === undefined || (degree?.type !== "integer" && degree?.type !== "double"))
+      throw new RTypeMismatchError("NRT3265", "The poly object has no degree.");
+    return invocation.invoke(poly, [
+      { value: await invocation.force(newDataArgument.promise) },
+      { name: "degree", value: doubleVector([Math.max(...degree.values)]) },
+      ...(coefficients === undefined
+        ? [{ name: "raw", value: logicalVector([true]) }]
+        : [{ name: "coefs", value: coefficients }]),
+      { name: "simple", value: logicalVector([true]) },
+    ]);
+  }
+
+  /** Scores of new observations, or the stored ones when newdata is omitted. */
+  async function predictPrincipalComponents(
+    object: RList,
+    invocation: BuiltinInvocation,
+  ): Promise<RValue> {
+    const { matched } = await matchBuiltinArguments(
+      invocation,
+      ["object", "newdata", "..."],
+      ["newdata"],
+    );
+    const newDataArgument = matched.get("newdata");
+    if (newDataArgument === undefined) {
+      const scores = modelField(object, "x");
+      if (scores === undefined || scores.type === "null")
+        throw new REvaluationError("NRE2148", "no scores are available: refit with 'retx=TRUE'");
+      return scores;
+    }
+    const rotation = modelField(object, "rotation");
+    const rotationDimensions = rotation?.type === "double" ? vectorDimensions(rotation) : undefined;
+    if (rotation?.type !== "double" || rotationDimensions?.length !== 2)
+      throw new RTypeMismatchError("NRT3265", "The prcomp object has a malformed rotation.");
+    const [variables = 0, components = 0] = rotationDimensions;
+    const table = newComponentData(await invocation.force(newDataArgument.promise));
+    const [variableNames, componentNames] = dimensionNames(rotation);
+    let columns = Array.from({ length: variables }, (_unused, index) => index);
+    if (variableNames !== undefined) {
+      columns = variableNames.map((name) => table.columnNames?.indexOf(name) ?? -1);
+      if (columns.includes(-1))
+        throw new REvaluationError(
+          "NRE2148",
+          "'newdata' does not have named columns matching one or more of the original columns",
+        );
+    } else if (table.columns.length !== variables)
+      throw new REvaluationError(
+        "NRE2148",
+        "'newdata' does not have the correct number of columns",
+      );
+    const center = modelField(object, "center");
+    const scale = modelField(object, "scale");
+    invocation.context.allocate(table.rows * components);
+    const values = new Float64Array(table.rows * components);
+    const missing = new Uint8Array(table.rows * components);
+    for (const [variable, index] of columns.entries()) {
+      const column = table.columns[index]!;
+      const shift = center?.type === "double" ? realAt(center, variable) : 0;
+      const unit = scale?.type === "double" ? realAt(scale, variable) : 1;
+      for (let row = 0; row < table.rows; row += 1) {
+        invocation.context.checkpoint();
+        const cell = column(row);
+        for (let component = 0; component < components; component += 1) {
+          const position = row + component * table.rows;
+          if (cell === undefined) missing[position] = 1;
+          else
+            values[position]! +=
+              ((cell - shift) / unit) * realAt(rotation, variable + component * variables);
+        }
+      }
+    }
+    return withAttribute(
+      withDimensions(doubleVector(values, compactModelMask(missing)), [table.rows, components]),
+      "dimnames",
+      listValue([
+        table.rowNames === undefined ? R_NULL : characterVector(table.rowNames),
+        componentNames === undefined ? R_NULL : characterVector(componentNames),
+      ]),
+    );
+  }
+
+  function dimensionNames(value: RVector): readonly (readonly string[] | undefined)[] {
+    const names = value.attributes.get("dimnames");
+    return [0, 1].map((axis) => {
+      const labels = names?.type === "list" ? names.values[axis] : undefined;
+      return labels?.type === "character" ? labels.values : undefined;
+    });
+  }
+
+  function newComponentData(value: RValue): {
+    readonly rows: number;
+    readonly columns: readonly ((row: number) => number | undefined)[];
+    readonly rowNames: readonly string[] | undefined;
+    readonly columnNames: readonly string[] | undefined;
+  } {
+    const reader =
+      (cells: RValue, offset: number) =>
+      (row: number): number | undefined => {
+        if (cells.type !== "logical" && cells.type !== "integer" && cells.type !== "double")
+          throw new RTypeMismatchError("NRT3265", "'x' must be numeric");
+        return isMissing(cells, offset + row) ? undefined : realAt(cells, offset + row);
+      };
+    if (isDataFrame(value)) {
+      const labels = value.attributes.get("row.names");
+      return {
+        rows: dataFrameRowCount(value),
+        columns: value.values.map((column) => reader(column, 0)),
+        rowNames:
+          labels?.type === "character" && value.automaticRowNames !== true
+            ? labels.values
+            : undefined,
+        columnNames: vectorNames(value),
+      };
+    }
+    const dimensions = isAtomic(value) ? vectorDimensions(value) : undefined;
+    if (!isAtomic(value) || dimensions?.length !== 2)
+      throw new REvaluationError("NRE2148", "'newdata' must be a matrix or data frame");
+    const [rows = 0, columns = 0] = dimensions;
+    const [rowNames, columnNames] = dimensionNames(value);
+    return {
+      rows,
+      columns: Array.from({ length: columns }, (_unused, index) => reader(value, index * rows)),
+      rowNames,
+      columnNames,
+    };
+  }
+
   async function builtinPrincipalComponentsSummary(invocation: BuiltinInvocation): Promise<RValue> {
     const parsed = await matchBuiltinArguments(invocation, ["object", "..."]);
     const argument = parsed.matched.get("object");
@@ -3183,8 +3336,17 @@ export function createModels({
         `${accessor}() could not find the corresponding model component.`,
       );
     }
+    if (
+      accessor === "residuals" &&
+      (isLinearModel(object) || vectorClasses(object)?.includes("nls") === true)
+    ) {
+      const { matched } = await matchMethodArguments(invocation, ["object", "type", "..."]);
+      const typeArgument = matched.get("type");
+      if (typeArgument !== undefined) await invocation.force(typeArgument.promise);
+    }
     if (accessor === "coef") {
-      const completeArgument = parsed.dots.find((argument) => argument.name === "complete");
+      const { matched } = await matchMethodArguments(invocation, ["object", "complete", "..."]);
+      const completeArgument = matched.get("complete");
       if (completeArgument !== undefined) {
         const complete = modelLogicalFlag(
           await invocation.force(completeArgument.promise),
@@ -3261,15 +3423,17 @@ export function createModels({
     for (const [termIndex, term] of terms.terms.entries()) {
       invocation.context.checkpoint();
       if (isOffsetModelTerm(term)) continue;
-      const components = modelTermComponents(term);
-      const factors = components.filter((component) => factorNames.has(component));
+      const components = formulaTermComponents(term);
+      const factors = components.filter((component) =>
+        factorNames.has(modelVariableName(component)),
+      );
       const combinations = factors.reduce(
-        (count, factor) => count * (design.xlevels.get(factor)?.length ?? 1),
+        (count, factor) => count * (design.xlevels.get(modelVariableName(factor))?.length ?? 1),
         1,
       );
       const variables = new Map<string, AtomicVector>();
       for (const component of components) {
-        const levels = design.xlevels.get(component);
+        const levels = design.xlevels.get(modelVariableName(component));
         if (levels === undefined) {
           variables.set(component, doubleVector(new Float64Array(combinations).fill(1)));
           continue;
@@ -3277,7 +3441,11 @@ export function createModels({
         const factorPosition = factors.indexOf(component);
         const stride = factors
           .slice(0, factorPosition)
-          .reduce((product, previous) => product * (design.xlevels.get(previous)?.length ?? 1), 1);
+          .reduce(
+            (product, previous) =>
+              product * (design.xlevels.get(modelVariableName(previous))?.length ?? 1),
+            1,
+          );
         variables.set(
           component,
           factorValue(
@@ -3297,6 +3465,7 @@ export function createModels({
         originalRows: combinations,
         selectedIndices: Array.from({ length: combinations }, (_unused, row) => row),
         omittedIndices: [],
+        predictionCalls: new Map(),
       };
       const encoded = await encodeModelTerm(
         term,
@@ -3332,11 +3501,12 @@ export function createModels({
           : Array.from({ length: combinations }, (_unused, row) =>
               factors
                 .map((factor, factorIndex) => {
-                  const levels = design.xlevels.get(factor) ?? [];
+                  const levels = design.xlevels.get(modelVariableName(factor)) ?? [];
                   const stride = factors
                     .slice(0, factorIndex)
                     .reduce(
-                      (product, previous) => product * (design.xlevels.get(previous)?.length ?? 1),
+                      (product, previous) =>
+                        product * (design.xlevels.get(modelVariableName(previous))?.length ?? 1),
                       1,
                     );
                   return levels[Math.floor(row / stride) % levels.length] ?? "";
@@ -3613,6 +3783,7 @@ export function createModels({
         "summary.glm(correlation = TRUE) is not implemented yet.",
       );
     }
+    leaveOutOmitted(parsed.matched, ["symbolic.cor"]);
     const symbolicArgument = parsed.matched.get("symbolic.cor");
     if (
       symbolicArgument !== undefined &&
@@ -4013,6 +4184,7 @@ export function createModels({
     }
     if (parsed.dots.length > 0)
       throw new REvaluationError("NRE2101", "Unused argument in summary.lm().");
+    leaveOutOmitted(parsed.matched, ["symbolic.cor"]);
     for (const name of ["correlation", "symbolic.cor"] as const) {
       const control = parsed.matched.get(name);
       if (
@@ -4229,13 +4401,11 @@ export function createModels({
   }
 
   async function builtinTukeyHsdAov(invocation: BuiltinInvocation): Promise<RValue> {
-    const parsed = await matchBuiltinArguments(invocation, [
-      "x",
-      "which",
-      "ordered",
-      "conf.level",
-      "...",
-    ]);
+    const parsed = await matchBuiltinArguments(
+      invocation,
+      ["x", "which", "ordered", "conf.level", "..."],
+      ["which"],
+    );
     const argument = parsed.matched.get("x");
     if (argument === undefined || argument.promise.missing) {
       throw new REvaluationError("NRE2103", "Argument 'x' is missing in TukeyHSD.aov().");
@@ -4842,6 +5012,41 @@ export function createModels({
     return partial?.length === 1 ? model.values[partial[0] ?? -1] : undefined;
   }
 
+  const PREDICT_LM_PARAMETERS = [
+    "object",
+    "newdata",
+    "se.fit",
+    "scale",
+    "df",
+    "interval",
+    "level",
+    "type",
+    "terms",
+    "na.action",
+    "pred.var",
+    "weights",
+    "rankdeficient",
+    "...",
+  ] as const;
+  const PREDICT_GLM_PARAMETERS = [
+    "object",
+    "newdata",
+    "type",
+    "se.fit",
+    "dispersion",
+    "terms",
+    "na.action",
+    "...",
+  ] as const;
+  const PREDICT_SUPPORTED_PARAMETERS: ReadonlySet<string> = new Set([
+    "object",
+    "newdata",
+    "se.fit",
+    "dispersion",
+    "type",
+    "rankdeficient",
+  ]);
+
   async function builtinModelPredict(invocation: BuiltinInvocation): Promise<RValue> {
     const parsed = await matchBuiltinArguments(invocation, ["object", "..."]);
     const objectArgument = parsed.matched.get("object");
@@ -4855,30 +5060,28 @@ export function createModels({
       invocation.arguments,
     );
     if (dispatched !== undefined) return dispatched;
+    if (object.type === "list" && vectorClasses(object)?.includes("prcomp") === true)
+      return predictPrincipalComponents(object, invocation);
+    if (object.type === "double" && vectorClasses(object)?.includes("poly") === true)
+      return predictPolynomial(object, invocation);
     if (object.type !== "list" || !isLinearModel(object)) {
       throw new RTypeMismatchError("NRT3265", "predict() requires an lm/aov object.");
     }
     const classes = vectorClasses(object) ?? [];
     const isGlm = classes.includes("glm");
-    const newDataArguments = parsed.dots.filter(
-      (argument) =>
-        argument.name === undefined ||
-        argument.name === "newdata" ||
-        (argument.name.length >= 2 && "newdata".startsWith(argument.name)),
+    const { matched, dots } = await matchMethodArguments(
+      invocation,
+      isGlm ? PREDICT_GLM_PARAMETERS : PREDICT_LM_PARAMETERS,
+      ["newdata", "df", "level", "na.action", "pred.var", "weights"],
     );
-    if (newDataArguments.length > 1) {
-      throw new REvaluationError(
-        "NRE2102",
-        'Formal argument "newdata" matched by multiple actual arguments.',
-      );
-    }
-    const newDataArgument = newDataArguments[0];
-    const typeArgument = parsed.dots.find((argument) => argument.name === "type");
-    const rankDeficientArgument = parsed.dots.find((argument) => argument.name === "rankdeficient");
-    const seFitArgument = parsed.dots.find(
-      (argument) => argument.name === "se.fit" || argument.name === "se",
-    );
-    const dispersionArgument = parsed.dots.find((argument) => argument.name === "dispersion");
+    // Standard errors read the residual scale, or its square for a glm.
+    if (!matched.has("se.fit")) leaveOutOmitted(matched, ["scale", "dispersion"]);
+    if (isGlm && !matched.has("newdata")) leaveOutOmitted(matched, ["terms"]);
+    const newDataArgument = matched.get("newdata");
+    const typeArgument = matched.get("type");
+    const rankDeficientArgument = matched.get("rankdeficient");
+    const seFitArgument = matched.get("se.fit");
+    const dispersionArgument = matched.get("dispersion");
     const seFit =
       seFitArgument === undefined
         ? false
@@ -4925,16 +5128,11 @@ export function createModels({
         "predict.lm() type = 'terms' is not implemented yet.",
       );
     }
-    if (
-      parsed.dots.some(
-        (argument) =>
-          argument !== newDataArgument &&
-          argument !== typeArgument &&
-          argument !== rankDeficientArgument &&
-          argument !== seFitArgument &&
-          argument !== dispersionArgument,
-      )
-    ) {
+    const unsupported =
+      [...matched].find(([name]) => !PREDICT_SUPPORTED_PARAMETERS.has(name))?.[1] ??
+      dots.find((argument) => !isOmittedArgument(argument.promise));
+    if (unsupported !== undefined) {
+      if (!unsupported.promise.missing) await invocation.force(unsupported.promise);
       throw new RUnsupportedFeatureError(
         "NRU6130",
         "predict.lm() currently supports newdata, link/response type selection, and rankdeficient = 'simple', 'NA', or 'NAwarn'.",
@@ -4978,10 +5176,22 @@ export function createModels({
     const parent = formula.environment ?? newDataArgument.promise.environment;
     const environment = modelDataEnvironment(newData, parent);
     const xlevels = modelXLevels(object);
+    const fittedCall = modelField(object, "call");
+    const offsetCall =
+      fittedCall?.type === "language" && fittedCall.expression.kind === "CallExpression"
+        ? fittedCall.expression.arguments.find(({ name }) => name === "offset")?.value
+        : undefined;
+    const offset =
+      offsetCall === undefined
+        ? undefined
+        : await invocation.evaluate(languageValue(offsetCall), environment);
     const prepared = await prepareModelData(
       {
         formula,
         data: newData,
+        ...(offset === undefined || offset.type === "null"
+          ? {}
+          : { offset: modelRealVector(offset, "offset") }),
         environment,
         requireResponse: false,
         omitMissing: false,
@@ -5011,7 +5221,7 @@ export function createModels({
         : modelPredictionEstimability(object, design.columns, invocation);
     let nonEstimable = 0;
     for (let row = 0; row < design.rows; row += 1) {
-      let total = 0;
+      let total = prepared.offset?.[row] ?? 0;
       for (let column = 0; column < design.columns; column += 1) {
         const index = row + column * design.rows;
         if (design.matrix.missing?.[index] === 1) {
@@ -5022,6 +5232,7 @@ export function createModels({
           total += (design.matrix.values[index] ?? 0) * (coefficients.values[column] ?? 0);
         }
       }
+      if (Number.isNaN(prepared.offset?.[row])) missing[row] = 1;
       if (missing[row] !== 1 && estimability !== undefined && !estimability(design.matrix, row)) {
         missing[row] = 1;
         nonEstimable += 1;
@@ -5150,13 +5361,11 @@ export function createModels({
   }
 
   async function builtinPredictLoess(invocation: BuiltinInvocation): Promise<RValue> {
-    const parsed = await matchBuiltinArguments(invocation, [
-      "object",
-      "newdata",
-      "se",
-      "na.action",
-      "...",
-    ]);
+    const parsed = await matchBuiltinArguments(
+      invocation,
+      ["object", "newdata", "se", "na.action", "..."],
+      ["na.action"],
+    );
     const objectArgument = parsed.matched.get("object");
     if (objectArgument === undefined || objectArgument.promise.missing) {
       throw new REvaluationError("NRE2103", "Argument 'object' is missing in predict.loess().");
@@ -5537,29 +5746,26 @@ export function createModels({
       return model;
     }
     if (object.type === "formula") {
-      const dataArgument =
-        parsed.dots.find((argument) => argument.name === "data") ??
-        parsed.dots.find((argument) => argument.name === undefined);
+      const { matched, dots } = await matchMethodArguments(
+        invocation,
+        ["formula", "data", "subset", "na.action", "drop.unused.levels", "xlev", "..."],
+        ["na.action"],
+      );
+      const dataArgument = matched.get("data");
       const data =
         dataArgument === undefined || dataArgument.promise.missing
           ? undefined
           : await invocation.force(dataArgument.promise);
-      const naActionArgument = parsed.dots.find((argument) => argument.name === "na.action");
-      const naActionPolicy = await modelFrameNaAction(invocation, naActionArgument);
-      const xlevArgument = parsed.dots.find((argument) => argument.name === "xlev");
+      const naActionPolicy = await modelFrameNaAction(invocation, matched.get("na.action"));
+      const dropArgument = matched.get("drop.unused.levels");
+      if (dropArgument !== undefined) await invocation.force(dropArgument.promise);
+      const xlevArgument = matched.get("xlev");
       const xlevels =
         xlevArgument === undefined || xlevArgument.promise.missing
           ? new Map<string, readonly string[]>()
           : modelXLevelsValue(await invocation.force(xlevArgument.promise));
-      const subsetArgument = parsed.dots.find((argument) => argument.name === "subset");
-      const unsupported = parsed.dots.find(
-        (argument) =>
-          argument !== dataArgument &&
-          argument !== naActionArgument &&
-          argument !== xlevArgument &&
-          argument !== subsetArgument &&
-          argument.name !== "drop.unused.levels",
-      );
+      const subsetArgument = matched.get("subset");
+      const [unsupported] = dots;
       if (unsupported !== undefined) {
         throw new RUnsupportedFeatureError(
           "NRU6130",
@@ -5601,7 +5807,13 @@ export function createModels({
               ),
               ["omit"],
             );
-      return buildModelFrame(prepared, modelTerms, xlevels, naAction, invocation);
+      return buildModelFrame(
+        prepared,
+        withPredictionCalls(modelTerms, prepared.predictionCalls),
+        xlevels,
+        naAction,
+        invocation,
+      );
     }
     throw new RUnsupportedFeatureError(
       "NRU6130",
@@ -5743,17 +5955,21 @@ export function createModels({
   }
 
   async function builtinTermsFormula(invocation: BuiltinInvocation): Promise<RValue> {
-    const parsed = await matchBuiltinArguments(invocation, [
-      "x",
-      "specials",
-      "abb",
-      "data",
-      "neg.out",
-      "keep.order",
-      "simplify",
-      "...",
-      "allowDotAsName",
-    ]);
+    const parsed = await matchBuiltinArguments(
+      invocation,
+      [
+        "x",
+        "specials",
+        "abb",
+        "data",
+        "neg.out",
+        "keep.order",
+        "simplify",
+        "...",
+        "allowDotAsName",
+      ],
+      ["abb", "neg.out"],
+    );
     if (parsed.dots.length > 0) {
       throw new REvaluationError("NRE2101", "Unused argument in terms.formula().");
     }
@@ -5994,12 +6210,12 @@ export function createModels({
   function canonicalizeDroppedTermLabels(labels: readonly string[]): readonly string[] {
     const componentOrder = new Map<string, number>();
     for (const label of labels) {
-      for (const component of modelTermComponents(label)) {
+      for (const component of formulaTermComponents(label)) {
         if (!componentOrder.has(component)) componentOrder.set(component, componentOrder.size);
       }
     }
     return labels.map((label) =>
-      [...modelTermComponents(label)]
+      [...formulaTermComponents(label)]
         .sort(
           (left, right) =>
             (componentOrder.get(left) ?? Number.MAX_SAFE_INTEGER) -
@@ -6061,11 +6277,15 @@ export function createModels({
     const canonicalLabels = [...canonicalizeDroppedTermLabels(sourceLabels)];
     const labels = options.keepOrder
       ? canonicalLabels
-      : canonicalLabels.sort((left, right) => left.split(":").length - right.split(":").length);
+      : canonicalLabels.sort(
+          (left, right) => formulaTermComponents(left).length - formulaTermComponents(right).length,
+        );
     const orderedSourceLabels = options.keepOrder
       ? [...sourceLabels]
-      : [...sourceLabels].sort((left, right) => left.split(":").length - right.split(":").length);
-    const termVariables = allLabels.flatMap(modelTermComponents);
+      : [...sourceLabels].sort(
+          (left, right) => formulaTermComponents(left).length - formulaTermComponents(right).length,
+        );
+    const termVariables = allLabels.flatMap(formulaTermComponents);
     const variables = [
       ...(formula.response === undefined ? [] : [formula.response]),
       ...termVariables.filter(
@@ -6081,7 +6301,7 @@ export function createModels({
     const factorValues = new Int32Array(variables.length * labels.length);
     for (const [column, label] of labels.entries()) {
       for (const [row, variable] of variables.entries()) {
-        if (label === variable || label.split(":").includes(variable)) {
+        if (label === variable || formulaTermComponents(label).includes(variable)) {
           factorValues[row + column * variables.length] = 1;
         }
       }
@@ -6092,11 +6312,15 @@ export function createModels({
       "dimnames",
       listValue([characterVector(variables), characterVector(labels)]),
     );
+    const storedCalls = storedPredictionCalls(formula);
     const attributes = new Map(formula.attributes ?? []);
     attributes.set("variables", languageValue(variablesCall));
     attributes.set("factors", factors);
     attributes.set("term.labels", characterVector(labels));
-    attributes.set("order", integerVector(labels.map((label) => label.split(":").length)));
+    attributes.set(
+      "order",
+      integerVector(labels.map((label) => formulaTermComponents(label).length)),
+    );
     attributes.set("intercept", integerVector([formula.intercept ? 1 : 0]));
     attributes.set("response", integerVector([formula.response === undefined ? 0 : 1]));
     if ((options.specials?.length ?? 0) > 0) {
@@ -6127,11 +6351,12 @@ export function createModels({
     invocation.context.allocate(
       variables.length * labels.length + variables.length + labels.length,
     );
-    return {
+    const result: RFormula = {
       ...formula,
       terms: [...orderedSourceLabels, ...allLabels.filter(isOffsetModelTerm)],
       attributes,
     };
+    return storedCalls === undefined ? result : withPredictionCalls(result, storedCalls);
   }
 
   function isOffsetModelTerm(label: string): boolean {
@@ -6221,7 +6446,7 @@ export function createModels({
       "exclude",
       "drop.unused.levels",
     ] as const;
-    const parsed = await matchBuiltinArguments(invocation, parameters);
+    const parsed = await matchBuiltinArguments(invocation, parameters, ["na.action", "na.rm"]);
     if (parsed.dots.length > 0) {
       throw new REvaluationError("NRE2101", "Unused argument in xtabs().");
     }
@@ -6240,7 +6465,7 @@ export function createModels({
     if (formula.terms.length === 0) {
       throw new REvaluationError("NRE2139", "'INDEX' is of length zero");
     }
-    if (formula.terms.some((term) => term.includes(":"))) {
+    if (formula.terms.some((term) => formulaTermComponents(term).length > 1)) {
       throw new RTypeMismatchError("NRT3265", "interactions are not allowed");
     }
 
@@ -6260,8 +6485,11 @@ export function createModels({
     }
     const variables = await Promise.all(
       terms.map(async (term) => ({
-        name: term,
-        value: await evaluateModelLabel(term, environment, invocation),
+        name: modelVariableName(term),
+        value: await xtabsGrouping(
+          await evaluateModelLabel(term, environment, invocation),
+          invocation,
+        ),
       })),
     );
     const response =
@@ -6460,6 +6688,18 @@ export function createModels({
       output.add(isMissing(value, index) ? undefined : xtabsLabel(value, index));
     }
     return output;
+  }
+
+  /** A class other than factor gives the order and the text of its values through factor(). */
+  async function xtabsGrouping(
+    value: AtomicVector,
+    invocation: BuiltinInvocation,
+  ): Promise<AtomicVector> {
+    if (!value.attributes.has("class") || isFactor(value)) return value;
+    const factor = lookupBinding(invocation.baseEnvironment(), "factor");
+    if (factor === undefined) throw new REvaluationError("NRE2001", "Object 'factor' not found.");
+    const output = await invocation.invoke(await invocation.force(factor), [{ value }]);
+    return isFactor(output) ? output : value;
   }
 
   function xtabsAxis(
@@ -6717,7 +6957,11 @@ export function createModels({
   }
 
   async function builtinModelConfidenceIntervals(invocation: BuiltinInvocation): Promise<RValue> {
-    const parsed = await matchBuiltinArguments(invocation, ["object", "parm", "level", "..."]);
+    const parsed = await matchBuiltinArguments(
+      invocation,
+      ["object", "parm", "level", "..."],
+      ["parm"],
+    );
     const argument = parsed.matched.get("object");
     if (argument === undefined || argument.promise.missing) {
       throw new REvaluationError("NRE2103", "Argument 'object' is missing in confint().");
@@ -7335,6 +7579,8 @@ export function createModels({
     readonly originalRows: number;
     readonly selectedIndices: readonly number[];
     readonly omittedIndices: readonly number[];
+    /** How to evaluate a variable again on new data, where that differs from its own call. */
+    readonly predictionCalls: ReadonlyMap<string, AstNode>;
     readonly weights?: Float64Array;
     readonly offset?: Float64Array;
   }
@@ -7346,20 +7592,28 @@ export function createModels({
     const terms = expandDotTerms(options.formula, options.data);
     const labels = new Set<string>();
     for (const term of terms) {
-      for (const component of modelTermComponents(term)) labels.add(component);
+      for (const component of formulaTermComponents(term)) labels.add(component);
     }
+    const storedCalls = storedPredictionCalls(options.formula);
+    const predictionCalls = new Map(storedCalls);
+    const evaluateVariable = async (label: string): Promise<AtomicVector> => {
+      const value = await evaluateModelLabel(
+        label,
+        options.environment,
+        invocation,
+        storedCalls?.get(label),
+      );
+      const call =
+        storedCalls === undefined ? await modelPredictionCall(label, value, invocation) : undefined;
+      if (call !== undefined) predictionCalls.set(label, call);
+      return value;
+    };
     const variables = new Map<string, AtomicVector>();
-    for (const label of labels) {
-      variables.set(label, await evaluateModelLabel(label, options.environment, invocation));
-    }
+    for (const label of labels) variables.set(label, await evaluateVariable(label));
 
     let response: AtomicVector | undefined;
     if (options.requireResponse && options.formula.response !== undefined) {
-      const value = await evaluateModelLabel(
-        options.formula.response,
-        options.environment,
-        invocation,
-      );
+      const value = await evaluateVariable(options.formula.response);
       response = options.allowCategoricalResponse
         ? modelAtomicResponse(value)
         : modelRealVector(value, "response");
@@ -7420,10 +7674,10 @@ export function createModels({
 
     const filteredVariables = new Map<string, AtomicVector>();
     for (const [label, value] of variables) {
-      filteredVariables.set(label, subsetModelVariable(value, kept, invocation));
+      filteredVariables.set(label, await subsetModelVariable(value, kept, invocation));
     }
     const filteredResponse =
-      response === undefined ? undefined : subsetModelResponse(response, kept, invocation);
+      response === undefined ? undefined : await subsetModelResponse(response, kept, invocation);
     return {
       terms,
       variables: filteredVariables,
@@ -7434,6 +7688,7 @@ export function createModels({
       originalRows,
       selectedIndices: kept,
       omittedIndices: omitted,
+      predictionCalls,
       ...(options.weights === undefined
         ? {}
         : { weights: Float64Array.from(kept, (index) => realAt(options.weights!, index)) }),
@@ -7460,23 +7715,91 @@ export function createModels({
       throw new RTypeMismatchError("NRT3265", "The '.' formula term requires named model data.");
     }
     const referenced = new Set(formula.variables.filter((name) => name !== "."));
-    const expanded = names.filter((name) => !referenced.has(name));
+    const expanded = names
+      .filter((name) => !referenced.has(name))
+      .map((name) => deparseSymbolName(name));
     return formula.terms.flatMap((term) => (term === "." ? expanded : [term]));
   }
 
-  function modelTermComponents(term: string): readonly string[] {
-    return term.split(":").map((component) => component.trim());
+  /** A variable that is a bare name supplies it without backticks to a model frame. */
+  function modelVariableName(label: string): string {
+    return /^`[^`\\]*`$/u.test(label) ? label.slice(1, -1) : label;
+  }
+
+  /** The arguments of a terms object's `variables` or `predvars` call, by variable label. */
+  function termsVariableCalls(
+    terms: RFormula,
+    attribute: "variables" | "predvars",
+  ): Map<string, AstNode> | undefined {
+    const calls = terms.attributes?.get(attribute);
+    const dimnames = terms.attributes?.get("factors");
+    const labels = dimnames?.type === "integer" ? dimensionNames(dimnames)[0] : undefined;
+    if (calls?.type !== "language" || calls.expression.kind !== "CallExpression") return undefined;
+    const { arguments: arguments_ } = calls.expression;
+    return new Map(
+      labels?.flatMap((label, index) => {
+        const call = arguments_[index]?.value;
+        return call === undefined ? [] : [[label, call] as const];
+      }),
+    );
+  }
+
+  function storedPredictionCalls(formula: RFormula): Map<string, AstNode> | undefined {
+    return termsVariableCalls(formula, "predvars");
+  }
+
+  /** Terms with the calls that evaluate their variables on new data, in the `predvars` attribute. */
+  function withPredictionCalls(terms: RFormula, calls: ReadonlyMap<string, AstNode>): RFormula {
+    const variables = terms.attributes?.get("variables");
+    if (variables?.type !== "language" || variables.expression.kind !== "CallExpression")
+      return terms;
+    const labels = [...(termsVariableCalls(terms, "variables")?.keys() ?? [])];
+    const { expression } = variables;
+    const attributes = new Map(terms.attributes);
+    attributes.set(
+      "predvars",
+      languageValue({
+        ...expression,
+        arguments: expression.arguments.map((argument, index) => ({
+          ...argument,
+          value: calls.get(labels[index] ?? "") ?? argument.value,
+        })),
+      }),
+    );
+    return { ...terms, attributes };
+  }
+
+  /**
+   * The call that evaluates a fitted variable on new data. A variable whose basis depends on the
+   * data, such as poly() or scale(), records it in attributes that makepredictcall() reads.
+   */
+  async function modelPredictionCall(
+    label: string,
+    value: AtomicVector,
+    invocation: BuiltinInvocation,
+  ): Promise<AstNode | undefined> {
+    if (value.attributes.size === 0 || !label.includes("(")) return undefined;
+    const expression = invocation.parse(label, 1).body[0];
+    if (expression?.kind !== "CallExpression") return undefined;
+    const makePredictCall = await invocation.namespaceBinding("stats", "makepredictcall");
+    if (makePredictCall === undefined) return undefined;
+    return languageValueAst(
+      await invocation.invoke(makePredictCall, [{ value }, { value: languageValue(expression) }]),
+    );
   }
 
   async function evaluateModelLabel(
     label: string,
     environment: REnvironment,
     invocation: BuiltinInvocation,
+    predictionCall?: AstNode,
   ): Promise<AtomicVector> {
     const binding = lookupBinding(environment, label);
     const value =
       binding === undefined
-        ? await evaluateModelExpression(label, environment, invocation)
+        ? predictionCall === undefined
+          ? await evaluateModelExpression(label, environment, invocation)
+          : await invocation.evaluate(languageValue(predictionCall), environment)
         : await invocation.force(binding);
     if (
       value.type !== "logical" &&
@@ -7514,15 +7837,15 @@ export function createModels({
     return true;
   }
 
-  function subsetModelVariable(
+  async function subsetModelVariable(
     value: AtomicVector,
     rows: readonly number[],
     invocation: BuiltinInvocation,
-  ): AtomicVector {
+  ): Promise<AtomicVector> {
     const dimensions = vectorDimensions(value);
     if (dimensions === undefined) {
       return modelAtomicVectorResult(
-        subsetVector(value, integerVector(rows.map((index) => index + 1)), invocation.context),
+        await subsetObject(value, [integerVector(rows.map((index) => index + 1))], invocation),
       );
     }
     if (dimensions.length === 1) {
@@ -7586,18 +7909,16 @@ export function createModels({
     return true;
   }
 
-  function subsetModelResponse(
+  async function subsetModelResponse(
     value: AtomicVector,
     rows: readonly number[],
     invocation: BuiltinInvocation,
-  ): AtomicVector {
+  ): Promise<AtomicVector> {
     const dimensions = vectorDimensions(value);
     if (dimensions === undefined) {
-      return subsetVector(
-        value,
-        integerVector(rows.map((index) => index + 1)),
-        invocation.context,
-      ) as AtomicVector;
+      return modelAtomicVectorResult(
+        await subsetObject(value, [integerVector(rows.map((index) => index + 1))], invocation),
+      );
     }
     if (dimensions.length === 1) {
       return subsetOneDimensionalModelArray(value, rows, invocation);
@@ -7620,27 +7941,13 @@ export function createModels({
     return withDimensions(selected, [rows.length, columns]);
   }
 
-  function subsetOneDimensionalModelArray(
+  async function subsetOneDimensionalModelArray(
     value: AtomicVector,
     rows: readonly number[],
     invocation: BuiltinInvocation,
-  ): AtomicVector {
+  ): Promise<AtomicVector> {
     const indices = integerVector(rows.map((index) => index + 1));
-    let selected = modelAtomicVectorResult(
-      withDimensions(subsetVector(value, indices, invocation.context), [rows.length]),
-    );
-    const dimnames = value.attributes.get("dimnames");
-    const rowNames = dimnames?.type === "list" ? dimnames.values[0] : undefined;
-    if (rowNames?.type === "character") {
-      selected = modelAtomicVectorResult(
-        withAttribute(
-          selected,
-          "dimnames",
-          listValue([subsetVector(rowNames, indices, invocation.context)]),
-        ),
-      );
-    }
-    return selected;
+    return modelAtomicVectorResult(await subsetObject(value, [indices], invocation, false));
   }
 
   async function evaluateModelExpression(
@@ -7860,7 +8167,7 @@ export function createModels({
     invocation: BuiltinInvocation,
     contrastSpecifications: ReadonlyMap<string, RValue>,
   ): Promise<EncodedModelTerm> {
-    const components = modelTermComponents(term);
+    const components = formulaTermComponents(term);
     let current = await encodeModelComponent(
       components[0] ?? term,
       data,
@@ -7929,14 +8236,14 @@ export function createModels({
         label,
         value,
         factorLevels(value),
-        knownLevels.get(label),
+        knownLevels.get(modelVariableName(label)),
         fullFactor,
         invocation,
-        contrastSpecifications.get(label),
+        contrastSpecifications.get(modelVariableName(label)),
       );
     }
     if (value.type === "character") {
-      const observed = knownLevels.get(label) ?? modelCharacterLevels(value);
+      const observed = knownLevels.get(modelVariableName(label)) ?? modelCharacterLevels(value);
       const codes = new Int32Array(value.length);
       const missing = new Uint8Array(value.length);
       for (let index = 0; index < value.length; index += 1) {
@@ -7958,7 +8265,7 @@ export function createModels({
         observed,
         fullFactor,
         invocation,
-        contrastSpecifications.get(label),
+        contrastSpecifications.get(modelVariableName(label)),
       );
     }
     if (value.type === "logical") {
@@ -7976,10 +8283,10 @@ export function createModels({
         label,
         factorValue(codes, levels, value.missing),
         levels,
-        knownLevels.get(label),
+        knownLevels.get(modelVariableName(label)),
         fullFactor,
         invocation,
-        contrastSpecifications.get(label),
+        contrastSpecifications.get(modelVariableName(label)),
       );
     }
     const values = Float64Array.from(value.values);
@@ -8090,11 +8397,12 @@ export function createModels({
         ...(compactModelMask(missing) === undefined ? {} : { missing }),
       };
     });
+    const variable = modelVariableName(label);
     return {
       columns,
-      factorLevels: new Map([[label, levels]]),
-      contrasts: new Set([label]),
-      contrastSpecifications: new Map([[label, contrast.specification]]),
+      factorLevels: new Map([[variable, levels]]),
+      contrasts: new Set([variable]),
+      contrastSpecifications: new Map([[variable, contrast.specification]]),
     };
   }
 
@@ -8615,16 +8923,19 @@ export function createModels({
         throw new RTypeMismatchError("NRT3265", "NA/NaN/Inf in the response.");
       }
     }
-    const modelFormula = termsFromFormula(
-      {
-        ...options.formula,
-        terms: prepared.terms,
-        variables: [
-          ...(options.formula.response === undefined ? [] : [options.formula.response]),
-          ...new Set(prepared.terms.flatMap(modelTermComponents)),
-        ],
-      },
-      invocation,
+    const modelFormula = withPredictionCalls(
+      termsFromFormula(
+        {
+          ...options.formula,
+          terms: prepared.terms,
+          variables: [
+            ...(options.formula.response === undefined ? [] : [options.formula.response]),
+            ...new Set(prepared.terms.flatMap(formulaTermComponents)),
+          ],
+        },
+        invocation,
+      ),
+      prepared.predictionCalls,
     );
     const design = await buildModelMatrix(
       prepared,
@@ -8956,13 +9267,13 @@ export function createModels({
     const names: string[] = [];
     const columns: RVector[] = [];
     if (prepared.response !== undefined && prepared.responseName !== undefined) {
-      names.push(prepared.responseName);
+      names.push(modelVariableName(prepared.responseName));
       columns.push(prepared.response);
     }
-    for (const label of new Set(prepared.terms.flatMap(modelTermComponents))) {
+    for (const label of new Set(prepared.terms.flatMap(formulaTermComponents))) {
       const value = prepared.variables.get(label);
       if (value === undefined) continue;
-      names.push(label);
+      names.push(modelVariableName(label));
       columns.push(modelFrameColumn(label, value, xlevels, invocation));
     }
     let frame = dataFrameValue(columns, names, uniqueModelRowNames(prepared.rowNames));
@@ -8999,7 +9310,7 @@ export function createModels({
     invocation: BuiltinInvocation,
   ): RVector {
     if (value.type !== "character") return value;
-    const levels = xlevels.get(label);
+    const levels = xlevels.get(modelVariableName(label));
     if (levels === undefined) return value;
     const codes = new Int32Array(value.length);
     const missing = new Uint8Array(value.length);

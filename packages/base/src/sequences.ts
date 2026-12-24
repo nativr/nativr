@@ -61,7 +61,10 @@ export const SEQUENCE_DEFAULT_FORMALS: readonly BuiltinDefaultParameter[] = [
 ];
 
 export async function sequenceDefault(invocation: BuiltinInvocation): Promise<RValue> {
-  const bound = await matchBuiltinDefaults(invocation, SEQUENCE_DEFAULT_FORMALS);
+  const bound = await matchBuiltinDefaults(invocation, SEQUENCE_DEFAULT_FORMALS, [
+    "by",
+    "along.with",
+  ]);
   if (bound.dots.length > 0) {
     const call = invocation.currentCall();
     const names = bound.dots.map((argument) => `'${argument.name ?? ""}'`).join(", ");
