@@ -26,6 +26,8 @@ Continue with these gaps, starting with wrong results that raise no error:
 - S4 methods set on `head`, `summary`, `c`, `exp` and the `Arith` and `Math` groups are ignored or
   fail.
 - User S3 methods for `split()` and the `Math` group are not called.
+- `smooth.spline(spar=)` smooths less than GNU R. `lambda` for a given `spar` is too small by a
+  factor that depends on the data.
 - A new column made while no row is selected, as in `d[FALSE, "l"] <- list()`, should fail.
 
 Then missing behavior that stops ordinary programs:

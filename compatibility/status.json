@@ -8,8 +8,8 @@
   "semanticProfileVersion": "0.549.0",
   "capabilityManifestHash": "29447f2fbfa7d958139dc3ab18d0684111562e81aad0ef445f522abeae600b51",
   "evidence": {
-    "checkedInConformanceCases": 2768,
-    "liveREligibleCases": 2676,
+    "checkedInConformanceCases": 2769,
+    "liveREligibleCases": 2677,
     "packageLoaderCases": 23,
     "recursiveOracleV2Cases": 932,
     "recursiveBehaviorallyProvenBindings": 196,
@@ -1070,7 +1070,7 @@
   },
   "callableInventory": {
     "report": "compatibility/callable-domain-inventory.json",
-    "sha256": "4585d4941df19c933db6b408d4db476be56dfbc1d66adbac0e83ccb43f757609",
+    "sha256": "4b2e9b2a3897acc343259bb3eb57cde3a069be5d69f4537fd0d3b04b33a4885a",
     "callableBindings": 2676,
     "referenceCallableBindings": 2534,
     "referenceCallableNames": 2531,

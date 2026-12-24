@@ -56791,7 +56791,9 @@ function regexLocationVector(
 
 function regexCaptureNames(pattern: string): readonly string[] {
   const names: string[] = [];
-  for (const match of pattern.matchAll(/\\.|\[(?:\\.|[^\]])*\]|\((?:\?<([^=!][^>]*)>|(?!\?))/gu)) {
+  for (const match of pattern.matchAll(
+    /\\.|\[(?:\\.|[^\]\\])*\]|\((?:\?<([^=!][^>]*)>|(?!\?))/gu,
+  )) {
     if (match[0].startsWith("(")) names.push(match[1] ?? "");
   }
   return names;
@@ -57550,7 +57552,8 @@ async function builtinTrimWhitespace(invocation: BuiltinInvocation): Promise<RVa
       missing[index] = 1;
       return "";
     }
-    return value.replace(left ?? /$^/u, "").replace(right ?? /$^/u, "");
+    const trimmed = left === undefined ? value : value.replace(left, "");
+    return right === undefined ? trimmed : trimmed.replace(right, "");
   });
   invocation.context.allocate(output.length);
   const result = characterVector(output, compactMask(missing));

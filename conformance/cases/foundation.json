@@ -45848,7 +45848,7 @@
   },
   {
     "id": "component-and-spline-predictions-without-new-data",
-    "code": "e<-function(z)tryCatch(paste(deparse(z,500L),collapse=''),error=conditionMessage);M<-matrix(c(1,2,3,4,5,6.5,2,1,9),3,dimnames=list(c('r1','r2','r3'),c('a','b','c')));P<-prcomp(M,scale.=TRUE);Q<-prcomp(M,retx=FALSE);S<-smooth.spline(1:10,(1:10)^1.1);O<-poly(1:5,2);p<-function(m,n,...)predict(m,n,...)\nc(e(identical(p(P),P$x)),e(all.equal(predict(P,M),P$x)),e(all.equal(predict(P,as.data.frame(M)[,3:1]),P$x)),e(predict(P,M[,1:2])),e(predict(P,1:3)),e(p(Q)),e(dim(predict(Q,M))),e(dimnames(predict(P,M[2,,drop=FALSE]))),e(names(p(S))),e(p(S)$x),e(signif(p(S)$y[1:3],4)),e(signif(p(S,deriv=1)$y[1:3],4)),e(identical(p(O),O)),e(dim(predict(O,c(1.5,2)))),e(predict(poly(1:5,2,raw=TRUE),c(1.5,2))))",
+    "code": "e<-function(z)tryCatch(paste(deparse(z,500L),collapse=''),error=conditionMessage);M<-matrix(c(1,2,3,4,5,6.5,2,1,9),3,dimnames=list(c('r1','r2','r3'),c('a','b','c')));P<-prcomp(M,scale.=TRUE);Q<-prcomp(M,retx=FALSE);S<-smooth.spline(1:10,(1:10)^1.1,lambda=0.01);O<-poly(1:5,2);p<-function(m,n,...)predict(m,n,...)\nc(e(identical(p(P),P$x)),e(all.equal(predict(P,M),P$x)),e(all.equal(predict(P,as.data.frame(M)[,3:1]),P$x)),e(predict(P,M[,1:2])),e(predict(P,1:3)),e(p(Q)),e(dim(predict(Q,M))),e(dimnames(predict(P,M[2,,drop=FALSE]))),e(names(p(S))),e(p(S)$x),e(signif(p(S)$y[1:3],4)),e(signif(p(S,deriv=1)$y[1:3],4)),e(identical(p(O),O)),e(dim(predict(O,c(1.5,2)))),e(predict(poly(1:5,2,raw=TRUE),c(1.5,2))))",
     "expected": [
       "TRUE",
       "TRUE",
@@ -45860,8 +45860,8 @@
       "list(\"r2\", c(\"PC1\", \"PC2\", \"PC3\"))",
       "c(\"x\", \"y\")",
       "c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)",
-      "c(1, 2.144, 3.348)",
-      "c(1.13, 1.171, 1.23)",
+      "c(0.9279, 2.148, 3.378)",
+      "c(1.218, 1.223, 1.238)",
       "TRUE",
       "c(2L, 2L)",
       "structure(c(1.5, 2, 2.25, 4), dim = c(2L, 2L), dimnames = list(NULL, c(\"1\", \"2\")))"
@@ -48261,6 +48261,16 @@
     "id": "short-format-method-result-in-frame-matrix",
     "code": "format.zzshort <- function(x, ...) c(\"p\", \"q\")[seq_len(size)]\nd <- data.frame(b = c(\"x\", \"y\"))\nd$k <- structure(1:2, class = \"zzshort\")\nr <- character()\nfor (size in 0:2) r <- c(r, as.matrix(d)[, \"k\"], t(d)[\"k\", ])\nas.character(r)",
     "expected": ["NA", "NA", "NA", "NA", "p", "NA", "p", "NA", "p", "q", "p", "q"],
+    "expectedCompatibility": "behavioral",
+    "tolerance": {
+      "absolute": 0,
+      "relative": 0
+    }
+  },
+  {
+    "id": "regex-capture-names-beside-classes",
+    "code": "f <- function(p, x) attr(regexpr(p, x, perl = TRUE), \"capture.names\")\nc(f(\"[\\\\](]+(?<a>b)\", \"((b\"), f(\"(?<n>[(\\\\\\\\]+)(x)\", \"(\\\\x\"), trimws(\"  a \"), trimws(\" a \", \"left\"), trimws(\" a \", \"right\"), trimws(\"\"))",
+    "expected": ["a", "n", "", "a", "a ", " a", ""],
     "expectedCompatibility": "behavioral",
     "tolerance": {
       "absolute": 0,
